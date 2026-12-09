@@ -22,7 +22,7 @@ import { ScanPage, type ScanEntry } from './components/ScanPage';
 import { bagFromInput, lookupBag, type LookupResult } from './lib/lookup';
 import { refKey } from './lib/kicadPcb';
 import { rotation } from './lib/geometry';
-import { autoTurns, newPhotoId, pruneUnread, replacePhotos, warp } from './lib/photoOps';
+import { autoTurns, dropUnread, isUnreadBox, newPhotoId, pruneUnread, replacePhotos, warp } from './lib/photoOps';
 import { bagFromQrText, looksGarbled, mergeBags, newManualBag, scanPhoto, scanRegion } from './lib/scanner';
 import { labelTextRegion, ocrAvailable, readCnum, type OcrResult } from './lib/ocr';
 import {
@@ -893,6 +893,14 @@ export function App() {
     setOpMsg({ text: `${already ? '这里本来就标着“未读出”' : '已标成“未读出”（橙色虚线框）'}。手机连上电脑后，在“补拍标签”里统一近拍补上，或之后点这个框再补录。`, tone: 'ok' });
   };
 
+  /** 认错了的“未读出”框（桌面反光、空白处）：直接删掉，手机“补拍标签”里也不再出现 */
+  const removeUnread = (draft: Bag) => {
+    update((i) => dropUnread(i, draft.photo, draft.box));
+    closeEditor();
+    setSelected(null);
+    setOpMsg({ text: '已删掉这个“未读出”框。', tone: 'ok' });
+  };
+
   /** 对框内区域识别二维码：识别到就用二维码内容，否则保持手动 */
   const tryRegion = async (draft: Bag, isNew: boolean, ocrRegion?: Box) => {
     const blob = await loadPhotoBlob(draft.photo);
@@ -1508,6 +1516,7 @@ export function App() {
             }}
             onRescan={() => tryRegion(editing.bag, editing.isNew)}
             onMarkUnread={() => markUnread(editing.bag)}
+            onDropUnread={editing.isNew && isUnreadBox(inv, editing.bag.photo, editing.bag.box) ? () => removeUnread(editing.bag) : undefined}
             onDirty={(d) => (edDirty.current = d)}
           />
         )}

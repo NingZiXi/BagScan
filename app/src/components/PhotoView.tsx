@@ -220,7 +220,7 @@ export function PhotoView({ photo, url, bags, selected, highlight, onSelect, dra
           <div
             key={`u${i}`}
             class="bag-box is-unread"
-            title="这里有标签但二维码没读出来，点击补录"
+            title="这里有标签但二维码没读出来，点击补录；认错了的可以在补录里删掉这个框"
             style={{ left: `${u[0]}px`, top: `${u[1]}px`, width: `${u[2] - u[0]}px`, height: `${u[3] - u[1]}px`, borderWidth: `${stroke}px` }}
             onClick={(e) => {
               e.stopPropagation();

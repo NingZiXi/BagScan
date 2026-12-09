@@ -60,6 +60,19 @@ export function pruneUnread(inv: Inventory): Inventory {
   return changed ? { ...inv, photos } : inv;
 }
 
+const sameBox = (a: readonly number[], b: readonly number[]) => a.length === b.length && a.every((v, i) => v === b[i]);
+
+/** 照片上这个位置是不是一个“未读出”框（坐标完全一致） */
+export function isUnreadBox(inv: Inventory, photo: string, box: Box): boolean {
+  return !!inv.photos.find((p) => p.id === photo)?.unread?.some((u) => sameBox(u, box));
+}
+
+/** 删掉一个“未读出”框（认错了的位置，比如桌面上的反光）；没有这个框时返回原对象 */
+export function dropUnread(inv: Inventory, photo: string, box: Box): Inventory {
+  if (!isUnreadBox(inv, photo, box)) return inv;
+  return { ...inv, photos: inv.photos.map((p) => (p.id === photo ? { ...p, unread: p.unread!.filter((u) => !sameBox(u, box)) } : p)) };
+}
+
 /** 按照片里二维码方向，转正需要的顺时针 90° 次数；没有二维码返回 0 */
 export function autoTurns(p: Photo): number {
   return uprightTurns(p.codes ?? []);

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Inventory, QrMark } from '@schema/types';
 import { apply, fitAffine, fitHomography, invert, rotation, transformBox, uprightTurns, type Mat3, type Pt } from './geometry';
 import { planStitch } from './stitch';
-import { pruneUnread, replacePhotos } from './photoOps';
+import { dropUnread, isUnreadBox, pruneUnread, replacePhotos } from './photoOps';
 
 const close = (a: Pt, b: Pt, eps = 1e-3) => {
   expect(a[0]).toBeCloseTo(b[0], -Math.log10(eps));
@@ -124,5 +124,27 @@ describe('pruneUnread', () => {
     expect(pruneUnread(inv).photos[0].unread).toEqual([[500, 500, 600, 600]]);
     const clean = pruneUnread(pruneUnread(inv));
     expect(pruneUnread(clean)).toBe(clean); // 没变化时返回原对象
+  });
+});
+
+describe('dropUnread', () => {
+  const inv: Inventory = {
+    format: 'bagscan.inventory',
+    version: 1,
+    photos: [
+      { id: 'A', width: 1000, height: 1000, unread: [[100, 100, 200, 200], [500, 500, 600, 600]] },
+      { id: 'B', width: 1000, height: 1000, unread: [[100, 100, 200, 200]] },
+    ],
+    bags: [],
+  };
+  it('只删这张照片上坐标完全一致的那个框', () => {
+    expect(isUnreadBox(inv, 'A', [500, 500, 600, 600])).toBe(true);
+    const out = dropUnread(inv, 'A', [100, 100, 200, 200]);
+    expect(out.photos[0].unread).toEqual([[500, 500, 600, 600]]);
+    expect(out.photos[1].unread).toEqual([[100, 100, 200, 200]]);
+  });
+  it('不是未读框（比如重新框选过）就不动', () => {
+    expect(isUnreadBox(inv, 'A', [100, 100, 201, 200])).toBe(false);
+    expect(dropUnread(inv, 'A', [100, 100, 201, 200])).toBe(inv);
   });
 });

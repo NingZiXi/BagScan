@@ -16,6 +16,8 @@ interface Props {
   onRescan: () => void;
   /** 补录时读不出：先不填，把这个框标成“未读出”，稍后用手机统一补拍 */
   onMarkUnread?: () => void;
+  /** 从“未读出”框点进来时才有：这里其实不是标签，删掉这个框 */
+  onDropUnread?: () => void;
   /** 表单内容和打开时不一样了（有没保存的修改） */
   onDirty?: (dirty: boolean) => void;
 }
@@ -29,7 +31,7 @@ const FIELDS: { k: keyof Bag; label: string; ph: string; qrLocked?: boolean }[] 
   { k: 'note', label: '备注', ph: '' },
 ];
 
-export function BagEditor({ bag, isNew, message, busy, onSave, onCancel, onDelete, onRebox, onRescan, onMarkUnread, onDirty }: Props) {
+export function BagEditor({ bag, isNew, message, busy, onSave, onCancel, onDelete, onRebox, onRescan, onMarkUnread, onDropUnread, onDirty }: Props) {
   const [draft, setDraft] = useState<Bag>(bag);
   useEffect(() => setDraft(bag), [bag]);
   useEffect(() => onDirty?.(JSON.stringify(draft) !== JSON.stringify(bag)), [draft, bag]);
@@ -101,6 +103,11 @@ export function BagEditor({ bag, isNew, message, busy, onSave, onCancel, onDelet
         {isNew && !isQr && onMarkUnread && (
           <button onClick={onMarkUnread} disabled={busy} title="先不填，标成橙色虚线的“未读出”框；手机连上后在“补拍标签”里统一近拍补上">
             标成未读出
+          </button>
+        )}
+        {onDropUnread && (
+          <button class="ghost danger" onClick={onDropUnread} disabled={busy} title="这里其实不是料袋标签（反光、空白处），删掉这个橙色虚线框">
+            不是标签，删掉这个框
           </button>
         )}
         {!isNew && (
