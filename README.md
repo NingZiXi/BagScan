@@ -1,57 +1,108 @@
-# BagScan
+<div align="center">
 
+<img src="plugins/jlceda/images/logo.png" width="88" alt="BagScan">
+
+# BagScan 料袋助手
+
+**随手拿一袋料，扫一下就知道焊在哪。**
+
+读出立创料袋标签上的二维码，和嘉立创EDA 里的 PCB 对上：<br>
+照片里圈出这袋料在哪，板子上亮出它要焊的每一个位号。
+
+[![版本](https://img.shields.io/github/v/release/NingZiXi/BagScan?label=%E7%89%88%E6%9C%AC&color=e8772e)](https://github.com/NingZiXi/BagScan/releases/latest)
 [![检查](https://github.com/NingZiXi/BagScan/actions/workflows/ci.yml/badge.svg)](https://github.com/NingZiXi/BagScan/actions/workflows/ci.yml)
+[![嘉立创EDA 专业版](https://img.shields.io/badge/%E5%98%89%E7%AB%8B%E5%88%9BEDA%20%E4%B8%93%E4%B8%9A%E7%89%88-3.2%2B-1b1c1f)](https://pro.lceda.cn/)
+[![许可证](https://img.shields.io/github/license/NingZiXi/BagScan?label=%E8%AE%B8%E5%8F%AF%E8%AF%81&color=4d5057)](LICENSE)
 
-扫一下立创料袋，就能知道这袋料在桌上的哪个位置、要焊到板子上的哪些位号。
+[**下载**](https://github.com/NingZiXi/BagScan/releases/latest) · [使用说明](plugins/jlceda/README.md) · [更新记录](plugins/jlceda/CHANGELOG.md) · [English](plugins/jlceda/README.md#english)
 
-> 状态：**1.0.0**。嘉立创EDA 扩展已完成（扫码焊接、照片找料、真实板图 + 3D、手机两种用法、完整备份），见 [plugins/jlceda](plugins/jlceda/README.md)。KiCad 插件排在后续，现在可以在网页版里直接导入 `.kicad_pcb`。
+</div>
 
-## 下载
+<br>
 
-到 [Releases](https://github.com/NingZiXi/BagScan/releases) 下载：
+<p align="center">
+  <img src="docs/readme/hero.svg" width="100%" alt="扫一袋标签，照片里圈出这袋，板子上亮出要焊的位号">
+</p>
 
-- `bagscan_v1.0.0.eext`：嘉立创EDA 专业版扩展。在嘉立创EDA 里打开“扩展管理器 → 导入”。
-- `BagScanHelper.exe`：BagScan 助手（Windows），用手机时需要。扩展面板里也能直接下载。
+<br>
 
-## 它解决什么问题
+## 为什么做它
 
-手工焊一块板时，实际流程是：先从一堆料袋里找到对的那袋，再在板子上找到它该焊的位置。
+手工焊一块板，真正花时间的不是焊，是找：这个位号用哪袋？这袋又该焊到哪？
 
-- 现有工具（InteractiveHtmlBom、嘉立创内置的“焊接辅助”）只管后半段。
-- BagScan 把整个流程串起来：
-
-1. **建库**：拍下摊开的料袋，自动识别每张立创标签上的二维码（C 编号、型号、数量），并记下每袋料在照片里的位置。
-2. **匹配**：导入 KiCad 或嘉立创EDA 的板子，按 C 编号、MPN、值加封装，自动对上料袋和位号。
-3. **取料**：在照片上直接定位要取的那袋料，取完勾掉。
-4. **焊接**：在板子视图上高亮这袋料对应的全部位号，焊完勾掉。
-
-## 组成
-
-| 部分 | 说明 |
+| 以前 | 用 BagScan |
 |---|---|
-| 核心网页应用 | 离线可用，电脑和手机都能打开 |
-| KiCad 插件 | KiCad 10 起，基于 IPC API（kicad-python）；网页在浏览器里打开，在 PCB 编辑器里双向选中（后续规划） |
-| 嘉立创EDA 扩展 | 嵌入面板，一键读取当前 PCB、生成真实板图和 3D 器件，在画布上选中器件 |
-| BagScan 助手 | Windows 小程序（`helper/`，Go），在局域网里转发手机的连接、提供手机页面 |
+| 对着 BOM 查 C 编号，一袋一袋翻 | 扫一下标签就知道是哪袋 |
+| 在板子上一个个找 C27、C28、C29… | 这袋要焊的位号一次全亮出来，自动翻到对应那一面 |
+| 一桌子料袋，记不清哪袋在哪 | 拍一张照片，要用的那袋直接圈出来 |
+| 焊到哪了全靠记 | 焊好一袋勾一袋，每块板子各存一份进度 |
 
-## 目录
+## 两种用法
 
-```
-app/              核心网页应用（M1）
-plugins/
-  kicad/          KiCad 插件（M2，后续）
-  jlceda/         嘉立创EDA 扩展（M3）
-helper/           BagScan 助手（Go，手机连接中转）
-shared/schema/    三方共用的数据格式（inventory / board / session）
-examples/         可公开的示例数据
-docs/             规划与技术验证文档
-spikes/           技术验证脚本
-_local/           仅本地，不进仓库（原型、私人订单照片、验证数据）
-```
+<table>
+<tr>
+<td width="50%" valign="top">
 
-## 从源码构建
+### 扫码焊接
+**料已经收进料盒**
 
-需要 Node.js 20+、pnpm，助手还需要 Go 1.27+（Windows 上编图标要 windres，没有就沿用仓库里的 rsrc_windows_amd64.syso）。
+从料盒随手拿一袋，用手机、USB 扫码枪扫标签，或者直接输入 C 编号。板子图上标出这袋要焊的位号，嘉立创画布上同时选中。
+
+反过来也行：点板子上的器件，跳到它用的那袋。
+
+</td>
+<td width="50%" valign="top">
+
+### 照片找料
+**新到一整单料**
+
+把料袋摊在桌上拍几张，自动读出每一袋，几张还能拼成全景。按 C 编号、型号、值 + 封装自动对上位号，拿不准的留给你确认。
+
+然后照片和板子并排，按桌上的顺序一袋一袋取、一袋一袋焊。
+
+</td>
+</tr>
+</table>
+
+## 手机也能焊
+
+<p align="center">
+  <img src="docs/readme/phone.svg" width="100%" alt="手机扫码焊接：拍标签，板子图上亮出位置，点焊好了">
+</p>
+
+手机和电脑连同一个 Wi-Fi，点“连接手机”扫一下二维码就连上，不用装 App。
+
+- **电脑在旁边**：手机当相机和扫码枪，结果在电脑大屏上看。
+- **拿着手机走开**：电脑开着就行，建库、核对、焊接三页在手机上做完，进度和电脑同步。
+- **意外情况也有路可走**：二维码糊了就手输 C 编号或位号；没有立创标签的袋子直接建成手动料袋；缺料的位号手头有料也能照样焊、照样勾。
+
+## 还有这些
+
+- **真实板图**：读取 PCB 后自动导出 Gerber 生成板图，器件按 3D 模型画在板子上，正反面一键切换。
+- **拼板和重复位号**：拼板上重复的位号分开记进度，仍归到同一袋料。
+- **全部在本机**：识别、照片、料袋和进度都只存在你的电脑上，不上传任何服务器。
+- **完整备份**：照片原图、料袋、板子和所有进度打成一个 zip，换电脑时恢复回来。
+
+## 开始使用
+
+1. 到 [Releases](https://github.com/NingZiXi/BagScan/releases/latest) 下载 `bagscan_v<版本>.eext`。
+2. 在嘉立创EDA 专业版里点 **高级 → 扩展 → 扩展管理器 → 导入**，选这个文件。
+3. 打开 PCB，顶部菜单 **BagScan → 打开料袋助手**。
+4. 要用手机：点“连接手机”，按提示下载安装 **BagScan 助手**（只需装一次），再用手机扫屏幕上的二维码。
+
+> [!NOTE]
+> 手机功能要用到 BagScan 助手，目前只有 Windows 版。macOS / Linux 上其余功能都能用：照片用微信、隔空投送传到电脑，扫码用 USB 扫码枪或输入 C 编号。
+
+拍照建议、常见问题等更多说明见 [使用说明](plugins/jlceda/README.md)。
+
+## 开发
+
+<details>
+<summary><b>从源码构建</b></summary>
+
+<br>
+
+需要 Node.js 20+、pnpm，助手还需要 Go 1.27+（Windows 上编图标要 windres，没有就沿用仓库里的 `rsrc_windows_amd64.syso`）。
 
 ```bash
 cd app && pnpm install && pnpm test        # 网页应用：单元测试
@@ -60,9 +111,14 @@ cd ../plugins/jlceda && npm install
 npm run build:all                          # 构建面板并打包扩展，输出 build/dist/bagscan_v*.eext
 ```
 
-更多见 [plugins/jlceda/DEVELOPMENT.md](plugins/jlceda/DEVELOPMENT.md)。
+更多见 [plugins/jlceda/DEVELOPMENT.md](plugins/jlceda/DEVELOPMENT.md)。README 里的两张动画由 [docs/readme/make_svgs.py](docs/readme/make_svgs.py) 生成。
 
-## 发布新版本
+</details>
+
+<details>
+<summary><b>发布新版本</b></summary>
+
+<br>
 
 GitHub Actions 会自动检查和发布（见 `.github/workflows/`）：
 
@@ -75,11 +131,25 @@ GitHub Actions 会自动检查和发布（见 `.github/workflows/`）：
 2. 在 `plugins/jlceda/CHANGELOG.md` 里加 `## 新版本号` 一段，Release 说明就取这一段。
 3. 提交、推送，再打标签推送：`git tag v1.1.0 && git push origin v1.1.0`。标签和版本号不一致时，发布会停下。
 
-## 文档
+</details>
 
-- [项目规划](docs/plan.md)
-- [M0 技术验证结论](docs/m0-spike.md)
+<details>
+<summary><b>项目结构</b></summary>
 
-## 开源协议
+<br>
 
-[Apache-2.0](LICENSE)
+| 目录 | 说明 |
+|---|---|
+| `app/` | 核心网页应用（Preact + Vite），电脑和手机共用，离线可用 |
+| `plugins/jlceda/` | 嘉立创EDA 扩展：嵌入面板，读取当前 PCB、生成真实板图和 3D 器件，在画布上选中器件 |
+| `helper/` | BagScan 助手（Go）：在局域网里转发手机的连接、提供手机页面 |
+| `plugins/kicad/` | KiCad 插件（后续规划；现在可以在网页版里直接导入 `.kicad_pcb`） |
+| `shared/schema/` | 共用的数据格式（inventory / board / session） |
+| `docs/` | [项目规划](docs/plan.md)、[技术验证结论](docs/m0-spike.md) |
+| `spikes/` | 技术验证脚本 |
+
+</details>
+
+## 许可证
+
+[Apache-2.0](LICENSE) · 作者 宁子希
