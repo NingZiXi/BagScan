@@ -55,7 +55,7 @@
 2. 嘉立创EDA 专业版：**高级 → 扩展 → 扩展管理器 → 导入**，选择下载的文件。
 3. 打开 PCB，顶部菜单 **BagScan → 打开料袋助手**。
 
-需要嘉立创EDA 专业版 3.2 及以上。
+已在嘉立创EDA 专业版 4.1 上测试；更早的版本没有测过。
 
 ### 拍照建议
 
@@ -103,6 +103,6 @@ BagScan reads the PCB open in EasyEDA Pro (JLCEDA Pro), matches LCSC component b
 
 **Data**: everything runs locally; photos and data never leave your computer. Use **Backup / Restore** to move everything (photos, bags, boards, progress) as one zip.
 
-**Install**: EasyEDA Pro 3.2+. **Advanced → Extensions → Extension Manager → Import** the `.eext` file, then open a PCB and use the top menu **BagScan → 打开料袋助手**.
+**Install**: tested on EasyEDA Pro 4.1 (earlier versions untested). **Advanced → Extensions → Extension Manager → Import** the `.eext` file, then open a PCB and use the top menu **BagScan → 打开料袋助手**.
 
 License: Apache-2.0. Author: 宁子希.

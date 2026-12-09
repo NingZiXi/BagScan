@@ -23,7 +23,7 @@
   <a href="https://github.com/NingZiXi/BagScan/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/NingZiXi/BagScan/ci.yml?branch=main&event=push&label=%E6%A3%80%E6%9F%A5" alt="检查"></a>
   <a href="https://github.com/NingZiXi/BagScan/releases/latest"><img src="https://img.shields.io/github/v/release/NingZiXi/BagScan?label=%E7%89%88%E6%9C%AC&color=e8772e" alt="版本"></a>
   <a href="LICENSE"><img src="https://img.shields.io/github/license/NingZiXi/BagScan?label=%E8%AE%B8%E5%8F%AF%E8%AF%81&color=4d5057" alt="许可证"></a>
-  <a href="https://pro.lceda.cn/"><img src="https://img.shields.io/badge/%E5%98%89%E7%AB%8B%E5%88%9BEDA%20%E4%B8%93%E4%B8%9A%E7%89%88-3.2%2B-1b1c1f" alt="嘉立创EDA 专业版 3.2+"></a>
+  <a href="https://pro.lceda.cn/"><img src="https://img.shields.io/badge/%E5%98%89%E7%AB%8B%E5%88%9BEDA%20%E4%B8%93%E4%B8%9A%E7%89%88-%E5%B7%B2%E5%9C%A8%204.1%20%E6%B5%8B%E8%AF%95-1b1c1f" alt="已在嘉立创EDA 专业版 4.1 上测试"></a>
   <a href="https://preactjs.com/"><img src="https://img.shields.io/badge/Preact-10-673ab8?logo=preact&logoColor=white" alt="Preact 10"></a>
   <a href="https://www.typescriptlang.org/"><img src="https://img.shields.io/badge/TypeScript-5-3178c6?logo=typescript&logoColor=white" alt="TypeScript 5"></a>
   <a href="https://go.dev/"><img src="https://img.shields.io/badge/Go-1.27-00add8?logo=go&logoColor=white" alt="Go 1.27"></a>
@@ -32,11 +32,12 @@
 <h3 align="center">⬇️ 下载</h3>
 
 <p align="center">
-  <a href="https://github.com/NingZiXi/BagScan/releases/latest"><img src="https://img.shields.io/badge/%E4%B8%8B%E8%BD%BD%E5%98%89%E7%AB%8B%E5%88%9BEDA%20%E6%89%A9%E5%B1%95-e8772e?style=for-the-badge&logo=data:image/svg%2bxml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI+PHBhdGggZmlsbD0id2hpdGUiIGQ9Ik0xMSAzaDJ2MTAuMmwzLjYtMy42IDEuNCAxLjRMMTIgMTdsLTYtNiAxLjQtMS40TDExIDEzLjJ6TTQgMTloMTZ2Mkg0eiIvPjwvc3ZnPg==" alt="下载嘉立创EDA 扩展"></a>
-  <a href="https://github.com/NingZiXi/BagScan/releases/latest/download/BagScanHelper.exe"><img src="https://img.shields.io/badge/%E6%89%8B%E6%9C%BA%E5%8A%A9%E6%89%8B%20%C2%B7%20Windows-1b1c1f?style=for-the-badge&logo=data:image/svg%2bxml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI+PHBhdGggZmlsbD0id2hpdGUiIGQ9Ik0zIDNoOC41djguNUgzek0xMi41IDNIMjF2OC41aC04LjV6TTMgMTIuNWg4LjVWMjFIM3pNMTIuNSAxMi41SDIxVjIxaC04LjV6Ii8+PC9zdmc+" alt="下载 BagScan 助手（Windows）"></a>
+  <a href="https://github.com/NingZiXi/BagScan/releases/latest"><img src="https://img.shields.io/badge/%E5%98%89%E7%AB%8B%E5%88%9BEDA%20%E6%89%A9%E5%B1%95%20%C2%B7%20%E4%B8%8B%E8%BD%BD-e8772e?style=for-the-badge&logo=data:image/svg%2bxml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI+PHBhdGggZmlsbD0id2hpdGUiIGQ9Ik0xMSAzaDJ2MTAuMmwzLjYtMy42IDEuNCAxLjRMMTIgMTdsLTYtNiAxLjQtMS40TDExIDEzLjJ6TTQgMTloMTZ2Mkg0eiIvPjwvc3ZnPg==" alt="下载嘉立创EDA 扩展"></a>
+  <a href="plugins/kicad/README.md"><img src="https://img.shields.io/badge/KiCad%20%E6%8F%92%E4%BB%B6%20%C2%B7%20%E6%95%AC%E8%AF%B7%E6%9C%9F%E5%BE%85-9a9893?style=for-the-badge&logo=kicad&logoColor=white" alt="KiCad 插件：敬请期待"></a>
 </p>
 
-> 扩展包在嘉立创EDA 专业版里点“高级 → 扩展 → 扩展管理器 → 导入”安装。助手只在用手机时需要，扩展面板里也能直接下载。所有版本见 [Releases](https://github.com/NingZiXi/BagScan/releases)。
+> **嘉立创EDA 扩展**：在嘉立创EDA 专业版里点“高级 → 扩展 → 扩展管理器 → 导入”安装。用手机时还需要 BagScan 助手，可在扩展面板里下载，也可以[直接下载 BagScanHelper.exe](https://github.com/NingZiXi/BagScan/releases/latest/download/BagScanHelper.exe)（Windows）。<br>
+> **KiCad 插件**：正在规划中，计划支持 KiCad 10 及以上，见 [plugins/kicad](plugins/kicad/README.md)。
 
 <br>
 
