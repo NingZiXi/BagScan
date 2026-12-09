@@ -344,21 +344,11 @@ def banner():
              f'<filter id="sh" x="-20%" y="-20%" width="140%" height="150%"><feDropShadow dx="0" dy="18" stdDeviation="18" flood-color="#000" flood-opacity=".22"/></filter></defs>')
     b.append(f'<g clip-path="url(#bc)"><rect width="{W}" height="{H}" fill="{PAPER}"/><rect width="{W}" height="{H}" fill="url(#d3)"/>')
 
-    # 左：logo + 名字 + 标语 + 标签
-    b.append(f'<g transform="translate(80 70) scale(.86)">{LOGO}</g>')
-    b.append(f'<text x="214" y="132" font-size="66" font-weight="800" fill="{INK}" letter-spacing="-1">BagScan</text>')
-    b.append(f'<text x="218" y="172" font-size="24" fill="#4d5057" letter-spacing="8">料袋助手</text>')
-    b.append(f'<text x="80" y="250" font-size="34" font-weight="800" fill="{INK}">随手拿一袋料，<tspan fill="{BRAND}">扫一下</tspan>就知道焊在哪</text>')
-    x = 80
-    for i, t in enumerate(['扫码焊接', '照片找料', '手机也能焊', '全部在本机']):
-        w = len(t) * 17 + 44 + (14 if i < 2 else 0)
-        b.append(f'<rect x="{x}" y="294" width="{w}" height="40" rx="20" fill="#fff" stroke="#e4e1da"/>')
-        tx = x + 22
-        if i < 2:
-            b.append(f'<circle cx="{x + 22}" cy="314" r="4.5" fill="{BRAND}"/>')
-            tx += 14
-        b.append(f'<text x="{tx}" y="320" font-size="17" fill="{INK}">{t}</text>')
-        x += w + 12
+    # 左：大字名字 + 标语
+    b.append(f'<text x="84" y="178" font-size="104" font-weight="800" fill="{INK}" letter-spacing="-3">BagScan</text>')
+    b.append(f'<rect x="90" y="206" width="56" height="6" rx="3" fill="{BRAND}"/>')
+    b.append(f'<text x="88" y="270" font-size="34" font-weight="800" fill="{INK}">随手拿一袋料，<tspan fill="{BRAND}">扫一下</tspan>就知道焊在哪</text>')
+    b.append(f'<text x="88" y="314" font-size="20" fill="#4d5057">嘉立创EDA 扩展 · 立创料袋 · 手机扫码焊接</text>')
 
     # 右：屏幕里的板子，亮着这袋要焊的位置
     b.append(f'<g filter="url(#sh)"><rect x="800" y="44" width="420" height="312" rx="22" fill="{INK}"/></g>')
