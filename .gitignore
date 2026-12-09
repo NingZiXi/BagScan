@@ -1,0 +1,11 @@
+_local/
+__pycache__/
+*.pyc
+.venv/
+node_modules/
+dist/
+# Claude Code 本地配置
+.claude/
+# 构建产物：助手 exe 和 .eext 作为 GitHub Release 附件发布，不进仓库
+plugins/jlceda/helper/BagScanHelper.exe
+*.eext

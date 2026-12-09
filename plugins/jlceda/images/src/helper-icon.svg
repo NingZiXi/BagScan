@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+<!-- BagScan 助手图标：沿用 Logo 的墨黑圆角底和铜色焊盘，焊盘上方两道信号弧——在后台把手机连到电脑 -->
+<rect width="128" height="128" rx="28" fill="#1b1c1f"/>
+<g fill="none" stroke="#f3f2ee" stroke-width="9" stroke-linecap="round">
+<path d="M42.8 62.8a30 30 0 0 1 42.4 0"/>
+<path d="M31.5 51.5a46 46 0 0 1 65 0" opacity=".55"/>
+</g>
+<circle cx="64" cy="84" r="20" fill="#e8772e"/>
+<circle cx="64" cy="84" r="7.5" fill="#1b1c1f"/>
+</svg>

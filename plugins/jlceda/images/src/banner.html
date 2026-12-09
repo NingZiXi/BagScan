@@ -1,0 +1,131 @@
+<!doctype html>
+<!-- 扩展商店横幅 1280×540（64:27），暖灰纸面 + 墨黑 + 铜色。用 images/src/render.sh 渲染成 ../banner.jpg -->
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<style>
+  html, body { margin: 0; width: 1280px; height: 540px; overflow: hidden; }
+  body {
+    font-family: 'Segoe UI', 'Microsoft YaHei', 'PingFang SC', system-ui, sans-serif;
+    background: #f3f2ee; color: #1b1c1f; position: relative;
+    background-image: radial-gradient(#dcd8cf 1.2px, transparent 1.2px); background-size: 22px 22px;
+  }
+  .left { position: absolute; left: 72px; top: 0; bottom: 0; width: 520px; display: flex; flex-direction: column; justify-content: center; gap: 26px; }
+  .brand { display: flex; align-items: center; gap: 20px; }
+  .brand img { width: 96px; height: 96px; }
+  .brand h1 { margin: 0; font-size: 58px; font-weight: 700; letter-spacing: -1px; line-height: 1; }
+  .brand h1 small { display: block; font-size: 24px; font-weight: 500; color: #4d5057; letter-spacing: 4px; margin-top: 10px; }
+  .tag { font-size: 30px; font-weight: 600; line-height: 1.45; letter-spacing: -.2px; }
+  .tag em { font-style: normal; color: #e8772e; }
+  .chips { display: flex; flex-wrap: wrap; gap: 10px; }
+  .chips { flex-wrap: nowrap; gap: 8px; }
+  .chips span { font-size: 17px; padding: 6px 13px; white-space: nowrap; border-radius: 999px; background: #fff; border: 1px solid #d2cec5; color: #4d5057; }
+  .chips span b { color: #e8772e; font-weight: 600; margin-right: 6px; }
+
+  .win { position: absolute; right: 56px; top: 58px; width: 620px; height: 424px; border-radius: 14px; background: #fff; border: 1px solid #e4e1da; box-shadow: 0 24px 60px rgba(16,24,40,.16), 0 4px 12px rgba(16,24,40,.06); overflow: hidden; }
+  .bar { height: 44px; border-bottom: 1px solid #e4e1da; display: flex; align-items: center; gap: 4px; padding: 0 14px; font-size: 14px; color: #4d5057; }
+  .bar img { width: 22px; height: 22px; margin-right: 8px; }
+  .bar b { color: #1b1c1f; margin-right: 14px; font-size: 15px; }
+  .bar .t { padding: 13px 10px; display: flex; gap: 6px; align-items: center; }
+  .bar .t i { display: inline-grid; place-items: center; width: 16px; height: 16px; border-radius: 50%; font: 600 10px sans-serif; font-style: normal; border: 1px solid #d2cec5; color: #8b8c90; }
+  .bar .t.on { color: #1b1c1f; box-shadow: inset 0 -2px 0 #1b1c1f; }
+  .bar .t.chip { padding: 4px 10px; border: 1px solid #e4e1da; background: #f8f7f4; border-radius: 6px; margin-right: 6px; color: #1b1c1f; }
+  .bar .t.on i { background: #1b1c1f; border-color: #1b1c1f; color: #fff; }
+  .body { display: grid; grid-template-columns: 170px 1fr; height: 380px; }
+  .side { border-right: 1px solid #e4e1da; padding: 12px 10px; font-size: 12px; }
+  .side .btn { background: #1b1c1f; color: #fff; border-radius: 6px; text-align: center; padding: 7px; font-weight: 600; margin-bottom: 10px; }
+  .side .row { padding: 7px 8px; border-radius: 6px; display: grid; gap: 1px; }
+  .side .row b { font-family: Consolas, monospace; font-size: 13px; color: #1b1c1f; }
+  .side .row span { color: #8b8c90; font-size: 11px; }
+  .side .row.sel { background: #eeece7; box-shadow: inset 2px 0 0 #1b1c1f; border-radius: 0 6px 6px 0; }
+  .panes { display: grid; grid-template-columns: 1fr 1fr; gap: 1px; background: #1b1f27; }
+  .panes svg { width: 100%; height: 100%; display: block; }
+</style>
+</head>
+<body>
+  <div class="left">
+    <div class="brand">
+      <img src="logo.svg" alt="" />
+      <h1>BagScan<small>料袋助手</small></h1>
+    </div>
+    <div class="tag">随手拿一袋料，<em>扫一下</em>就知道焊在哪<br />整单料拍一张，照片上找袋</div>
+    <div class="chips"><span><b>●</b>扫码焊接</span><span><b>●</b>照片找料</span><span>手机扫码</span><span>一键读板</span></div>
+  </div>
+
+  <div class="win">
+    <div class="bar">
+      <img src="logo.svg" alt="" /><b>BagScan</b>
+      <span class="t chip">主控板 v0.2</span><span class="t">扫码焊接</span><span class="t on">照片找料</span>
+    </div>
+    <div class="body">
+      <div class="side">
+        <div class="btn">取好了，下一袋 ›</div>
+        <div class="row"><b>C23184</b><span>49.9kΩ · R1</span></div>
+        <div class="row sel"><b>C22809</b><span>15kΩ · R3 R4 R7</span></div>
+        <div class="row"><b>C5672</b><span>22µF · C7</span></div>
+        <div class="row"><b>C15850</b><span>10µF · C3 C13 C17</span></div>
+        <div class="row"><b>C23186</b><span>5.1kΩ · R12 R13</span></div>
+        <div class="row"><b>C55513</b><span>U5</span></div>
+      </div>
+      <div class="panes">
+        <!-- 桌面照片：蓝框已识别，红框当前这袋（其余变暗），橙虚线待补拍 -->
+        <svg viewBox="0 0 224 380" preserveAspectRatio="xMidYMid slice">
+          <rect width="224" height="380" fill="#c9cfd8" />
+          <g id="bags"></g>
+        </svg>
+        <!-- 板子：高亮当前这袋要焊的位号 -->
+        <svg viewBox="0 0 224 380">
+          <rect width="224" height="380" fill="#1b1f27" />
+          <g transform="translate(16 96)">
+            <rect width="192" height="188" rx="8" fill="#1b5c45" stroke="#144a37" stroke-width="2" />
+            <g fill="#c9a85a" opacity=".75">
+              <rect x="16" y="16" width="40" height="40" rx="3" /><rect x="70" y="20" width="12" height="7" /><rect x="70" y="34" width="12" height="7" /><rect x="70" y="48" width="12" height="7" />
+              <rect x="100" y="16" width="56" height="26" rx="3" /><rect x="16" y="80" width="14" height="8" /><rect x="38" y="80" width="14" height="8" /><rect x="16" y="104" width="8" height="14" />
+              <rect x="34" y="104" width="8" height="14" /><rect x="128" y="120" width="44" height="44" rx="4" /><rect x="16" y="150" width="14" height="8" /><rect x="40" y="150" width="14" height="8" />
+            </g>
+            <g fill="#ff4d3d"><rect x="80" y="92" width="14" height="8" /><rect x="102" y="92" width="14" height="8" /><rect x="80" y="118" width="14" height="8" /></g>
+            <rect x="74" y="86" width="48" height="46" rx="4" fill="rgba(255,77,61,.18)" stroke="#ff4d3d" stroke-width="2" />
+            <text x="76" y="80" fill="#fff" font-size="12" font-weight="600" font-family="Consolas, monospace">R3,R4,R7</text>
+          </g>
+        </svg>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const g = document.getElementById('bags');
+    const ns = 'http://www.w3.org/2000/svg';
+    const el = (t, a) => { const e = document.createElementNS(ns, t); for (const k in a) e.setAttribute(k, a[k]); g.appendChild(e); return e; };
+    let i = 0;
+    for (let r = 0; r < 6; r++) for (let c = 0; c < 4; c++, i++) {
+      const x = 8 + c * 54, y = 10 + r * 62;
+      el('rect', { x, y, width: 48, height: 54, rx: 4, fill: ['#e9edf2', '#b9c0c9', '#f2f2ef', '#d6dbe2'][(r + c) % 4] });
+      el('rect', { x: x + 5, y: y + 9, width: 38, height: 30, rx: 2, fill: '#fff' });
+      el('rect', { x: x + 23, y: y + 14, width: 16, height: 16, fill: '#1b1c1f' });
+      el('rect', { x: x + 26, y: y + 17, width: 10, height: 10, fill: '#fff' });
+      el('rect', { x: x + 29, y: y + 20, width: 4, height: 4, fill: '#1b1c1f' });
+      el('rect', { x: x + 9, y: y + 14, width: 11, height: 3, fill: '#9aa6b8' });
+      el('rect', { x: x + 9, y: y + 21, width: 8, height: 3, fill: '#c3cad6' });
+    }
+    el('rect', { x: 0, y: 0, width: 224, height: 380, fill: 'rgba(8,10,16,.38)' });
+    i = 0;
+    for (let r = 0; r < 6; r++) for (let c = 0; c < 4; c++, i++) {
+      const x = 8 + c * 54, y = 10 + r * 62;
+      const cur = i === 9, miss = i === 2 || i === 19;
+      if (cur) {
+        el('rect', { x: x - 1, y: y - 1, width: 50, height: 56, rx: 4, fill: '#e9edf2' });
+        el('rect', { x: x + 5, y: y + 9, width: 38, height: 30, rx: 2, fill: '#fff' });
+        el('rect', { x: x + 23, y: y + 14, width: 16, height: 16, fill: '#1b1c1f' });
+        el('rect', { x: x + 26, y: y + 17, width: 10, height: 10, fill: '#fff' });
+        el('rect', { x: x + 29, y: y + 20, width: 4, height: 4, fill: '#1b1c1f' });
+      }
+      el('rect', { x: x + 2, y: y + 4, width: 44, height: 40, rx: 3, fill: 'none', stroke: cur ? '#ff4d3d' : miss ? '#f0a020' : '#4cae6e', 'stroke-width': cur ? 3 : 1.6, 'stroke-dasharray': miss ? '5 3' : '' });
+      if (cur) {
+        el('rect', { x: x + 1, y: y - 12, width: 46, height: 14, rx: 2, fill: '#ff4d3d' });
+        const t = el('text', { x: x + 4, y: y - 2, fill: '#fff', 'font-size': 10, 'font-weight': 600, 'font-family': 'Consolas, monospace' });
+        t.textContent = 'C22809';
+      }
+    }
+  </script>
+</body>
+</html>

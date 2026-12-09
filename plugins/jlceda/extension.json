@@ -1,0 +1,50 @@
+{
+	"name": "bagscan",
+	"uuid": "87078cd9fdfe483ca847119b26ad19a0",
+	"displayName": "BagScan 料袋助手",
+	"description": "随手拿一袋料，扫一下就知道焊在哪：扫码焊接（手机 / 扫码枪 / C 编号）、照片找料（拍照识别立创料袋建库、自动匹配位号、照片和板子对照取料焊接），真实板图 + 3D 器件，手机可当相机扫码或独立完成焊接",
+	"version": "1.0.0",
+	"publisher": "宁子希",
+	"engines": {
+		"eda": "^3.2.0"
+	},
+	"license": "Apache-2.0",
+	"repository": {
+		"type": "extension-store",
+		"url": ""
+	},
+	"categories": "PCB",
+	"keywords": [
+		"Tool",
+		"BOM",
+		"Soldering",
+		"LCSC",
+		"QR",
+		"Barcode",
+		"Assembly"
+	],
+	"images": {
+		"logo": "./images/logo.png",
+		"banner": "./images/banner.jpg"
+	},
+	"homepage": "https://github.com/NingZiXi/BagScan",
+	"bugs": "https://github.com/NingZiXi/BagScan/issues",
+	"activationEvents": {},
+	"entry": "./dist/index",
+	"dependentExtensions": {},
+	"headerMenus": {
+		"pcb": [
+			{
+				"id": "bagscan",
+				"title": "BagScan",
+				"menuItems": [
+					{
+						"id": "openPanel",
+						"title": "打开料袋助手",
+						"registerFn": "openPanel"
+					}
+				]
+			}
+		]
+	}
+}

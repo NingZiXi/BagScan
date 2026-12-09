@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://bagscan.dev/schema/session.schema.json",
+  "title": "BagScan 进度",
+  "description": "一次装配的进度：哪些位号对应哪袋料、哪些已取、哪些已焊。",
+  "type": "object",
+  "required": ["format", "version", "matches", "picked", "soldered"],
+  "properties": {
+    "format": { "const": "bagscan.session" },
+    "version": { "const": 1 },
+    "board": { "type": "string", "description": "board.name 或文件名，用于提示是否对得上" },
+    "inventory": { "type": "string" },
+    "matches": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["ref", "bag", "method"],
+        "properties": {
+          "ref": { "type": "string" },
+          "bag": { "type": "string", "description": "inventory.bags[].id" },
+          "method": { "enum": ["lcsc", "mpn", "value", "manual"] },
+          "substitute": { "type": "boolean", "description": "替代料（规格不完全一致，人工确认过）" },
+          "confirmed": { "type": "boolean" },
+          "note": { "type": "string" }
+        }
+      }
+    },
+    "picked": { "type": "array", "items": { "type": "string" }, "description": "已取的 bag id" },
+    "soldered": { "type": "array", "items": { "type": "string" }, "description": "已焊的位号" }
+  }
+}

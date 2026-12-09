@@ -1,0 +1,108 @@
+# BagScan 料袋助手
+
+**随手拿一袋料，扫一下就知道焊在哪。**
+
+[中文](#中文) | [English](#english)
+
+## 中文
+
+从立创商城买回一堆料袋，焊板子时最费时间的是"这个位号用哪袋、那袋焊到哪"。BagScan 读取嘉立创EDA 里当前打开的 PCB，按料袋标签上的二维码（C 编号、型号、数量）把料袋和位号对上，焊接时在板子图上直接标出这袋要焊的位置。
+
+### 两种用法
+
+**扫码焊接**：料已经收进料盒。
+
+- 从料盒随手拿一袋，扫一下标签：用手机、USB 扫码枪，或者直接输入 C 编号。
+- 板子图上标出这袋要焊的位号，自动翻到对应的一面，嘉立创画布上同时选中。
+- 反过来也行：点板子图上的元器件，直接跳到它用的那袋。
+
+**照片找料**：新到一整单料。
+
+1. **拍照建库**：把料袋摊在桌上、标签朝上拍照，自动读出每一袋。读不出的标签在照片上用橙色虚线框标出，点框放大重读、手动填写，或用手机近拍补录。连标签都没找到的，用"框选补录"圈出来；现在不想填就点"标成未读出"，之后用手机统一补拍。
+   - **拼接**：一张桌面分几次拍的，可以拼成一张全景。照片按缩略图排开，自动按重叠分好组（也可以自己分组、选"不拼"），每组下面预览拼出来的样子，一次拼完几组。拼完会把全景再扫一遍，补回原照片边缘漏掉的标签。
+2. **核对匹配**：按 C 编号 → 型号 → 值 + 封装自动对上位号。拿不准的列为"待确认"，一键采用推荐或改配；没有料的标成"缺料"。
+3. **取料焊接**：照片（料袋在哪）和板子（焊到哪）并排，按料袋在桌上的顺序一袋一袋来，空格键 = 下一袋。
+
+两种用法共用一份焊接进度。
+
+### 板子图
+
+- 读取 PCB 后自动导出 Gerber 生成真实板图，再导出 3D 器件模型（要十几秒，期间嘉立创会卡一下），器件按真实模型画在板子上。
+- 正反面一键切换，底面自动镜像。
+- 每块板子各存一份进度：换一块板子不会把旧板的"已焊"带过去，读回旧板时原样恢复。
+
+### 手机
+
+手机和电脑连同一个 Wi-Fi（或电脑连手机热点），点顶栏"连接手机"，扫屏幕上的二维码就连上。手机有两种用法：
+
+- **电脑就在旁边**：手机当相机和扫码枪，"扫一袋""拍料袋"、补拍没读出来的标签，结果在电脑屏幕上看。"拍料袋"可以连拍：拍完一张点底部的"再拍一张"接着拍。
+- **拿着手机走开**：电脑开着别关，手机上用"建库 / 核对 / 焊接"三页把活全做完，也能让电脑重新读取 PCB。
+
+手机功能要用到电脑上的 **BagScan 助手**（一个小程序，负责在局域网里转发手机的连接）：
+
+1. 第一次点"连接手机"时，在弹窗里点"下载 BagScan 助手"，保存安装程序。
+2. 双击安装程序。Windows 问"是否允许此应用对你的设备进行更改"时点"是"（只用来给助手开防火墙端口，限局域网）。
+3. 如果弹出蓝色的"Windows 已保护你的电脑"，点"更多信息"→"仍要运行"。安装程序还没有数字签名，所以会有这个提示。
+4. 只需要装一次。以后打开插件时助手会自动在后台启动，关掉嘉立创后自动退出。插件更新后如果需要新版助手，顶部会出现提示条，照提示下载重装即可（自动替换旧版）。
+
+助手目前**只有 Windows 版**。macOS / Linux 上的嘉立创用不了手机功能，其余功能都能正常用：手机拍的照片用微信、QQ、隔空投送传到电脑后"添加照片"，扫码焊接用 USB 扫码枪或输入 C 编号。
+
+二维码里带着助手每次启动时生成的口令，同一个网络里没扫到这个二维码的人连不进来。
+
+### 安装插件
+
+1. 下载扩展包 `bagscan_v<版本>.eext`。
+2. 嘉立创EDA 专业版：**高级 → 扩展 → 扩展管理器 → 导入**，选择下载的文件。
+3. 打开 PCB，顶部菜单 **BagScan → 打开料袋助手**。
+
+需要嘉立创EDA 专业版 3.2 及以上。
+
+### 拍照建议
+
+- 每个二维码在照片里至少约 **150 像素**（手机离桌面 30～40 厘米）。太远会读不出。
+- 光线均匀，避开反光；对焦清楚再拍。
+- 料袋多就分区拍，一张 10～20 袋；相邻两张留些重叠，之后可以拼成一张全景。
+
+### 数据和备份
+
+- 识别全部在本机完成，照片、料袋和板子只存在这台电脑上，不上传任何服务器。
+- "照片找料 → 拍照建库"里的 **备份** 把照片原图、料袋、板子、板图和所有板子的焊接进度打成一个 zip。换电脑、重装插件前先备份，之后用 **恢复** 导回来（会替换当前数据）。
+- 嘉立创面板和浏览器网页的本地存储是分开的，两边的数据不互通；要搬过去就用备份 / 恢复。
+
+### 常见问题
+
+- **读出来的袋数比实际少？** 多半是二维码在照片里太小。靠近些分区拍，或者对橙色框里的标签用手机近拍补录。
+- **"待确认"是什么？** 型号或封装不完全一致的匹配（例如值相同但封装不同、耐压不够的替代料），确认后才进取料单。
+- **手机扫码后页面打不开？**
+  - 先确认手机和电脑在同一个 Wi-Fi，并且没开"访客网络 / AP 隔离"。
+  - 再双击一次助手安装程序，Windows 询问时点"是"，它会重新放行防火墙。
+  - 连接手机的弹窗等一会儿会按自检结果给出具体原因。
+- **拼板上有重复的位号？** 第二个起会显示成 `U1·2`、`U1·3`（按器件在嘉立创里的 id 排，每次读取都一样），各自记焊接进度，仍然归到同一袋料。
+- **板子没起名字？** 按位号区分是不是同一块板：位号八成以上相同算同一块，进度不会串到别的板上。
+
+### 许可证
+
+Apache-2.0。作者：宁子希。
+
+---
+
+## English
+
+**Grab a bag, scan it, and see where it goes on the board.**
+
+BagScan reads the PCB open in EasyEDA Pro (JLCEDA Pro), matches LCSC component bags to designators using the QR code on each bag label (LCSC part number, MPN, quantity), and highlights where each bag's parts go while you solder. The interface is in Chinese.
+
+**Two ways to work**
+
+- **Scan & solder**: parts already sorted into bins. Scan a bag with your phone, a USB barcode scanner, or type the C number. The board view highlights its designators, flips to the right side, and selects them on the EDA canvas. Click a part on the board view to jump to its bag.
+- **Find by photo**: a fresh order. Photograph the bags on your desk and every label is read automatically; unreadable labels are marked on the photo so nothing is lost, and you can mark missed ones yourself for a later phone close-up. Several shots of one desk can be stitched into a panorama (grouped automatically, previewed per group, re-scanned afterwards to catch labels cut off at photo edges). Bags are matched by LCSC number, MPN, or value + package, with uncertain matches left for you to confirm. Then pick and solder bag by bag with the photo and the board side by side.
+
+**Board view**: real board image from Gerber plus 3D component models, top/bottom toggle, and soldering progress stored per board.
+
+**Phone**: connect over the local network by scanning a QR code. Use the phone as a camera and scanner next to the PC (with burst shooting for bag photos), or carry it away and do library, matching and soldering entirely on the phone. Requires the BagScan Helper on the PC (Windows only for now; downloadable from the panel). On first run Windows SmartScreen may warn because the installer is not code-signed: click "More info" → "Run anyway".
+
+**Data**: everything runs locally; photos and data never leave your computer. Use **Backup / Restore** to move everything (photos, bags, boards, progress) as one zip.
+
+**Install**: EasyEDA Pro 3.2+. **Advanced → Extensions → Extension Manager → Import** the `.eext` file, then open a PCB and use the top menu **BagScan → 打开料袋助手**.
+
+License: Apache-2.0. Author: 宁子希.

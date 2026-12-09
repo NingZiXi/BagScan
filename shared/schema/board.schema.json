@@ -1,0 +1,83 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://bagscan.dev/schema/board.schema.json",
+  "title": "BagScan 板子",
+  "description": "由 KiCad 插件、嘉立创扩展或 CSV 导入生成的板子数据。坐标统一为毫米，原点在板子外框左上角，X 向右、Y 向下，从顶面看（底面器件不镜像）。",
+  "type": "object",
+  "required": ["format", "version", "source", "components"],
+  "properties": {
+    "format": { "const": "bagscan.board" },
+    "version": { "const": 1 },
+    "name": { "type": "string" },
+    "source": {
+      "type": "object",
+      "required": ["tool"],
+      "properties": {
+        "tool": { "enum": ["kicad", "jlceda", "csv"] },
+        "toolVersion": { "type": "string" },
+        "file": { "type": "string" },
+        "exportedAt": { "type": "string", "format": "date-time" }
+      }
+    },
+    "size": {
+      "type": "object",
+      "required": ["w", "h"],
+      "properties": { "w": { "type": "number" }, "h": { "type": "number" } }
+    },
+    "outline": {
+      "type": "array",
+      "description": "板框多边形（可多段），每段为 [[x,y],...]",
+      "items": { "type": "array", "items": { "$ref": "#/$defs/point" } }
+    },
+    "components": { "type": "array", "items": { "$ref": "#/$defs/component" } }
+  },
+  "$defs": {
+    "point": { "type": "array", "items": { "type": "number" }, "minItems": 2, "maxItems": 2 },
+    "component": {
+      "type": "object",
+      "required": ["ref", "layer", "x", "y"],
+      "properties": {
+        "ref": { "type": "string", "description": "位号，例如 C12" },
+        "value": { "type": "string" },
+        "footprint": { "type": "string" },
+        "layer": { "enum": ["top", "bottom"] },
+        "x": { "type": "number" },
+        "y": { "type": "number" },
+        "rotation": { "type": "number", "description": "度，逆时针" },
+        "lcsc": { "type": "string" },
+        "mpn": { "type": "string" },
+        "dnp": { "type": "boolean", "description": "不贴" },
+        "smd": { "type": "boolean" },
+        "bbox": {
+          "type": "array",
+          "description": "外形包围盒 [x0,y0,x1,y1]",
+          "items": { "type": "number" },
+          "minItems": 4,
+          "maxItems": 4
+        },
+        "pads": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["x", "y"],
+            "properties": {
+              "num": { "type": "string" },
+              "x": { "type": "number" },
+              "y": { "type": "number" },
+              "w": { "type": "number" },
+              "h": { "type": "number" },
+              "rotation": { "type": "number" },
+              "shape": { "enum": ["rect", "roundrect", "circle", "oval", "custom"] }
+            }
+          }
+        },
+        "fields": {
+          "type": "object",
+          "description": "其余自定义字段原样保留",
+          "additionalProperties": { "type": "string" }
+        },
+        "uid": { "type": "string", "description": "源工具里的对象 ID（嘉立创 primitiveId / KiCad UUID），用于回到 EDA 里选中" }
+      }
+    }
+  }
+}
