@@ -5,13 +5,17 @@ name: 检查
 on:
   push:
     branches: [main]
+    # 只改文档、README 图片的提交不用跑
+    paths-ignore: ['**.md', 'docs/**', 'LICENSE']
   pull_request:
+    paths-ignore: ['**.md', 'docs/**', 'LICENSE']
   workflow_dispatch:
   workflow_call:
 
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  # 只取消同一个 PR 的旧运行；main 上每次都跑完，徽章不会因为“已取消”显示失败
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read

@@ -1,20 +1,23 @@
-<div align="center">
+<p align="center">
+  <img src="docs/readme/banner.svg" width="100%" alt="BagScan 料袋助手：随手拿一袋料，扫一下就知道焊在哪">
+</p>
 
-<img src="docs/readme/banner.svg" width="100%" alt="BagScan 料袋助手：随手拿一袋料，扫一下就知道焊在哪">
+<h3 align="center">
+  <a href="https://github.com/NingZiXi/BagScan/releases/latest">下载</a>
+  &nbsp;·&nbsp;
+  <a href="plugins/jlceda/README.md">使用说明</a>
+  &nbsp;·&nbsp;
+  <a href="plugins/jlceda/CHANGELOG.md">更新记录</a>
+  &nbsp;·&nbsp;
+  <a href="plugins/jlceda/README.md#english">English</a>
+</h3>
 
-<br>
-
-读出立创料袋标签上的二维码，和嘉立创EDA 里的 PCB 对上：<br>
-照片里圈出这袋料在哪，板子上亮出它要焊的每一个位号。
-
-[![版本](https://img.shields.io/github/v/release/NingZiXi/BagScan?label=%E7%89%88%E6%9C%AC&color=e8772e)](https://github.com/NingZiXi/BagScan/releases/latest)
-[![检查](https://github.com/NingZiXi/BagScan/actions/workflows/ci.yml/badge.svg)](https://github.com/NingZiXi/BagScan/actions/workflows/ci.yml)
-[![嘉立创EDA 专业版](https://img.shields.io/badge/%E5%98%89%E7%AB%8B%E5%88%9BEDA%20%E4%B8%93%E4%B8%9A%E7%89%88-3.2%2B-1b1c1f)](https://pro.lceda.cn/)
-[![许可证](https://img.shields.io/github/license/NingZiXi/BagScan?label=%E8%AE%B8%E5%8F%AF%E8%AF%81&color=4d5057)](LICENSE)
-
-[**下载**](https://github.com/NingZiXi/BagScan/releases/latest) · [使用说明](plugins/jlceda/README.md) · [更新记录](plugins/jlceda/CHANGELOG.md) · [English](plugins/jlceda/README.md#english)
-
-</div>
+<p align="center">
+  <a href="https://github.com/NingZiXi/BagScan/releases/latest"><img src="https://img.shields.io/github/v/release/NingZiXi/BagScan?label=%E7%89%88%E6%9C%AC&color=e8772e&style=flat-square" alt="版本"></a>
+  <a href="https://github.com/NingZiXi/BagScan/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/NingZiXi/BagScan/ci.yml?branch=main&event=push&label=%E6%A3%80%E6%9F%A5&style=flat-square" alt="检查"></a>
+  <a href="https://pro.lceda.cn/"><img src="https://img.shields.io/badge/%E5%98%89%E7%AB%8B%E5%88%9BEDA%20%E4%B8%93%E4%B8%9A%E7%89%88-3.2%2B-1b1c1f?style=flat-square" alt="嘉立创EDA 专业版 3.2+"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/NingZiXi/BagScan?label=%E8%AE%B8%E5%8F%AF%E8%AF%81&color=4d5057&style=flat-square" alt="许可证"></a>
+</p>
 
 <br>
 
@@ -27,6 +30,8 @@
 ## 为什么做它
 
 手工焊一块板，真正花时间的不是焊，是找：这个位号用哪袋？这袋又该焊到哪？
+
+BagScan 读出立创料袋标签上的二维码，和嘉立创EDA 里的 PCB 对上：照片里圈出这袋料在哪，板子上亮出它要焊的每一个位号。
 
 | 以前 | 用 BagScan |
 |---|---|
