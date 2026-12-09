@@ -45,12 +45,15 @@ jobs:
             --verify-tag \
             $(find out -name '*.eext' -o -name 'BagScanHelper.exe')
 
-  # Release 建好后重新生成网站，让下载按钮和版本号换成这一版
+  # Release 建好后在 main 上重新跑一次网站发布，让下载按钮和版本号换成这一版
+  # （github-pages 环境只允许 main 发布，所以不能直接在标签上部署）
   site:
     name: 更新网站
     needs: release
-    uses: ./.github/workflows/pages.yml
+    runs-on: ubuntu-latest
     permissions:
-      contents: read
-      pages: write
-      id-token: write
+      actions: write
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run pages.yml --repo "$GITHUB_REPOSITORY" --ref main
