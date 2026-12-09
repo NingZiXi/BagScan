@@ -1,0 +1,46 @@
+# 网站：site/ 里的推广页，用 GitHub Pages 发布到 https://ningzixi.github.io/BagScan/
+# 改了网站、README 动画或扩展图标就重新发布一次；也可以在 Actions 里手动运行。
+name: 网站
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'site/**'
+      - 'docs/readme/*.svg'
+      - 'plugins/jlceda/images/**'
+      - '.github/workflows/pages.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# 同时只发布一次；正在发布的不取消，避免网站停在一半
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: 生成网站
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/configure-pages@v6
+      - run: node site/build.mjs
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: _site
+
+  deploy:
+    name: 发布
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5

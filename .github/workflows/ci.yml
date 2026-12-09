@@ -5,10 +5,10 @@ name: 检查
 on:
   push:
     branches: [main]
-    # 只改文档、README 图片的提交不用跑
-    paths-ignore: ['**.md', 'docs/**', 'LICENSE']
+    # 只改文档、README 图片、网站的提交不用跑
+    paths-ignore: ['**.md', 'docs/**', 'site/**', 'LICENSE', '.github/workflows/pages.yml']
   pull_request:
-    paths-ignore: ['**.md', 'docs/**', 'LICENSE']
+    paths-ignore: ['**.md', 'docs/**', 'site/**', 'LICENSE', '.github/workflows/pages.yml']
   workflow_dispatch:
   workflow_call:
 

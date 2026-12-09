@@ -9,3 +9,4 @@ dist/
 # 构建产物：助手 exe 和 .eext 作为 GitHub Release 附件发布，不进仓库
 plugins/jlceda/helper/BagScanHelper.exe
 *.eext
+_site/
