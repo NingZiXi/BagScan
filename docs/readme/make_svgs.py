@@ -231,7 +231,7 @@ def hero():
 # ---------------------------------------------------------------- phone
 def phone():
     T = 9
-    W, H = 960, 480
+    W, H = 960, 460
     css, b = [], []
     b.append(f'<rect width="{W}" height="{H}" rx="20" fill="{PAPER}"/>')
     b.append('<defs><pattern id="d2" width="16" height="16" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r="1" fill="#000" opacity=".06"/></pattern>'
@@ -316,20 +316,18 @@ def phone():
     ]
     for i, (x, y, side, n, t1, t2, s, e) in enumerate(notes):
         right = side == 'end'
-        tx = 342 if right else x + 40
-        nx = 356 if right else x + 14
+        tx = 354 if right else x + 28
+        nx = 354 if right else x + 14
         anchor = 'end' if right else 'start'
         g = (f'<circle cx="{nx}" cy="{y}" r="13" fill="{BRAND if s >= 0 else "#d2cec5"}"/>'
              f'<text x="{nx}" y="{y + 4.5}" text-anchor="middle" font-size="13" font-weight="700" fill="#fff">{n}</text>'
-             f'<text x="{tx - 26 if right else tx}" y="{y + 5}" text-anchor="{anchor}" font-size="17" font-weight="700" fill="{INK}">{t1}</text>'
-             f'<text x="{tx - 26 if right else tx}" y="{y + 30}" text-anchor="{anchor}" font-size="13" fill="#4d5057">{t2}</text>')
+             f'<text x="{tx - 26 if right else tx}" y="{y + 5}" text-anchor="{anchor}" font-size="22" font-weight="700" fill="{INK}">{t1}</text>'
+             f'<text x="{tx - 26 if right else tx}" y="{y + 34}" text-anchor="{anchor}" font-size="16" fill="#4d5057">{t2}</text>')
         if s >= 0:
             b.append(f'<g class="n{i}">{g}</g>')
             css.append(f'.n{i}{{' + anim(f'n{i}', T) + '}' + kf(f'n{i}', [(0, 'opacity:.32' if s > 0 else 'opacity:1'), (max(s - 1, 0), 'opacity:.32' if s > 0 else 'opacity:1'), (s + 1 if s > 0 else 0, 'opacity:1'), (e, 'opacity:1'), (min(e + 2, 100), 'opacity:.32'), (100, 'opacity:.32' if e < 98 else 'opacity:1')]))
         else:
             b.append(f'<g opacity=".55">{g}</g>')
-    # 底部一行
-    b.append(f'<text x="480" y="462" text-anchor="middle" font-size="12" fill="{MUTED}">手机和电脑连同一个 Wi-Fi，扫电脑上的二维码就连上；也能拿着手机走开，建库、核对、焊接都在手机上做</text>')
     return svg(W, H, '手机扫码焊接：拍标签，板子图上亮出位置，点焊好了', ''.join(css), ''.join(b))
 
 
