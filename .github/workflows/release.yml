@@ -1,0 +1,46 @@
+# 发布：推一个 v* 标签（比如 v1.1.0）就构建并建 GitHub Release。
+# 标签必须和 plugins/jlceda/extension.json 里的版本号一致；说明取 CHANGELOG.md 里这个版本那一段。
+name: 发布
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    uses: ./.github/workflows/ci.yml
+
+  release:
+    name: 建 Release
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+
+      - name: 核对版本号，取出更新说明
+        run: node .github/scripts/release-notes.mjs "${GITHUB_REF_NAME#v}" > notes.md
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: bagscan
+          path: out
+
+      - name: 建 Release 并上传扩展包和助手
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" \
+            --repo "$GITHUB_REPOSITORY" \
+            --title "BagScan ${GITHUB_REF_NAME#v}" \
+            --notes-file notes.md \
+            --verify-tag \
+            $(find out -name '*.eext' -o -name 'BagScanHelper.exe')

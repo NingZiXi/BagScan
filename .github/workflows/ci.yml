@@ -1,0 +1,83 @@
+# 检查：每次推到 main、每个 PR 都跑一遍类型检查、单元测试，并完整构建一次扩展包和助手。
+# 发布流水线（release.yml）也调用这里构建，保证发出去的包和检查过的一样。
+name: 检查
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+  workflow_call:
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: 测试并构建
+    # 助手是 Windows 程序；Windows 机器上还有 windres，能给 exe 编上图标和版本信息
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 9
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: app/pnpm-lock.yaml
+
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: helper/go.mod
+          cache: false
+
+      - name: 安装网页应用依赖
+        working-directory: app
+        run: pnpm install --frozen-lockfile
+
+      - name: 类型检查
+        working-directory: app
+        run: pnpm typecheck
+
+      - name: 单元测试
+        working-directory: app
+        run: pnpm test
+
+      - name: 构建手机页面并编译 BagScan 助手
+        working-directory: app
+        run: pnpm helper
+
+      - name: 助手 go vet / go test
+        working-directory: helper
+        run: |
+          go vet ./...
+          go test ./...
+
+      - name: 安装扩展依赖
+        working-directory: plugins/jlceda
+        run: npm ci
+
+      - name: 打包嘉立创EDA 扩展
+        working-directory: plugins/jlceda
+        run: npm run build:all
+
+      - name: 上传构建产物
+        uses: actions/upload-artifact@v7
+        with:
+          name: bagscan
+          path: |
+            plugins/jlceda/build/dist/*.eext
+            plugins/jlceda/helper/BagScanHelper.exe
+          if-no-files-found: error
+          retention-days: 14
