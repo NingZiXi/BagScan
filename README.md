@@ -173,7 +173,7 @@ GitHub Actions 会自动检查和发布（见 `.github/workflows/`）：
 发版步骤：
 
 1. 改 `plugins/jlceda/extension.json` 的版本号；如果手机页面有改动，同时改 `app/src/lib/lan.ts` 里的 `HELPER_MIN`。
-2. 在 `plugins/jlceda/CHANGELOG.md` 里加 `## 新版本号` 一段，Release 说明就取这一段。
+2. 把 `plugins/jlceda/CHANGELOG.md` 里的 `## 未发布` 改成 `## 新版本号`（没有就新加一段），Release 说明就取这一段。平时改了东西先记在 `## 未发布` 下面。
 3. 提交、推送，再打标签推送：`git tag v1.1.0 && git push origin v1.1.0`。标签和版本号不一致时，发布会停下。
 
 </details>

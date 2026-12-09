@@ -6,7 +6,7 @@
 	"version": "1.0.0",
 	"publisher": "宁子希",
 	"engines": {
-		"eda": "^3.2.0"
+		"eda": "^4.1.0"
 	},
 	"license": "Apache-2.0",
 	"repository": {
