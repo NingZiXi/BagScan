@@ -1,10 +1,8 @@
 <div align="center">
 
-<img src="plugins/jlceda/images/logo.png" width="88" alt="BagScan">
+<img src="docs/readme/banner.svg" width="100%" alt="BagScan 料袋助手：随手拿一袋料，扫一下就知道焊在哪">
 
-# BagScan 料袋助手
-
-**随手拿一袋料，扫一下就知道焊在哪。**
+<br>
 
 读出立创料袋标签上的二维码，和嘉立创EDA 里的 PCB 对上：<br>
 照片里圈出这袋料在哪，板子上亮出它要焊的每一个位号。

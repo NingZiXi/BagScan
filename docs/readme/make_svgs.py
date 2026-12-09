@@ -331,6 +331,69 @@ def phone():
     return svg(W, H, '手机扫码焊接：拍标签，板子图上亮出位置，点焊好了', ''.join(css), ''.join(b))
 
 
+# ---------------------------------------------------------------- banner
+LOGO = (Path(__file__).parents[2] / 'plugins/jlceda/images/src/logo.svg').read_text(encoding='utf-8')
+LOGO = LOGO[LOGO.index('>') + 1:LOGO.rindex('</svg>')]
+
+
+def banner():
+    W, H = 1280, 400
+    css, b = [], []
+    b.append(f'<defs><pattern id="d3" width="18" height="18" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r="1.1" fill="#000" opacity=".07"/></pattern>'
+             f'<clipPath id="bc"><rect width="{W}" height="{H}" rx="24"/></clipPath>'
+             f'<filter id="sh" x="-20%" y="-20%" width="140%" height="150%"><feDropShadow dx="0" dy="18" stdDeviation="18" flood-color="#000" flood-opacity=".22"/></filter></defs>')
+    b.append(f'<g clip-path="url(#bc)"><rect width="{W}" height="{H}" fill="{PAPER}"/><rect width="{W}" height="{H}" fill="url(#d3)"/>')
+
+    # 左：logo + 名字 + 标语 + 标签
+    b.append(f'<g transform="translate(80 70) scale(.86)">{LOGO}</g>')
+    b.append(f'<text x="214" y="132" font-size="66" font-weight="800" fill="{INK}" letter-spacing="-1">BagScan</text>')
+    b.append(f'<text x="218" y="172" font-size="24" fill="#4d5057" letter-spacing="8">料袋助手</text>')
+    b.append(f'<text x="80" y="250" font-size="34" font-weight="800" fill="{INK}">随手拿一袋料，<tspan fill="{BRAND}">扫一下</tspan>就知道焊在哪</text>')
+    x = 80
+    for i, t in enumerate(['扫码焊接', '照片找料', '手机也能焊', '全部在本机']):
+        w = len(t) * 17 + 44 + (14 if i < 2 else 0)
+        b.append(f'<rect x="{x}" y="294" width="{w}" height="40" rx="20" fill="#fff" stroke="#e4e1da"/>')
+        tx = x + 22
+        if i < 2:
+            b.append(f'<circle cx="{x + 22}" cy="314" r="4.5" fill="{BRAND}"/>')
+            tx += 14
+        b.append(f'<text x="{tx}" y="320" font-size="17" fill="{INK}">{t}</text>')
+        x += w + 12
+
+    # 右：屏幕里的板子，亮着这袋要焊的位置
+    b.append(f'<g filter="url(#sh)"><rect x="800" y="44" width="420" height="312" rx="22" fill="{INK}"/></g>')
+    tg = [(968, 104, 0), (1146, 160, 1), (1118, 236, 0), (1160, 300, 1), (1020, 300, 0)]
+    b.append(board(830, 72, 362, 256, tg, 17, scale=1.25))
+    for i, (px, py, rr) in enumerate(tg):
+        d = -i * .5
+        b.append(f'<circle class="bh a" style="animation-delay:{d}s" cx="{px}" cy="{py}" r="13" fill="{BRAND}"/>')
+        b.append(pads(px, py, rr, '#fff', w=5, h=6.5, gap=4))
+        b.append(f'<circle class="br a" style="animation-delay:{d}s" cx="{px}" cy="{py}" r="12" fill="none" stroke="{BRAND}" stroke-width="2"/>')
+    css.append('.bh{animation:bh 2.6s ease-in-out infinite both}' + kf('bh', [(0, 'opacity:.3'), (50, 'opacity:.6'), (100, 'opacity:.3')]))
+    css.append('.br{animation:br 2.6s ease-out infinite both}' + kf('br', [(0, 'opacity:.9;transform:scale(1)'), (70, 'opacity:0;transform:scale(2.4)'), (100, 'opacity:0;transform:scale(2.4)')]))
+    b.append(f'<rect x="1046" y="62" width="156" height="30" rx="15" fill="{BRAND}"/>'
+             f'<text x="1124" y="82" text-anchor="middle" font-size="14" font-weight="700" fill="#fff" class="m">C27 C28 C29 …</text>')
+
+    # 前面一张斜放的料袋标签，正在被扫
+    b.append(f'<g transform="rotate(-7 790 230)"><g filter="url(#sh)"><rect x="700" y="128" width="176" height="208" rx="12" fill="#fff"/></g>'
+             f'<path d="M700 152h176" stroke="#d2cec5" stroke-dasharray="5 4"/>'
+             f'<rect x="714" y="137" width="44" height="7" rx="3.5" fill="#d2cec5"/>'
+             + qr(718, 168, 70, 9) +
+             f'<rect x="800" y="172" width="58" height="7" rx="3.5" fill="#d9d6ce"/><rect x="800" y="188" width="42" height="7" rx="3.5" fill="#d9d6ce"/><rect x="800" y="204" width="50" height="7" rx="3.5" fill="#d9d6ce"/>'
+             f'<text x="718" y="270" font-size="13" font-weight="700" fill="{INK}" class="m">C2906982</text>'
+             f'<text x="718" y="290" font-size="12" fill="{MUTED}">100nF ±10% 50V</text>'
+             f'<text x="718" y="308" font-size="12" fill="{MUTED}">0402 · 数量 100</text>')
+    c = []
+    for (x0, y0, dx, dy) in [(711, 161, 1, 1), (795, 161, -1, 1), (711, 245, 1, -1), (795, 245, -1, -1)]:
+        c.append(f'<path d="M{x0} {y0 + 12 * dy}V{y0}H{x0 + 12 * dx}" fill="none" stroke="{BRAND}" stroke-width="3.5" stroke-linecap="round"/>')
+    b.append(''.join(c))
+    b.append(f'<rect class="bs" x="714" y="164" width="78" height="3" rx="1.5" fill="{BRAND}"/></g>')
+    css.append('.bs{animation:bs 2.6s ease-in-out infinite both}' + kf('bs', [(0, 'transform:translateY(0);opacity:.2'), (10, 'opacity:1'), (50, 'transform:translateY(76px)'), (90, 'opacity:1'), (100, 'transform:translateY(0);opacity:.2')]))
+    b.append('</g>')
+    return svg(W, H, 'BagScan 料袋助手：随手拿一袋料，扫一下就知道焊在哪', ''.join(css), ''.join(b))
+
+
 (OUT / 'hero.svg').write_text(hero(), encoding='utf-8')
 (OUT / 'phone.svg').write_text(phone(), encoding='utf-8')
-print('ok', (OUT / 'hero.svg').stat().st_size, (OUT / 'phone.svg').stat().st_size)
+(OUT / 'banner.svg').write_text(banner(), encoding='utf-8')
+print('ok', (OUT / 'banner.svg').stat().st_size, (OUT / 'hero.svg').stat().st_size, (OUT / 'phone.svg').stat().st_size)
