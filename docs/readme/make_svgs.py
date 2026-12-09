@@ -316,7 +316,7 @@ def phone():
     ]
     for i, (x, y, side, n, t1, t2, s, e) in enumerate(notes):
         right = side == 'end'
-        tx = 354 if right else x + 28
+        tx = 354 if right else x + 40
         nx = 354 if right else x + 14
         anchor = 'end' if right else 'start'
         g = (f'<circle cx="{nx}" cy="{y}" r="13" fill="{BRAND if s >= 0 else "#d2cec5"}"/>'
