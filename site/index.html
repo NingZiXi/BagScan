@@ -4,12 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>BagScan 料袋助手：随手拿一袋料，扫一下就知道焊在哪</title>
-<meta name="description" content="开源的立创料袋焊接助手。读出料袋标签上的二维码，和嘉立创EDA 里的 PCB 对上：照片里圈出这袋料在哪，板子上亮出它要焊的每一个位号。">
+<meta name="description" content="嘉立创EDA 专业版扩展。扫一下立创料袋标签上的二维码，板子上亮出这袋要焊的每一个位号；桌上拍一张照片，要用的那袋直接圈出来。">
 <meta property="og:title" content="BagScan 料袋助手">
 <meta property="og:description" content="随手拿一袋料，扫一下就知道焊在哪。嘉立创EDA 扩展，开源免费。">
 <meta property="og:image" content="https://ningzixi.github.io/BagScan/assets/banner.jpg">
 <meta property="og:url" content="https://ningzixi.github.io/BagScan/">
-<meta name="theme-color" content="#f3f2ee">
+<meta name="theme-color" content="#f7f4ee">
 <link rel="icon" href="assets/logo.png">
 <link rel="stylesheet" href="style.css">
 </head>
@@ -17,182 +17,289 @@
 
 <header class="nav">
   <div class="wrap nav-in">
-    <a class="brand" href="#top"><img src="assets/logo.png" alt="" width="28" height="28"><b>BagScan</b><span>料袋助手</span></a>
-    <nav class="nav-links">
+    <a class="brand" href="#top"><img src="assets/logo.png" alt="" width="24" height="24"><b>BagScan</b><span>料袋助手</span></a>
+    <nav class="nav-links" aria-label="页面导航">
       <a href="#how">怎么用</a>
       <a href="#try">试一试</a>
       <a href="#phone">手机</a>
       <a href="#faq">常见问题</a>
-      <a class="gh" href="https://github.com/NingZiXi/BagScan" target="_blank" rel="noopener">
-        <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M8 0a8 8 0 0 0-2.53 15.59c.4.07.55-.17.55-.38v-1.34c-2.23.48-2.7-1.07-2.7-1.07-.36-.92-.89-1.17-.89-1.17-.73-.5.06-.49.06-.49.8.06 1.23.83 1.23.83.72 1.22 1.87.87 2.33.66.07-.52.28-.87.5-1.07-1.78-.2-3.65-.89-3.65-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.6 7.6 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48v2.2c0 .21.15.46.55.38A8 8 0 0 0 8 0Z"/></svg>
-        <span>GitHub</span><span class="stars" data-stars hidden></span>
+    </nav>
+    <div class="nav-end">
+      <a class="nav-gh" href="https://github.com/NingZiXi/BagScan" target="_blank" rel="noopener" aria-label="GitHub 仓库">
+        <svg viewBox="0 0 16 16" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M8 0a8 8 0 0 0-2.53 15.59c.4.07.55-.17.55-.38v-1.34c-2.23.48-2.7-1.07-2.7-1.07-.36-.92-.89-1.17-.89-1.17-.73-.5.06-.49.06-.49.8.06 1.23.83 1.23.83.72 1.22 1.87.87 2.33.66.07-.52.28-.87.5-1.07-1.78-.2-3.65-.89-3.65-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.6 7.6 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48v2.2c0 .21.15.46.55.38A8 8 0 0 0 8 0Z"/></svg>
+        <span class="stars num" data-stars hidden></span>
       </a>
       <a class="btn btn-sm" href="#download">下载</a>
-    </nav>
+    </div>
   </div>
 </header>
 
 <main id="top">
 
 <section class="hero">
-  <div class="wrap">
-    <p class="eyebrow">嘉立创EDA 专业版扩展 · 开源免费</p>
-    <h1>随手拿一袋料，<em>扫一下</em>就知道焊在哪</h1>
-    <p class="lead">读出立创料袋标签上的二维码，和嘉立创EDA 里的 PCB 对上：照片里圈出这袋料在哪，板子上亮出它要焊的每一个位号。</p>
-    <div class="cta">
-      <a class="btn btn-brand" data-eext href="https://github.com/NingZiXi/BagScan/releases/latest">
-        <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M11 3h2v10.2l3.6-3.6 1.4 1.4L12 17l-6-6 1.4-1.4L11 13.2zM4 19h16v2H4z"/></svg>
-        下载扩展<span data-version></span>
-      </a>
-      <a class="btn btn-ghost" href="#try">先试一试</a>
+  <div class="wrap hero-in">
+    <div class="hero-text">
+      <h1>随手拿一袋料，<br>扫一下就知道焊在哪</h1>
+      <p class="lead">嘉立创EDA 专业版扩展。扫一下立创料袋上的二维码，这袋要焊的位号在板子上全部亮出来。</p>
+      <div class="cta">
+        <a class="btn btn-lg" data-eext href="https://github.com/NingZiXi/BagScan/releases/latest">下载扩展<span class="ver" data-version></span></a>
+        <a class="btn btn-lg btn-quiet" href="#try">先试一试</a>
+      </div>
+      <p class="facts"><span>免费开源</span><span>Apache-2.0</span><span>嘉立创EDA 专业版 4.1 已测试</span></p>
     </div>
-    <p class="meta">Apache-2.0 开源 · 识别和数据全在本机 · 已在嘉立创EDA 专业版 4.1 上测试</p>
-    <figure class="hero-fig">
-      <img src="assets/hero.svg" width="960" height="500" alt="扫一袋标签，照片里圈出这袋，板子上亮出要焊的位号">
+    <figure class="bench">
+      <svg class="bench-board" data-hero-board role="img" aria-label="开源的 Easyduino RP2040 开发板，C1525 要焊的 11 个位置亮起"></svg>
+      <div class="bench-foot">
+        <div class="label scan" data-label="C1525" role="img" aria-label="立创料袋标签：C1525，100nF 0402 电容"></div>
+        <figcaption class="bench-refs"><span>C1525 要焊到这 <b data-count-of="C1525">11</b> 个位置</span><span class="refs" data-refs-of="C1525"></span></figcaption>
+      </div>
     </figure>
   </div>
 </section>
 
 <section class="sec" id="how">
   <div class="wrap">
-    <h2>手工焊板，时间都花在“找”上</h2>
-    <p class="sub">这个位号用哪袋？这袋又该焊到哪？BagScan 把“找”这件事省掉。</p>
-    <div class="compare">
-      <div class="cmp-row"><span class="was">对着 BOM 查 C 编号，一袋一袋翻</span><span class="now">扫一下标签就知道是哪袋</span></div>
-      <div class="cmp-row"><span class="was">在板子上一个个找 C27、C28、C29…</span><span class="now">这袋要焊的位号一次全亮出来，自动翻到对应那一面</span></div>
-      <div class="cmp-row"><span class="was">一桌子料袋，记不清哪袋在哪</span><span class="now">拍一张照片，要用的那袋直接圈出来</span></div>
-      <div class="cmp-row"><span class="was">焊到哪了全靠记</span><span class="now">焊好一袋勾一袋，每块板子各存一份进度</span></div>
+    <div class="sec-head">
+      <h2>手工焊板，时间都花在“找”上</h2>
+      <p class="sub">这个位号用哪袋？这袋又该焊到哪？BagScan 把“找”这件事省掉。</p>
+    </div>
+    <div class="story" data-story data-phase="before">
+      <ol class="story-steps">
+        <li><button type="button"><span class="st-n">01</span><span class="st-t">找料袋</span>
+          <span class="st-more"><span><span class="st-b">以前：对着 BOM 查 C 编号，一袋一袋翻</span><span class="st-a">现在：扫一下标签，马上知道这袋焊哪</span></span></span>
+          <i class="st-bar"><b></b></i></button></li>
+        <li><button type="button"><span class="st-n">02</span><span class="st-t">找位置</span>
+          <span class="st-more"><span><span class="st-b">以前：在板子上一个个找 C10、C11、C12…</span><span class="st-a">现在：这袋要焊的位号一次全亮出来，嘉立创画布同时选中</span></span></span>
+          <i class="st-bar"><b></b></i></button></li>
+        <li><button type="button"><span class="st-n">03</span><span class="st-t">找桌上那袋</span>
+          <span class="st-more"><span><span class="st-b">以前：一桌子料袋，记不清哪袋在哪</span><span class="st-a">现在：拍一张照片，要用的那袋直接圈出来</span></span></span>
+          <i class="st-bar"><b></b></i></button></li>
+        <li><button type="button"><span class="st-n">04</span><span class="st-t">记进度</span>
+          <span class="st-more"><span><span class="st-b">以前：焊到哪了全靠记</span><span class="st-a">现在：焊好一袋勾一袋，每块板子各存一份进度</span></span></span>
+          <i class="st-bar"><b></b></i></button></li>
+      </ol>
+      <div class="stage-wrap">
+        <p class="stage-head" aria-hidden="true"><span class="ph-b">以前</span><span class="ph-arrow"></span><span class="ph-a">用 BagScan</span></p>
+        <div class="stage" data-stage role="img" aria-label="动画：手工焊板时四个找东西的场景，以及用 BagScan 之后的样子"></div>
+      </div>
     </div>
 
     <div class="modes">
-      <article class="card">
-        <p class="tag">料已经收进料盒</p>
-        <h3>扫码焊接</h3>
-        <p>从料盒随手拿一袋，用手机、USB 扫码枪扫标签，或者直接输入 C 编号。板子图上标出这袋要焊的位号，嘉立创画布上同时选中。</p>
-        <p>反过来也行：点板子上的器件，跳到它用的那袋。</p>
+      <article>
+        <header><h3>扫码焊接</h3><span class="when">料已经收进料盒</span></header>
+        <ol class="flow">
+          <li><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="6" height="6" rx="1"/><rect x="14" y="4" width="6" height="6" rx="1"/><rect x="4" y="14" width="6" height="6" rx="1"/><path d="M14 14h2v2M20 14v.01M18 18h2v2M14 20h.01"/></svg><b>拿一袋扫一下</b><span>手机、扫码枪，或输 C 编号</span></li>
+          <li><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="8.5" cy="12" r="2"/><circle cx="15" cy="9.5" r="1.5"/><circle cx="15" cy="14.5" r="1.5"/></svg><b>位号全部亮出来</b><span>嘉立创画布同时选中</span></li>
+          <li><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg><b>焊完勾掉</b><span>进度记在这块板子上</span></li>
+        </ol>
+        <p class="aside">反过来也行：点板子上的器件，跳到它用的那袋</p>
       </article>
-      <article class="card">
-        <p class="tag">新到一整单料</p>
-        <h3>照片找料</h3>
-        <p>把料袋摊在桌上拍几张，自动读出每一袋，几张还能拼成全景。按 C 编号、型号、值 + 封装自动对上位号，拿不准的留给你确认。</p>
-        <p>然后照片和板子并排，按桌上的顺序一袋一袋取、一袋一袋焊。</p>
+      <article>
+        <header><h3>照片找料</h3><span class="when">新到一整单料</span></header>
+        <ol class="flow">
+          <li><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg><b>摊在桌上拍几张</b><span>自动拼成一张全景</span></li>
+          <li><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="7" height="7" rx="1.5"/><rect x="14" y="13" width="7" height="7" rx="1.5"/><path d="M10 7.5h2.5a2 2 0 0 1 2 2V13"/></svg><b>每袋自动对上位号</b><span>按 C 编号、型号、值 + 封装</span></li>
+          <li><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="8" height="14" rx="1.5"/><rect x="13" y="5" width="8" height="14" rx="1.5"/><path d="M5.5 15l2-2 1.5 1.5M15.5 10h3M15.5 13h3"/></svg><b>照片和板子并排</b><span>按桌上的顺序一袋袋焊</span></li>
+        </ol>
+        <p class="aside">拿不准的列成“待确认”，一键采用或改配</p>
       </article>
     </div>
   </div>
 </section>
 
-<section class="sec alt" id="try">
+<section class="sec sec-raised" id="try">
   <div class="wrap">
-    <h2>试一试</h2>
-    <p class="sub">点左边一袋料，看它焊到板子哪几个位置；点“焊好了”勾掉。也可以反过来点板子上的器件，查它用哪袋。</p>
+    <div class="sec-head">
+      <h2>试一试</h2>
+      <p class="sub">点一袋料，看它焊到哪几个位置，点“焊好了”勾掉；反过来点板子上的器件，也能查到它用哪袋。</p>
+    </div>
     <div class="demo">
-      <div class="demo-bags" role="list" data-bags></div>
-      <div class="demo-main">
-        <div class="demo-board">
-          <div class="demo-head">
-            <div><b data-sel-title>先选一袋料</b><span data-sel-sub>左边随便点一袋</span></div>
-            <div class="demo-prog"><span data-prog-text>0 / 0</span><i><b data-prog-bar></b></i></div>
-          </div>
-          <svg data-board viewBox="0 0 520 340" role="img" aria-label="示例板子"></svg>
-          <div class="demo-foot">
-            <div class="demo-refs" data-refs></div>
-            <button class="btn btn-brand" data-done disabled>焊好了</button>
-          </div>
+      <div class="demo-bags" data-bags></div>
+      <div class="demo-board">
+        <div class="demo-head">
+          <div><b data-sel-title>C1525 · 100nF</b><span data-sel-sub>焊到 11 个位置</span></div>
+          <div class="demo-prog"><span class="num" data-prog-text>已焊 0 / 31</span><i><b data-prog-bar></b></i></div>
         </div>
-        <p class="demo-note">示例数据，只为演示；真实使用时板子来自嘉立创EDA 里当前打开的 PCB。</p>
+        <svg data-board role="img" aria-label="示例板子，可以点器件"></svg>
+        <div class="demo-foot">
+          <div class="refs" data-refs></div>
+          <button class="btn btn-light" data-done>焊好了</button>
+        </div>
+      </div>
+    </div>
+    <p class="note">示例板子是开源的 <a href="https://github.com/Hanqaqa/Easyduino">Easyduino RP2040</a>（作者 Hanqaqa，CERN-OHL-P-2.0），料袋用的是它 BOM 里的立创编号；USB、按键、Flash 这几袋当作已经焊好。真实使用时，板子来自嘉立创EDA 里当前打开的 PCB。</p>
+  </div>
+</section>
+
+<section class="sec" id="phone">
+  <div class="wrap phone-in">
+    <div>
+      <div class="sec-head">
+        <h2>手机也能焊</h2>
+        <p class="sub">不用装 App，手机和电脑连同一个 Wi-Fi 就行。</p>
+      </div>
+      <ol class="flow flow-v">
+        <li><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg><b>电脑上点“连接手机”</b><span>屏幕上出现一个二维码</span></li>
+        <li><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="2" width="12" height="20" rx="3"/><path d="M10 6h4M9.5 10.5h2v2h-2zM12.5 13.5h2v2h-2z"/></svg><b>手机扫一下</b><span>浏览器打开，马上连上</span></li>
+        <li><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4.5 4.5L19 7"/></svg><b>扫料袋、看位号、勾进度</b><span>进度和电脑同步</span></li>
+      </ol>
+      <ul class="uses">
+        <li><b>电脑在旁边</b><span>手机当扫码枪，结果在大屏上看</span></li>
+        <li><b>拿着手机走开</b><span>建库、核对、焊接都能在手机上做</span></li>
+        <li><b>标签糊了</b><span>手输 C 编号或位号也行</span></li>
+      </ul>
+    </div>
+    <div class="phone" role="img" aria-label="手机上的扫码焊接页面：扫到 C1525，板子上亮出 11 个位置">
+      <div class="phone-screen">
+        <p class="ph-top"><span>扫码焊接</span><span class="num" data-phone-prog>已焊 20 / 31</span></p>
+        <p class="ph-title">Easyduino RP2040</p>
+        <i class="ph-bar"><b data-phone-bar></b></i>
+        <div class="ph-bag scan">
+          <div class="ph-qr" data-qr="C1525"></div>
+          <div><b>C1525</b><span>100nF · 0402 · 焊到 <span data-count-of="C1525">11</span> 个位置</span></div>
+        </div>
+        <svg data-phone-board aria-hidden="true"></svg>
+        <div class="refs" data-refs-of="C1525"></div>
+        <span class="btn btn-ink ph-btn">焊好了</span>
       </div>
     </div>
   </div>
 </section>
 
-<section class="sec" id="phone">
+<section class="sec" id="more">
   <div class="wrap">
-    <h2>手机也能焊</h2>
-    <p class="sub">手机和电脑连同一个 Wi-Fi，扫一下电脑上的二维码就连上，不用装 App。</p>
-    <figure class="phone-fig"><img src="assets/phone.svg" width="960" height="460" alt="手机扫码焊接：拍标签，板子图上亮出位置，点焊好了"></figure>
-    <div class="trio">
-      <div><h3>电脑在旁边</h3><p>手机当相机和扫码枪，结果在电脑大屏上看。</p></div>
-      <div><h3>拿着手机走开</h3><p>电脑开着就行，建库、核对、焊接三页在手机上做完，进度和电脑同步。</p></div>
-      <div><h3>意外情况也有路可走</h3><p>二维码糊了就手输 C 编号或位号；没有立创标签的袋子直接建成手动料袋。</p></div>
+    <div class="sec-head"><h2>还有这些</h2></div>
+    <div class="tiles">
+      <article class="tile">
+        <div class="tile-art art-board">
+          <svg data-mini-board aria-hidden="true"></svg>
+          <span class="mini-seg" aria-hidden="true"><i class="on">正面</i><i>反面</i></span>
+        </div>
+        <h3>真实板图</h3>
+        <p>从 PCB 自动生成，正反面一键切换</p>
+      </article>
+      <article class="tile">
+        <div class="tile-art art-match" aria-hidden="true">
+          <div class="m-row"><code class="m-key">C1525</code><i class="m-arrow"></i><code>C1</code><code>C2</code><code>C5</code><code class="m-more">+8</code></div>
+          <div class="m-row"><code class="m-key">1µF 0402</code><i class="m-arrow"></i><code>C3</code><code class="m-wait">待确认</code></div>
+        </div>
+        <h3>自动匹配位号</h3>
+        <p>C 编号、型号、值 + 封装都能对上</p>
+      </article>
+      <article class="tile">
+        <div class="tile-art" aria-hidden="true">
+          <svg viewBox="0 0 300 112" class="art-svg" data-pano></svg>
+        </div>
+        <h3>拼成全景</h3>
+        <p>一张桌面分几次拍，自动拼成一张</p>
+      </article>
+      <article class="tile">
+        <div class="tile-art art-prog" aria-hidden="true">
+          <div class="p-row"><span>Easyduino RP2040</span><code>20 / 31</code><i><b style="width: 65%"></b></i></div>
+          <div class="p-row"><span>主控板 v0.2</span><code>已焊好</code><i><b class="ok" style="width: 100%"></b></i></div>
+        </div>
+        <h3>每块板子一份进度</h3>
+        <p>换板不串进度，拼板上重复的位号分开记</p>
+      </article>
+      <article class="tile">
+        <div class="tile-art" aria-hidden="true">
+          <svg viewBox="0 0 200 96" class="art-svg" fill="none" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="62" y="24" width="64" height="42" rx="4" fill="#fdfbf7" stroke="#5e554a" stroke-width="2"/>
+            <path d="M52 72h84" stroke="#5e554a" stroke-width="2"/>
+            <path d="M84 45l7 7 13-14" stroke="#4cc38a" stroke-width="2.5"/>
+            <path d="M146 40a8 8 0 0 1 15-3 6 6 0 0 1 3 11h-17a5 5 0 0 1-1-8z" stroke="#b9ae9b" stroke-width="1.5"/>
+            <path d="M144 30l24 24" stroke="#b9ae9b" stroke-width="1.5"/>
+          </svg>
+        </div>
+        <h3>全部在本机</h3>
+        <p>照片、料袋和进度不上传任何服务器</p>
+      </article>
+      <article class="tile">
+        <div class="tile-art art-zip" aria-hidden="true">
+          <div class="z-file"><svg viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4M11 6h1M11 9h1M11 12h1M10.5 15h2v2.5h-2z"/></svg><code>bagscan-backup.zip</code></div>
+          <div class="z-tags"><span>照片原图</span><span>料袋</span><span>板子</span><span>进度</span></div>
+        </div>
+        <h3>完整备份</h3>
+        <p>打成一个 zip，换电脑一键恢复</p>
+      </article>
     </div>
   </div>
 </section>
 
-<section class="sec alt">
+<section class="sec sec-dark" id="download">
   <div class="wrap">
-    <h2>还有这些</h2>
-    <div class="grid">
-      <div class="feat"><h3>真实板图</h3><p>读取 PCB 后自动导出 Gerber 生成板图，器件按 3D 模型画在板子上，正反面一键切换。</p></div>
-      <div class="feat"><h3>自动匹配位号</h3><p>按 C 编号、型号、值 + 封装对上料袋和位号；拿不准的列为“待确认”，一键采用或改配。</p></div>
-      <div class="feat"><h3>拼成全景</h3><p>一张桌面分几次拍，自动按重叠分组拼成全景，再扫一遍补回照片边缘漏掉的标签。</p></div>
-      <div class="feat"><h3>每块板子一份进度</h3><p>换一块板子不会串进度，读回旧板原样恢复；拼板上重复的位号分开记。</p></div>
-      <div class="feat"><h3>全部在本机</h3><p>识别、照片、料袋和进度都只存在你的电脑上，不上传任何服务器。</p></div>
-      <div class="feat"><h3>完整备份</h3><p>照片原图、料袋、板子和所有进度打成一个 zip，换电脑时一键恢复。</p></div>
+    <div class="sec-head">
+      <h2>下载</h2>
+      <p class="sub">扩展包各平台通用；用手机时需要的 BagScan 助手目前只有 Windows 版。</p>
     </div>
-  </div>
-</section>
-
-<section class="sec" id="download">
-  <div class="wrap">
-    <h2>下载</h2>
-    <p class="sub">免费开源。扩展包各平台通用；手机功能需要的 BagScan 助手目前只有 Windows 版。</p>
     <div class="dl">
-      <article class="dl-card main">
-        <img src="assets/logo.png" alt="" width="48" height="48">
-        <h3>嘉立创EDA 扩展</h3>
-        <p class="dl-meta" data-eext-meta>最新版本</p>
-        <a class="btn btn-brand" data-eext href="https://github.com/NingZiXi/BagScan/releases/latest">下载 .eext</a>
-      </article>
-      <article class="dl-card">
-        <div class="dl-ico"><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path fill="currentColor" d="M3 3h8.5v8.5H3zM12.5 3H21v8.5h-8.5zM3 12.5h8.5V21H3zM12.5 12.5H21V21h-8.5z"/></svg></div>
-        <h3>BagScan 助手</h3>
-        <p class="dl-meta" data-helper-meta>Windows · 用手机时需要</p>
-        <a class="btn btn-ghost" data-helper href="https://github.com/NingZiXi/BagScan/releases/latest/download/BagScanHelper.exe">下载 .exe</a>
-      </article>
-      <article class="dl-card soon">
-        <div class="dl-ico">Ki</div>
-        <h3>KiCad 插件</h3>
-        <p class="dl-meta">正在规划中，计划支持 KiCad 10 及以上</p>
-        <span class="btn btn-ghost is-disabled" aria-disabled="true">敬请期待</span>
-      </article>
+      <div class="dl-main">
+        <div class="dl-row">
+          <img src="assets/logo.png" alt="" width="40" height="40">
+          <div class="dl-name"><b>嘉立创EDA 扩展</b><span class="num" data-eext-meta>最新版本</span></div>
+          <a class="btn" data-eext href="https://github.com/NingZiXi/BagScan/releases/latest">下载 .eext</a>
+        </div>
+        <ol class="steps">
+          <li><b>导入扩展</b><span>嘉立创EDA 专业版里点“高级 → 扩展 → 扩展管理器 → 导入”，选下载的 .eext</span></li>
+          <li><b>打开料袋助手</b><span>打开 PCB，顶部菜单“BagScan → 打开料袋助手”</span></li>
+          <li><b>连接手机（可选）</b><span>点“连接手机”，按提示装好 BagScan 助手，用手机扫屏幕上的二维码</span></li>
+        </ol>
+        <p class="tested">已在嘉立创EDA 专业版 4.1 上测试</p>
+      </div>
+      <div class="dl-side">
+        <div class="dl-item">
+          <div class="dl-name"><b>BagScan 助手</b><span data-helper-meta>Windows · 用手机时需要</span></div>
+          <a class="btn btn-light" data-helper href="https://github.com/NingZiXi/BagScan/releases/latest/download/BagScanHelper.exe">下载 .exe</a>
+        </div>
+        <div class="dl-item">
+          <div class="dl-name"><b>KiCad 插件</b><span>正在规划，计划支持 KiCad 10 及以上</span></div>
+          <span class="soon">敬请期待</span>
+        </div>
+        <p class="fine">Windows 弹出“Windows 已保护你的电脑”时，点“更多信息 → 仍要运行”：助手安装程序还没有数字签名。所有版本见 <a href="https://github.com/NingZiXi/BagScan/releases">GitHub Releases</a>，更新内容见 <a href="https://github.com/NingZiXi/BagScan/blob/main/plugins/jlceda/CHANGELOG.md">更新记录</a>。</p>
+      </div>
     </div>
-
-    <ol class="steps">
-      <li><b>导入扩展</b><span>嘉立创EDA 专业版里点“高级 → 扩展 → 扩展管理器 → 导入”，选下载的 .eext。</span></li>
-      <li><b>打开料袋助手</b><span>打开 PCB，顶部菜单“BagScan → 打开料袋助手”。</span></li>
-      <li><b>连接手机（可选）</b><span>点“连接手机”，按提示装好 BagScan 助手，用手机扫屏幕上的二维码。</span></li>
-    </ol>
-    <p class="fine">Windows 弹出“Windows 已保护你的电脑”时，点“更多信息 → 仍要运行”：助手安装程序还没有数字签名。所有版本见 <a href="https://github.com/NingZiXi/BagScan/releases">GitHub Releases</a>，更新内容见 <a href="https://github.com/NingZiXi/BagScan/blob/main/plugins/jlceda/CHANGELOG.md">更新记录</a>。</p>
   </div>
 </section>
 
-<section class="sec alt" id="faq">
-  <div class="wrap narrow">
-    <h2>常见问题</h2>
-    <details><summary>读出来的袋数比实际少？</summary><p>多半是二维码在照片里太小：每个二维码至少约 150 像素，手机离桌面 30～40 厘米。靠近些分区拍，或者对橙色框里的标签用手机近拍补录。二维码实在读不出，也可以直接输入 C 编号。</p></details>
-    <details><summary>“待确认”是什么？</summary><p>型号或封装不完全一致的匹配（例如值相同但封装不同、耐压不够的替代料），确认后才进取料单。</p></details>
-    <details><summary>手机扫码后页面打不开？</summary><p>先确认手机和电脑在同一个 Wi-Fi，并且没开“访客网络 / AP 隔离”。再双击一次助手安装程序，Windows 询问时点“是”，它会重新放行防火墙。连接手机的弹窗等一会儿会按自检结果给出具体原因。</p></details>
-    <details><summary>macOS / Linux 能用吗？</summary><p>扩展本身能用。手机功能要用到的 BagScan 助手目前只有 Windows 版；其他系统上可以把手机拍的照片用微信、隔空投送传到电脑，扫码用 USB 扫码枪或输入 C 编号。</p></details>
-    <details><summary>数据会上传吗？</summary><p>不会。识别全部在本机完成，照片、料袋和板子只存在这台电脑上。换电脑时用“备份 / 恢复”把所有东西打成一个 zip 带走。</p></details>
-    <details><summary>拼板上有重复的位号？</summary><p>第二个起会显示成 U1·2、U1·3，各自记焊接进度，仍然归到同一袋料。</p></details>
+<section class="sec" id="faq">
+  <div class="wrap faq-in">
+    <div class="sec-head"><h2>常见问题</h2><p class="sub">没找到答案？<a href="https://github.com/NingZiXi/BagScan/issues">在 GitHub 上提问</a></p></div>
+    <div class="faq">
+      <details><summary>读出来的袋数比实际少？</summary><p>多半是二维码在照片里太小：每个二维码至少约 150 像素，手机离桌面 30～40 厘米。靠近些分区拍，或者对橙色框里的标签用手机近拍补录。二维码实在读不出，也可以直接输入 C 编号。</p></details>
+      <details><summary>“待确认”是什么？</summary><p>型号或封装不完全一致的匹配，例如值相同但封装不同、耐压不够的替代料，确认后才进取料单。</p></details>
+      <details><summary>手机扫码后页面打不开？</summary><p>先确认手机和电脑在同一个 Wi-Fi，并且没开“访客网络 / AP 隔离”。再双击一次助手安装程序，Windows 询问时点“是”，它会重新放行防火墙。连接手机的弹窗等一会儿会按自检结果给出具体原因。</p></details>
+      <details><summary>macOS / Linux 能用吗？</summary><p>扩展本身能用。手机功能要用到的 BagScan 助手目前只有 Windows 版；其他系统上可以把手机拍的照片用微信、隔空投送传到电脑，扫码用 USB 扫码枪或输入 C 编号。</p></details>
+      <details><summary>数据会上传吗？</summary><p>不会。识别全部在本机完成，照片、料袋和板子只存在这台电脑上。换电脑时用“备份 / 恢复”把所有东西打成一个 zip 带走。</p></details>
+      <details><summary>拼板上有重复的位号？</summary><p>第二个起会显示成 U1·2、U1·3，各自记焊接进度，仍然归到同一袋料。</p></details>
+    </div>
   </div>
 </section>
 
 </main>
 
 <footer class="foot">
-  <div class="wrap foot-in">
-    <div class="brand"><img src="assets/logo.png" alt="" width="24" height="24"><b>BagScan</b><span>料袋助手</span></div>
-    <nav>
-      <a href="https://github.com/NingZiXi/BagScan">GitHub</a>
-      <a href="https://github.com/NingZiXi/BagScan/issues">报告问题</a>
-      <a href="https://github.com/NingZiXi/BagScan/blob/main/plugins/jlceda/README.md">使用说明</a>
-      <a href="https://github.com/NingZiXi/BagScan/blob/main/LICENSE">Apache-2.0</a>
-    </nav>
-    <p>宁子希 · 与立创、嘉立创官方无关的个人开源项目</p>
+  <div class="wrap">
+    <div class="foot-top">
+      <div class="foot-brand">
+        <div class="brand"><img src="assets/logo.png" alt="" width="24" height="24"><b>BagScan</b><span>料袋助手</span></div>
+        <p>随手拿一袋料，扫一下就知道焊在哪。</p>
+        <a class="btn btn-sm" data-eext href="https://github.com/NingZiXi/BagScan/releases/latest">下载扩展</a>
+      </div>
+      <nav class="foot-cols" aria-label="页脚导航">
+        <div><b>产品</b><a href="#how">怎么用</a><a href="#try">试一试</a><a href="#phone">手机</a><a href="#download">下载</a></div>
+        <div><b>文档</b><a href="https://github.com/NingZiXi/BagScan/blob/main/plugins/jlceda/README.md">使用说明</a><a href="https://github.com/NingZiXi/BagScan/blob/main/plugins/jlceda/CHANGELOG.md">更新记录</a><a href="#faq">常见问题</a></div>
+        <div><b>开源</b><a href="https://github.com/NingZiXi/BagScan">GitHub</a><a href="https://github.com/NingZiXi/BagScan/issues">报告问题</a><a href="https://github.com/NingZiXi/BagScan/blob/main/LICENSE">Apache-2.0</a></div>
+      </nav>
+    </div>
+    <div class="foot-bot">
+      <p>© 2026 宁子希 · 以 Apache-2.0 开源</p>
+      <p>示例板子：<a href="https://github.com/Hanqaqa/Easyduino">Easyduino RP2040</a>，作者 Hanqaqa，CERN-OHL-P-2.0</p>
+    </div>
   </div>
 </footer>
 
+<script src="board/board.js"></script>
 <script src="main.js"></script>
+<script src="scenes.js"></script>
 </body>
 </html>

@@ -12,7 +12,8 @@
 </p>
 
 <p align="center">
-  📖 <a href="plugins/jlceda/README.md">使用说明</a>
+  🏠 <a href="https://ningzixi.github.io/BagScan/">官网</a>
+  &nbsp;·&nbsp; 📖 <a href="plugins/jlceda/README.md">使用说明</a>
   &nbsp;·&nbsp; 🌐 <a href="plugins/jlceda/README.md#english">English</a>
   &nbsp;·&nbsp; 📝 <a href="plugins/jlceda/CHANGELOG.md">更新记录</a>
   &nbsp;·&nbsp; 🐛 <a href="https://github.com/NingZiXi/BagScan/issues">报告问题</a>
@@ -169,6 +170,7 @@ GitHub Actions 会自动检查和发布（见 `.github/workflows/`）：
 
 - **检查**：每次推到 `main`、每个 PR 都跑类型检查、单元测试，并完整构建一次扩展包和助手。构建结果可以在这次运行的页面下载。
 - **发布**：推一个 `v*` 标签就构建并建 GitHub Release，附上扩展包和助手。
+- **网站**：改了 `site/` 推到 `main`，或者发了新版本，都会重新发布[官网](https://ningzixi.github.io/BagScan/)。
 
 发版步骤：
 
@@ -190,7 +192,7 @@ GitHub Actions 会自动检查和发布（见 `.github/workflows/`）：
 | `plugins/jlceda/` | 嘉立创EDA 扩展：嵌入面板，读取当前 PCB、生成真实板图和 3D 器件，在画布上选中器件 |
 | `helper/` | BagScan 助手（Go）：在局域网里转发手机的连接、提供手机页面 |
 | `plugins/kicad/` | KiCad 插件（后续规划；现在可以在网页版里直接导入 `.kicad_pcb`） |
-| `site/` | 推广网站（纯静态页面，`node site/build.mjs` 生成到 `_site/`；还没上线） |
+| `site/` | [官网](https://ningzixi.github.io/BagScan/)（纯静态页面，`node site/build.mjs` 生成到 `_site/`；推到 main 或发新版本后自动发布到 GitHub Pages） |
 | `shared/schema/` | 共用的数据格式（inventory / board / session） |
 | `docs/` | [项目规划](docs/plan.md)、[技术验证结论](docs/m0-spike.md) |
 | `spikes/` | 技术验证脚本 |

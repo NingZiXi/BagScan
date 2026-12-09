@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 把推广页组装到 _site/：site/ 里的页面 + README 的动画 SVG + logo 和分享图。
+// 把网站组装到 _site/：site/ 里的页面 + logo 和分享图，并把最新版本的直接下载链接写进页面。
 // 用法：node site/build.mjs（GitHub Pages 流水线也跑这个）
 import { createHash } from 'node:crypto';
 import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -12,16 +12,41 @@ const assets = join(out, 'assets');
 
 rmSync(out, { recursive: true, force: true });
 mkdirSync(assets, { recursive: true });
-// style.css、main.js 带上内容指纹，改了之后浏览器不会用旧缓存
+// style.css、main.js、board.js 带上内容指纹，改了之后浏览器不会用旧缓存
 let html = readFileSync(join(root, 'site/index.html'), 'utf8');
-for (const f of ['style.css', 'main.js']) {
+mkdirSync(join(out, 'board'), { recursive: true });
+for (const f of ['style.css', 'main.js', 'scenes.js', 'board/board.js']) {
   const buf = readFileSync(join(root, 'site', f));
   const v = createHash('sha1').update(buf).digest('hex').slice(0, 8);
   html = html.replace(`"${f}"`, `"${f}?v=${v}"`);
   writeFileSync(join(out, f), buf);
 }
+// 最新版本写进页面：GitHub API 限流时（每个 IP 每小时 60 次）页面也有直接下载链接和版本号
+const rel = await fetch('https://api.github.com/repos/NingZiXi/BagScan/releases/latest', {
+  headers: process.env.GITHUB_TOKEN ? { authorization: `Bearer ${process.env.GITHUB_TOKEN}` } : {},
+})
+  .then((r) => (r.ok ? r.json() : null))
+  .catch(() => null);
+if (rel) {
+  const mb = (n) => `${(n / 1024 / 1024).toFixed(1)} MB`;
+  const ver = rel.tag_name;
+  const date = (rel.published_at || '').slice(0, 10);
+  const eext = rel.assets.find((a) => a.name.endsWith('.eext'));
+  const exe = rel.assets.find((a) => a.name.endsWith('.exe'));
+  html = html.replaceAll('<span class="ver" data-version></span>', `<span class="ver" data-version>${ver}</span>`);
+  if (eext) {
+    html = html.replace(/(data-eext href=")[^"]*/g, `$1${eext.browser_download_url}`);
+    html = html.replace(/(data-eext-meta>)[^<]*/, `$1${ver} · ${date} · ${mb(eext.size)}`);
+  }
+  if (exe) {
+    html = html.replace(/(data-helper href=")[^"]*/, `$1${exe.browser_download_url}`);
+    html = html.replace(/(data-helper-meta>)[^<]*/, `$1Windows · ${mb(exe.size)} · 用手机时需要`);
+  }
+  console.log(`最新版本 ${ver}`);
+} else {
+  console.log('没取到最新版本，页面用“最新版本”链接');
+}
 writeFileSync(join(out, 'index.html'), html);
-for (const f of ['hero.svg', 'phone.svg', 'banner.svg']) cpSync(join(root, 'docs/readme', f), join(assets, f));
 cpSync(join(root, 'plugins/jlceda/images/logo.png'), join(assets, 'logo.png'));
 cpSync(join(root, 'plugins/jlceda/images/banner.jpg'), join(assets, 'banner.jpg'));
 console.log(`已生成 ${out}`);

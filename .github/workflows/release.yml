@@ -44,3 +44,13 @@ jobs:
             --notes-file notes.md \
             --verify-tag \
             $(find out -name '*.eext' -o -name 'BagScanHelper.exe')
+
+  # Release 建好后重新生成网站，让下载按钮和版本号换成这一版
+  site:
+    name: 更新网站
+    needs: release
+    uses: ./.github/workflows/pages.yml
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
