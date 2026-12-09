@@ -113,14 +113,14 @@ def hero():
     T = 10
     W, H = 960, 500
     css, b = [], []
-    b.append(f'<rect width="{W}" height="{H}" rx="20" fill="{INK}"/>')
+    b.append(f'<rect width="{W}" height="{H}" rx="20" fill="{PAPER}"/>')
     # 点阵底纹
-    b.append('<defs><pattern id="dots" width="16" height="16" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r="1" fill="#fff" opacity=".05"/></pattern>'
+    b.append('<defs><pattern id="dots" width="16" height="16" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r="1" fill="#000" opacity=".06"/></pattern>'
              f'<clipPath id="scr"><rect x="74" y="46" width="176" height="352" rx="22"/></clipPath></defs>')
     b.append(f'<rect width="{W}" height="{H}" rx="20" fill="url(#dots)"/>')
 
     # ---- 手机：扫标签
-    b.append(f'<rect x="64" y="36" width="196" height="372" rx="30" fill="#2a2c31" stroke="{EDGE}"/>')
+    b.append(f'<rect x="64" y="36" width="196" height="372" rx="30" fill="{INK}"/>')
     b.append(f'<rect x="74" y="46" width="176" height="352" rx="22" fill="{PAPER}"/>')
     b.append(f'<rect x="137" y="54" width="50" height="6" rx="3" fill="#2a2c31"/>')
     b.append(f'<g clip-path="url(#scr)">')
@@ -154,7 +154,7 @@ def hero():
 
     # ---- 连线
     def flow(name, x1, x2, y, s, e):
-        b.append(f'<path d="M{x1} {y}H{x2}" stroke="{EDGE}" stroke-width="2" stroke-dasharray="2 5" stroke-linecap="round"/>')
+        b.append(f'<path d="M{x1} {y}H{x2}" stroke="#d2cec5" stroke-width="2" stroke-dasharray="2 5" stroke-linecap="round"/>')
         b.append(f'<circle class="{name}" cx="{x1}" cy="{y}" r="4" fill="{BRAND}"/>')
         css.append(f'.{name}{{' + anim(name, T) + '}' + kf(name, [(0, 'opacity:0;transform:translateX(0)'), (s, 'opacity:0;transform:translateX(0)'), (s + 1, 'opacity:1'), (e - 1, 'opacity:1'), (e, f'opacity:0;transform:translateX({x2 - x1}px)'), (100, f'opacity:0;transform:translateX({x2 - x1}px)')]))
 
@@ -162,7 +162,7 @@ def hero():
     flow('f2', 650, 670, 222, 33, 39)
 
     # ---- 料袋照片
-    b.append(f'<rect x="292" y="36" width="352" height="372" rx="16" fill="{CARD}" stroke="{EDGE}"/>')
+    b.append(f'<rect x="292" y="36" width="352" height="372" rx="16" fill="#fff" stroke="#e4e1da"/>')
     b.append(f'<text x="316" y="66" font-size="12" font-weight="600" fill="{MUTED}">桌上的料袋照片</text>')
     tones = ['#dfe3e8', '#e7e2d6', '#d8e0d6', '#e3dde6', '#dfe3e8', '#e8e4da', '#d9dfe6', '#e5e1d8', '#dde3dc']
     rnd = random.Random(3)
@@ -173,7 +173,7 @@ def hero():
         r, cc = divmod(i, 3)
         x, y = 322 + cc * 102, 82 + r * 104
         rot = rnd.uniform(-4, 4)
-        g = (f'<g transform="rotate({rot:.1f} {x + 46} {y + 46})"><rect x="{x}" y="{y}" width="92" height="92" rx="6" fill="{tones[i]}"/>'
+        g = (f'<g transform="rotate({rot:.1f} {x + 46} {y + 46})"><rect x="{x}" y="{y}" width="92" height="92" rx="6" fill="{tones[i]}" stroke="#000" stroke-opacity=".08"/>'
              f'<rect x="{x}" y="{y + 8}" width="92" height="3" fill="#000" opacity=".08"/>'
              f'<rect x="{x + 12}" y="{y + 22}" width="68" height="50" rx="3" fill="#fff"/>'
              + qr(x + 17, y + 28, 22, 100 + i) +
@@ -194,7 +194,7 @@ def hero():
     css.append('.ring{' + anim('ring', T) + '}' + kf('ring', [(0, 'opacity:0;transform:scale(1.18)'), (25, 'opacity:0;transform:scale(1.18)'), (29, 'opacity:1;transform:scale(1)'), (32, 'transform:scale(1.05)'), (35, 'transform:scale(1)'), (94, 'opacity:1;transform:scale(1)'), (98, 'opacity:0')]))
 
     # ---- 板子
-    b.append(f'<rect x="676" y="36" width="220" height="372" rx="16" fill="{CARD}" stroke="{EDGE}"/>')
+    b.append(f'<rect x="676" y="36" width="220" height="372" rx="16" fill="#fff" stroke="#e4e1da"/>')
     b.append(f'<text x="700" y="66" font-size="12" font-weight="600" fill="{MUTED}">板子</text>')
     bx, by, bw, bh = 694, 82, 184, 260
     tg = [(716, 108, 0), (850, 112, 1), (722, 214, 1), (852, 232, 0), (742, 292, 0), (834, 300, 1)]
@@ -219,9 +219,9 @@ def hero():
     # ---- 步骤条
     steps = [(162, '扫一袋标签', 0, 19), (468, '照片里圈出这袋', 24, 33), (786, '板子上亮出位号', 38, 80)]
     for i, (cx, label, s, e) in enumerate(steps):
-        b.append(f'<circle cx="{cx - 64}" cy="{441}" r="11" fill="{EDGE}"/><text x="{cx - 64}" y="{445.5}" text-anchor="middle" font-size="12" font-weight="700" fill="{PAPER}">{i + 1}</text>')
-        b.append(f'<text x="{cx - 46}" y="{446}" font-size="15" font-weight="600" fill="{PAPER}">{label}</text>')
-        b.append(f'<rect x="{cx - 75}" y="464" width="150" height="3" rx="1.5" fill="{EDGE}"/>')
+        b.append(f'<circle cx="{cx - 64}" cy="{441}" r="11" fill="#e4e1da"/><text x="{cx - 64}" y="{445.5}" text-anchor="middle" font-size="12" font-weight="700" fill="{INK}">{i + 1}</text>')
+        b.append(f'<text x="{cx - 46}" y="{446}" font-size="15" font-weight="600" fill="{INK}">{label}</text>')
+        b.append(f'<rect x="{cx - 75}" y="464" width="150" height="3" rx="1.5" fill="#e4e1da"/>')
         b.append(f'<rect class="sb{i} l" x="{cx - 75}" y="464" width="150" height="3" rx="1.5" fill="{BRAND}"/>')
         css.append(f'.sb{i}{{' + anim(f'sb{i}', T) + '}' + kf(f'sb{i}', [(0, 'transform:scaleX(0);opacity:1'), (s, 'transform:scaleX(0)'), (e, 'transform:scaleX(1)'), (95, 'transform:scaleX(1);opacity:1'), (99, 'transform:scaleX(1);opacity:0'), (100, 'transform:scaleX(0);opacity:0')]))
 
