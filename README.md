@@ -12,8 +12,7 @@
 </p>
 
 <p align="center">
-  🏠 <a href="https://ningzixi.github.io/BagScan/">官网</a>
-  &nbsp;·&nbsp; 📖 <a href="plugins/jlceda/README.md">使用说明</a>
+  📖 <a href="plugins/jlceda/README.md">使用说明</a>
   &nbsp;·&nbsp; 🌐 <a href="plugins/jlceda/README.md#english">English</a>
   &nbsp;·&nbsp; 📝 <a href="plugins/jlceda/CHANGELOG.md">更新记录</a>
   &nbsp;·&nbsp; 🐛 <a href="https://github.com/NingZiXi/BagScan/issues">报告问题</a>
@@ -191,7 +190,7 @@ GitHub Actions 会自动检查和发布（见 `.github/workflows/`）：
 | `plugins/jlceda/` | 嘉立创EDA 扩展：嵌入面板，读取当前 PCB、生成真实板图和 3D 器件，在画布上选中器件 |
 | `helper/` | BagScan 助手（Go）：在局域网里转发手机的连接、提供手机页面 |
 | `plugins/kicad/` | KiCad 插件（后续规划；现在可以在网页版里直接导入 `.kicad_pcb`） |
-| `site/` | [官网](https://ningzixi.github.io/BagScan/)（纯静态页面，`node site/build.mjs` 生成到 `_site/`，推到 main 后自动发布到 GitHub Pages） |
+| `site/` | 推广网站（纯静态页面，`node site/build.mjs` 生成到 `_site/`；还没上线） |
 | `shared/schema/` | 共用的数据格式（inventory / board / session） |
 | `docs/` | [项目规划](docs/plan.md)、[技术验证结论](docs/m0-spike.md) |
 | `spikes/` | 技术验证脚本 |

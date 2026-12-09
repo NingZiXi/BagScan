@@ -1,15 +1,8 @@
 # 网站：site/ 里的推广页，用 GitHub Pages 发布到 https://ningzixi.github.io/BagScan/
-# 改了网站、README 动画或扩展图标就重新发布一次；也可以在 Actions 里手动运行。
+# 网站还没正式上线：现在只能在 Actions 里手动运行，并且要先在仓库设置里打开 Pages（来源选 GitHub Actions）。
 name: 网站
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - 'site/**'
-      - 'docs/readme/*.svg'
-      - 'plugins/jlceda/images/**'
-      - '.github/workflows/pages.yml'
   workflow_dispatch:
 
 permissions:
