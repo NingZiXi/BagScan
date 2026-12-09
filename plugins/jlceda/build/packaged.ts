@@ -27,6 +27,8 @@ function main() {
 	const extensionVersion = extensionConfig.version ?? '1.0.0';
 	const outputPath = path.join(__dirname, 'dist', `${extensionName}_v${extensionVersion}.eext`);
 
+	// 新克隆的仓库里没有 build/dist（被 .gitignore 掉了），先建出来
+	fs.ensureDirSync(path.dirname(outputPath));
 	packageExtension(rootDir, outputPath).then(() => {
 		console.log(`Packaging complete: ${outputPath}`);
 	}).catch((err) => {
