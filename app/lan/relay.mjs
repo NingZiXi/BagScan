@@ -7,7 +7,8 @@
 //                                 phoneAgo 是手机上次来访距今毫秒数（没来过为 null），diag 是助手自检结果（Wi-Fi 名称、防火墙规则）
 //   以下都要带 ?k=<key>：
 //   POST upload?task=&name=      （手机）请求体是图片原始字节
-//   GET  inbox?after=<seq>       （电脑）新收到的照片列表
+//   GET  inbox?after=<seq>       （电脑）新收到的照片列表；带 wait=<ms> 时没有新的就等到有新上传再回
+//   GET  changes?after=<ver>&wait=<ms>  等到共享内容有变化再回 { ver }（最多 25 秒），手机靠它一有变化就去取
 //   GET  file?seq=<seq>          （电脑）照片字节
 //   POST ack?seq=<seq>           （电脑）处理完了再删（电脑页面中途刷新不会丢照片）
 //   PUT  tasks                   （电脑）待补拍的标签列表 [{id,title,hint,thumb}]
@@ -75,6 +76,42 @@ export function createLanRelay(opts) {
   let noteN = 0;
   let pcSeen = 0;
   let phoneSeen = 0;
+  /** 共享内容（state / tasks / previews / notes / 新上传）每变一次加 1，叫醒在等的请求 */
+  let ver = 0;
+  /** @type {Set<() => void>} */
+  const waiters = new Set();
+  const bump = () => {
+    ver++;
+    const ws = [...waiters];
+    waiters.clear();
+    ws.forEach((w) => w());
+  };
+  /**
+   * 反复检查 ready，没好就等到内容变化、超时或客户端断开；resolve(false) 表示客户端已经走了
+   * @param {import('node:http').ServerResponse} res
+   * @param {string | null} waitMs
+   * @param {() => boolean} ready
+   * @returns {Promise<boolean>}
+   */
+  const waitFor = (res, waitMs, ready) =>
+    new Promise((resolve) => {
+      const deadline = Date.now() + Math.min(Math.max(Number(waitMs) || 0, 0), 25_000);
+      const check = () => {
+        const left = deadline - Date.now();
+        if (ready() || left <= 0) return resolve(true);
+        const done = () => {
+          clearTimeout(timer);
+          waiters.delete(wake);
+          res.off('close', gone);
+        };
+        const wake = () => (done(), check());
+        const gone = () => (done(), resolve(false));
+        const timer = setTimeout(wake, left);
+        waiters.add(wake);
+        res.once('close', gone);
+      };
+      check();
+    });
 
   const send = (res, code, body, type = 'application/json; charset=utf-8') => {
     res.statusCode = code;
@@ -151,14 +188,19 @@ export function createLanRelay(opts) {
           time: Date.now(),
         };
         inbox.set(item.seq, item);
+        bump();
         return send(res, 200, {
           seq: item.seq,
           pcOnline: Date.now() - pcSeen < 10_000,
         });
       }
       if (route === 'inbox') {
-        pcSeen = Date.now();
         const after = Number(url.searchParams.get('after') ?? 0);
+        const alive = await waitFor(res, url.searchParams.get('wait'), () => {
+          pcSeen = Date.now();
+          return [...inbox.keys()].some((s) => s > after);
+        });
+        if (!alive) return;
         return send(
           res,
           200,
@@ -189,6 +231,7 @@ export function createLanRelay(opts) {
           const n = JSON.parse(buf.toString('utf8')).length;
           tasks = blob(buf);
           pcSeen = Date.now();
+          bump();
           return send(res, 200, { ok: true, n });
         }
         return sendBlob(req, res, tasks);
@@ -198,6 +241,7 @@ export function createLanRelay(opts) {
           const buf = await readBody(req, 32 * 1024 * 1024);
           JSON.parse(buf.toString('utf8'));
           previews = blob(buf);
+          bump();
           return send(res, 200, { ok: true });
         }
         return sendBlob(req, res, previews);
@@ -208,8 +252,11 @@ export function createLanRelay(opts) {
         if (req.method === 'PUT') {
           const buf = await readBody(req, 64 * 1024 * 1024);
           JSON.parse(buf.toString('utf8')); // 不是 JSON 就报错
-          state.set(name, blob(buf));
+          const nb = blob(buf);
+          const changed = state.get(name)?.tag !== nb.tag;
+          state.set(name, nb);
           pcSeen = Date.now();
+          if (changed) bump();
           return send(res, 200, { ok: true });
         }
         return sendBlob(req, res, state.get(name) ?? NULL);
@@ -224,6 +271,7 @@ export function createLanRelay(opts) {
           time: Date.now(),
         });
         if (notes.length > 500) notes.splice(0, notes.length - 500);
+        bump();
         return send(res, 200, { ok: true });
       }
       if (route === 'notes') {
@@ -233,6 +281,12 @@ export function createLanRelay(opts) {
           200,
           notes.filter((x) => x.n > after),
         );
+      }
+      if (route === 'changes') {
+        const after = Number(url.searchParams.get('after') ?? 0);
+        const alive = await waitFor(res, url.searchParams.get('wait'), () => ver !== after);
+        if (!alive) return;
+        return send(res, 200, { ver });
       }
       if (route === 'ping') {
         if (!isLoopback(req)) phoneSeen = Date.now();

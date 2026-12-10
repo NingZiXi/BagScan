@@ -23,16 +23,16 @@ describe('switchSession', () => {
   });
 
   it('换成另一块板：旧进度存起来，新板从零开始，同名位号不会带过去', () => {
-    const cur = sess({ board: 'A', soldered: ['R1', 'C3'], picked: ['bag1'], matches: [{ ref: 'R1', bag: 'b' } as never] });
+    const cur = sess({ board: 'A', soldered: ['R1', 'C3'], picked: ['bag1'], skipped: ['b:bag2'], matches: [{ ref: 'R1', bag: 'b' } as never] });
     const r = switchSession(cur, board('A', ['R1', 'C3']), board('B', ['R1', 'C3']));
-    expect(r.session).toMatchObject({ board: 'B', soldered: [], picked: [], matches: [] });
-    expect(r.archive).toEqual({ soldered: ['R1', 'C3'], picked: ['bag1'], matches: [{ ref: 'R1', bag: 'b' }] });
+    expect(r.session).toMatchObject({ board: 'B', soldered: [], picked: [], skipped: [], matches: [] });
+    expect(r.archive).toEqual({ soldered: ['R1', 'C3'], picked: ['bag1'], skipped: ['b:bag2'], matches: [{ ref: 'R1', bag: 'b' }] });
   });
 
   it('读回之前焊过的板：恢复它存着的进度', () => {
     const r = switchSession(sess({ board: 'B' }), board('B', ['U1']), board('A', ['R1', 'C3']), { soldered: ['R1'], picked: ['bag1'], matches: [] });
     expect(r.session).toMatchObject({ board: 'A', soldered: ['R1'], picked: ['bag1'] });
-    expect(r.archive).toEqual({ matches: [], picked: [], soldered: [] }); // B 上是空的也存，免得以后读回更早的旧进度
+    expect(r.archive).toEqual({ matches: [], picked: [], soldered: [], skipped: [] }); // B 上是空的也存，免得以后读回更早的旧进度
   });
 
   it('没有板名的板子按位号区分，不会把进度带到另一块无名板上', () => {

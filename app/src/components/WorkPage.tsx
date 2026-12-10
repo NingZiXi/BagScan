@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useState } from 'preact/hooks';
 import type { Board, Inventory, Session } from '@schema/types';
+import type { PickFocus } from '../lib/lan';
 import type { BoardArt } from '../lib/boardArt';
 import { bagSpec, matchBoard, pickList } from '../lib/match';
 import { formatValue } from '../lib/parts';
 import { orderPickLines, pickCsv } from '../lib/pick';
 import { inEda, selectInEda } from '../lib/jlceda';
-import { groupDone, groupSide, solderGroups, type SolderGroup } from '../lib/solder';
+import { deferSkipped, filterSide, groupDone, groupSide, refsOnSide, solderGroups, type SideFilter, type SolderGroup } from '../lib/solder';
 import { BoardView } from './BoardView';
 import { Icon } from './Icon';
 import { saveBlob } from '../lib/saveFile';
@@ -21,6 +22,11 @@ interface Props {
   onSession: (s: Session) => void;
   /** 去板子匹配页处理待确认/缺料 */
   onGoMatch: () => void;
+  /** 正在焊哪组、只看哪面：和手机共用 */
+  focus: PickFocus;
+  onFocus: (key: string | null, side: SideFilter) => void;
+  /** 手机连着：提示两边同步 */
+  phoneOn?: boolean;
 }
 
 type Mode = 'pick' | 'solder';
@@ -34,10 +40,24 @@ const pref = <T extends string>(k: string, def: T): T => (localStorage.getItem(`
  * 照片（料袋在哪）和板子（焊到哪）并排对照。
  * 取料进度存 session.picked（料袋 id），焊接进度存 session.soldered（位号）。
  */
-export function WorkPage({ inv, board, art, session, urls, onSession, onGoMatch }: Props) {
+export function WorkPage({ inv, board, art, session, urls, onSession, onGoMatch, focus, onFocus, phoneOn }: Props) {
   const matches = useMemo(() => (board ? matchBoard(board, inv.bags, session.matches) : []), [board, inv.bags, session.matches]);
   const lines = useMemo(() => orderPickLines(pickList(matches, inv.bags), inv.photos), [matches, inv.bags, inv.photos]);
-  const groups = useMemo(() => solderGroups(matches, inv.bags, inv.photos), [matches, inv.bags, inv.photos]);
+  // 先跳过的组排到最后
+  const allGroups = useMemo(() => deferSkipped(solderGroups(matches, inv.bags, inv.photos), session.skipped), [matches, inv.bags, inv.photos, session.skipped]);
+  const skipped = useMemo(() => new Set(session.skipped ?? []), [session.skipped]);
+  /** 只看顶面 / 底面：先焊完一面再翻板 */
+  const sideFilter = focus.side;
+  const sideCount = useMemo(() => {
+    const comps = allGroups.flatMap((x) => x.comps);
+    return {
+      top: comps.filter((c) => c.layer === 'top').length,
+      bottom: comps.filter((c) => c.layer === 'bottom').length,
+    };
+  }, [allGroups]);
+  // 板子只有一面时不显示筛选，也不按上次存的面过滤
+  const twoSided = sideCount.top > 0 && sideCount.bottom > 0;
+  const groups = useMemo(() => filterSide(allGroups, twoSided ? sideFilter : 'all'), [allGroups, sideFilter, twoSided]);
   const lineOf = useMemo(() => new Map(lines.map((l) => [l.bag.id, l])), [lines]);
   const picked = useMemo(() => new Set(session.picked), [session.picked]);
   const soldered = useMemo(() => new Set(session.soldered), [session.soldered]);
@@ -48,24 +68,43 @@ export function WorkPage({ inv, board, art, session, urls, onSession, onGoMatch 
   const setLayout = (l: Layout) => (localStorage.setItem('bagscan.workLayout', l), setLayoutRaw(l));
 
   /** 这组在当前模式下算不算做完 */
-  const isDone = (g: SolderGroup, m: Mode = mode) => (m === 'pick' ? !g.bag || picked.has(g.bag.id) : groupDone(g, soldered));
+  // 没对上料袋的组（缺料 / 待确认，多半是手头本来就有的料）取料时也要焊：位号全焊了才算做完
+  const isDone = (g: SolderGroup, m: Mode = mode) => (m === 'pick' && g.bag ? picked.has(g.bag.id) : groupDone(g, soldered));
   const nextTodo = (from: number, m: Mode, p = picked, s = soldered) => {
     for (let k = 1; k <= groups.length; k++) {
       const i = (from + k) % groups.length;
       const g = groups[i];
-      if (m === 'pick' ? g.bag && !p.has(g.bag.id) : !g.comps.every((c) => s.has(c.ref))) return i;
+      if (m === 'pick' && g.bag ? !p.has(g.bag.id) : !g.comps.every((c) => s.has(c.ref))) return i;
     }
     return -1;
   };
 
-  const [curRaw, setCur] = useState(() => Math.max(0, nextTodo(-1, mode)));
-  const cur = Math.max(0, Math.min(curRaw, groups.length - 1));
+  // 当前组按 key 找（电脑、手机谁换的组都一样）；还没定过、或者这一面没有这组时，从第一组没做完的开始
+  const found = groups.findIndex((x) => x.key === focus.key);
+  const cur = found >= 0 ? found : Math.max(0, nextTodo(-1, mode));
   const g = groups[cur] as SolderGroup | undefined;
+  const setCur = (i: number) => groups[i] && onFocus(groups[i].key, sideFilter);
+  /** 换只看哪面：当前这组这一面也有位号就留在这组，没有就去这一面第一组没做完的 */
+  const setSideFilter = (f: SideFilter) => onFocus(focus.key, f);
+  useEffect(() => {
+    if (found < 0 && g) onFocus(g.key, sideFilter);
+  }, [found < 0, g?.key]);
   const line = g?.bag && lineOf.get(g.bag.id);
   const photo = g?.bag ? inv.photos.find((p) => p.id === g.bag!.photo) : undefined;
 
   const [sideOverride, setSideOverride] = useState<'top' | 'bottom' | null>(null);
-  const side = sideOverride ?? (g ? groupSide(g, soldered) : 'top');
+  const side = sideOverride ?? (twoSided && sideFilter !== 'all' ? sideFilter : g ? groupSide(g, soldered) : 'top');
+  /**
+   * 板子图翻面：左边列表只看一面时跟着换到那一面（不然翻到底面点器件，列表里没有、选不中）；看全部时只翻板子图
+   */
+  const viewSide = (s: 'top' | 'bottom') => {
+    if (twoSided && sideFilter !== 'all') {
+      setSideOverride(null);
+      if (s !== sideFilter) setSideFilter(s);
+    } else setSideOverride(s);
+  };
+  // 列表换了只看哪面：板子图跟着这一面
+  useEffect(() => setSideOverride(null), [sideFilter]);
 
   // 换组时回到自动选面；在嘉立创里同步选中这组位号（不缩放，免得画布乱跳）
   const eda = inEda() && board?.source.tool === 'jlceda';
@@ -90,10 +129,24 @@ export function WorkPage({ inv, board, art, session, urls, onSession, onGoMatch 
   const doneAndNext = () => {
     if (!g) return;
     const p = g.bag ? setPicked([g.bag.id], true) : new Set(session.picked);
-    const s = mode === 'solder' ? setRefs(g.comps.map((c) => c.ref), true) : new Set(session.soldered);
+    // 取料模式下点“取好了，焊好了”也一样：这组（当前这一面）的位号全部记成已焊，和手机上的同一个按钮一致
+    // 两面都有位号时只勾板子上正在看的这一面
+    const s = setRefs(refsOnSide(g.comps, side).map((c) => c.ref), true);
     save(p, s);
     const n = nextTodo(cur, mode, p, s);
     if (n >= 0) setCur(n);
+  };
+
+  /** 这组先不焊：排到最后，跳到下一组没做完的；已经跳过的再点一次取消 */
+  const toggleSkip = () => {
+    if (!g) return;
+    const on = !skipped.has(g.key);
+    const s = new Set(skipped);
+    if (on) s.add(g.key);
+    else s.delete(g.key);
+    const n = on ? nextTodo(cur, mode) : -1;
+    onSession({ ...session, skipped: [...s] });
+    if (n >= 0 && groups[n].key !== g.key) onFocus(groups[n].key, sideFilter);
   };
 
   /** 点板子上的器件：不在当前组就切过去；在当前组就切换已焊 */
@@ -119,25 +172,26 @@ export function WorkPage({ inv, board, art, session, urls, onSession, onGoMatch 
         doneAndNext();
       } else if (e.key === 'ArrowDown' || e.key === 'ArrowRight') {
         e.preventDefault();
-        setCur((c) => Math.min(groups.length - 1, c + 1));
+        setCur(Math.min(groups.length - 1, cur + 1));
       } else if (e.key === 'ArrowUp' || e.key === 'ArrowLeft') {
         e.preventDefault();
-        setCur((c) => Math.max(0, c - 1));
-      } else if (e.key === 'f' || e.key === 'F') setSideOverride((s) => ((s ?? side) === 'top' ? 'bottom' : 'top'));
+        setCur(Math.max(0, cur - 1));
+      } else if (e.key === 'f' || e.key === 'F') viewSide(side === 'top' ? 'bottom' : 'top');
+      else if (e.key === 's' || e.key === 'S') toggleSkip();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   });
 
   if (!board) return <div class="placeholder">先回首页导入要焊的板子</div>;
-  if (!groups.length) return <div class="placeholder">这块板没有需要焊的位号</div>;
+  if (!allGroups.length) return <div class="placeholder">这块板没有需要焊的位号</div>;
 
   const bagGroups = groups.filter((x) => x.bag);
   const pickDone = bagGroups.filter((x) => picked.has(x.bag!.id)).length;
   const refTotal = groups.reduce((n, x) => n + x.comps.length, 0);
   const refDone = groups.reduce((n, x) => n + x.comps.filter((c) => soldered.has(c.ref)).length, 0);
   const pending = matches.filter((m) => m.status === 'review' || m.status === 'missing');
-  const allDone = mode === 'pick' ? pickDone === bagGroups.length : refDone === refTotal;
+  const allDone = mode === 'pick' ? groups.every((x) => isDone(x)) : refDone === refTotal;
 
   const labels = Object.fromEntries(lines.map((l) => [l.bag.id, shortRefs(l.refs.map((r) => r.ref))]));
   const photoBags = photo ? lines.filter((l) => l.bag.photo === photo.id).map((l) => l.bag) : [];
@@ -158,6 +212,19 @@ export function WorkPage({ inv, board, art, session, urls, onSession, onGoMatch 
               焊接 <span class="n">{refDone}/{refTotal}</span>
             </button>
           </div>
+          {twoSided && (
+            <div class="seg seg-sm side-filter" title="先焊完一面再翻板：只列这一面的位号，“焊好了”也只勾这一面">
+              <button class={sideFilter === 'all' ? 'is-on' : ''} onClick={() => setSideFilter('all')}>
+                全部
+              </button>
+              <button class={sideFilter === 'top' ? 'is-on' : ''} onClick={() => setSideFilter('top')}>
+                顶面 <span class="n">{sideCount.top}</span>
+              </button>
+              <button class={sideFilter === 'bottom' ? 'is-on' : ''} onClick={() => setSideFilter('bottom')}>
+                底面 <span class="n">{sideCount.bottom}</span>
+              </button>
+            </div>
+          )}
           <progress max={mode === 'pick' ? bagGroups.length : refTotal} value={mode === 'pick' ? pickDone : refDone} />
           {pending.length > 0 && (
             <div class="pick-warn">
@@ -177,7 +244,8 @@ export function WorkPage({ inv, board, art, session, urls, onSession, onGoMatch 
           )}
           {mode === 'pick' && !bagGroups.length ? (
             <div class="pick-empty">
-              还没有位号对上料袋。先去<b>拍照建库</b>、<b>核对匹配</b>；不拍照也可以切到“焊接”按位号焊。
+              还没有位号对上料袋。先去<b>拍照建库</b>、<b>核对匹配</b>
+              ；不拍照也可以切到“焊接”按位号焊。
             </div>
           ) : (
             <div class="btns">
@@ -199,9 +267,18 @@ export function WorkPage({ inv, board, art, session, urls, onSession, onGoMatch 
                   )}
                 </div>
               ) : (
-                <button class="primary" onClick={doneAndNext} disabled={!g || (mode === 'pick' && !g.bag)}>
-                  {mode === 'pick' ? '取好了，下一袋' : g && groupDone(g, soldered) ? '下一组' : '这组焊好了，下一组'}
+                <button class="primary" onClick={doneAndNext} disabled={!g}>
+                  {mode === 'pick' ? (g && !g.bag ? '焊好了' : '取好了，焊好了') : g && groupDone(g, soldered) ? '下一组' : '这组焊好了，下一组'}
                   <Icon name="next" size={14} />
+                </button>
+              )}
+              {!allDone && g && (
+                <button
+                  class={`sm${skipped.has(g.key) ? ' is-on' : ''}`}
+                  onClick={toggleSkip}
+                  title={skipped.has(g.key) ? '这组已经排到最后了，点一下放回原来的位置' : '这组先不焊，排到最后去（快捷键 S）'}
+                >
+                  {skipped.has(g.key) ? '取消跳过' : '跳过'}
                 </button>
               )}
               <button
@@ -209,7 +286,7 @@ export function WorkPage({ inv, board, art, session, urls, onSession, onGoMatch 
                 title={mode === 'pick' ? '清除所有“已取”勾选' : '清除所有“已焊”勾选'}
                 onClick={async () => {
                   if (!(await ask({ title: mode === 'pick' ? '清除所有“已取”勾选？' : '清除所有“已焊”勾选？', body: mode === 'pick' ? '“已取”勾选会全部去掉，不能撤销。' : '“已焊”进度和“扫码焊接”共用，会一起清空，不能撤销。', ok: '清除', danger: true }))) return;
-                  onSession(mode === 'pick' ? { ...session, picked: [] } : { ...session, soldered: [] });
+                  onSession(mode === 'pick' ? { ...session, picked: [] } : { ...session, soldered: [], skipped: [] });
                 }}
                 disabled={mode === 'pick' ? !pickDone : !refDone}
               >
@@ -219,7 +296,14 @@ export function WorkPage({ inv, board, art, session, urls, onSession, onGoMatch 
                 <button
                   class="icon-btn"
                   title="导出取料单（CSV，Excel 可直接打开、打印）"
-                  onClick={() => saveBlob(new Blob([pickCsv(lines, inv.photos)], { type: 'text/csv' }), `取料单-${board.name ?? 'board'}.csv`).catch((e) => toast(`导出失败：${e}`, 'err'))}
+                  onClick={() =>
+                    saveBlob(
+                      new Blob([pickCsv(lines, inv.photos)], {
+                        type: 'text/csv',
+                      }),
+                      `取料单-${board.name ?? 'board'}.csv`,
+                    ).catch((e) => toast(`导出失败：${e}`, 'err'))
+                  }
                 >
                   <Icon name="download" />
                 </button>
@@ -228,8 +312,13 @@ export function WorkPage({ inv, board, art, session, urls, onSession, onGoMatch 
           )}
           <span class="kbd">
             <kbd>空格</kbd> {mode === 'pick' ? '取好了' : '焊好了'} <kbd>↑</kbd>
-            <kbd>↓</kbd> 切换 <kbd>F</kbd> 翻面 · 点位号单个勾选
+            <kbd>↓</kbd> 切换 <kbd>S</kbd> 跳过 <kbd>F</kbd> 翻面 · 点位号单个勾选
           </span>
+          {phoneOn && (
+            <span class="sync-note" title="在手机上换组、勾焊好，这里跟着变；这里换组，手机也跟着翻过去">
+              <Icon name="phone" size={13} /> 和手机同步：正在焊哪组、勾了哪些
+            </span>
+          )}
         </div>
         <ul class="pick-list solder-list">
           {groups.map((x, i) => {
@@ -252,9 +341,7 @@ export function WorkPage({ inv, board, art, session, urls, onSession, onGoMatch 
                   if (el && i === cur) el.scrollIntoView({ block: 'nearest' });
                 }}
               >
-                {mode === 'pick' && !x.bag ? (
-                  <span />
-                ) : (
+                {
                   <input
                     type="checkbox"
                     checked={done}
@@ -262,14 +349,14 @@ export function WorkPage({ inv, board, art, session, urls, onSession, onGoMatch 
                     onChange={(e) => {
                       const el = e.target as HTMLInputElement;
                       const on = el.checked;
-                      // 勾完把焦点还回去：否则之后按空格会再点这个勾，而不是“取好了，下一袋”
+                      // 勾完把焦点还回去：否则之后按空格会再点这个勾，而不是“取好了，焊好了”
                       el.blur();
-                      if (mode === 'pick') save(setPicked([x.bag!.id], on), new Set(session.soldered));
+                      if (mode === 'pick' && x.bag) save(setPicked([x.bag.id], on), new Set(session.soldered));
                       else save(new Set(session.picked), setRefs(x.comps.map((c) => c.ref), on));
                     }}
-                    title={mode === 'pick' ? '已取' : '这组全部已焊'}
+                    title={mode === 'pick' && x.bag ? '已取' : '这组全部已焊'}
                   />
-                )}
+                }
                 <span class="p-name">
                   {x.bag ? (
                     <>
@@ -277,12 +364,13 @@ export function WorkPage({ inv, board, art, session, urls, onSession, onGoMatch 
                     </>
                   ) : (
                     <>
-                      {x.title} <span class={`badge st-${x.status}`}>{STATUS_TEXT[x.status as 'review' | 'missing']}</span>
+                      {x.title} {x.part && <span class="muted">{x.part}</span>} <span class={`badge st-${x.status}`}>{STATUS_TEXT[x.status as 'review' | 'missing']}</span>
                     </>
                   )}
+                  {skipped.has(x.key) && !done && <span class="badge st-skip">已跳过</span>}
                 </span>
                 <span class={`p-need ${l?.short ? 'warn' : ''}`}>
-                  {mode === 'pick' ? (l ? `取 ${l.need}${l.short ? `（袋内仅 ${x.bag!.qty}）` : ''}` : '') : `${nDone}/${x.comps.length}`}
+                  {mode === 'pick' ? (l ? `取 ${x.comps.length}${l.short ? `（袋内仅 ${x.bag!.qty}）` : ''}` : '') : `${nDone}/${x.comps.length}`}
                   {mode === 'pick' && x.bag && picked.has(x.bag.id) && nDone > 0 ? ` · 焊 ${nDone}/${x.comps.length}` : ''}
                 </span>
                 <span class="p-refs refs">
@@ -311,11 +399,11 @@ export function WorkPage({ inv, board, art, session, urls, onSession, onGoMatch 
         {g && (
           <div class="work-bar">
             <span class="work-title">
-              <b>{g.bag ? g.bag.lcsc ?? g.bag.mpn : g.title}</b> {spec && formatValue(spec)}
+              <b>{g.bag ? g.bag.lcsc ?? g.bag.mpn : g.title}</b> {spec ? formatValue(spec) : g.part}
               {line && (
                 <>
                   {' · 取 '}
-                  <b>{line.need}</b> 颗{line.short && <span class="warn">（袋内仅 {g.bag!.qty}）</span>}
+                  <b>{g.comps.length}</b> 颗{line.short && <span class="warn">（袋内仅 {g.bag!.qty}）</span>}
                 </>
               )}
               {' · 焊 '}
@@ -367,10 +455,10 @@ export function WorkPage({ inv, board, art, session, urls, onSession, onGoMatch 
             <section class="work-pane">
               <BoardView board={board} art={art} side={side} highlight={highlight} done={soldered} onPick={pickRef} />
               <div class="pane-tools">
-                <button class={side === 'top' ? 'is-on' : ''} onClick={() => setSideOverride('top')}>
+                <button class={side === 'top' ? 'is-on' : ''} onClick={() => viewSide('top')}>
                   顶面
                 </button>
-                <button class={side === 'bottom' ? 'is-on' : ''} onClick={() => setSideOverride('bottom')}>
+                <button class={side === 'bottom' ? 'is-on' : ''} onClick={() => viewSide('bottom')}>
                   底面
                 </button>
                 {eda && g && (

@@ -28,7 +28,7 @@ export interface LanDiag {
  * 插件需要的最低助手版本：中转协议有变化（加了新接口）时改成那一版。
  * 插件里带的安装程序和插件同一版本，所以连上的助手比这个旧就提示用户下载插件里的新版安装。
  */
-export const HELPER_MIN = '1.0.0';
+export const HELPER_MIN = '1.0.3';
 
 const verNum = (v: string) => v.split('.').map((x) => parseInt(x, 10) || 0);
 
@@ -169,7 +169,8 @@ export function phoneUrl(info: LanInfo, ip: string): string {
 const q = (info: Pick<LanInfo, 'base' | 'key'>, route: string, params: Record<string, string | number> = {}) =>
   `${info.base}/api/lan/${route}?${new URLSearchParams({ k: info.key, ...Object.fromEntries(Object.entries(params).map(([k, v]) => [k, String(v)])) })}`;
 
-export const lanInbox = (info: LanInfo, after: number) => getJson<InboxItem[]>(q(info, 'inbox', { after }));
+/** wait > 0：新助手没有新的就等到有新上传再回（长轮询）；旧助手照样马上回 */
+export const lanInbox = (info: LanInfo, after: number, wait = 0) => getJson<InboxItem[]>(q(info, 'inbox', wait ? { after, wait } : { after }), undefined, wait + 4000);
 
 export async function lanFile(info: LanInfo, item: InboxItem): Promise<File> {
   const r = await fetch(q(info, 'file', { seq: item.seq }), {
@@ -283,6 +284,27 @@ export interface SolderState {
 
 /** 手机上取料 / 焊接勾选：内容是 JSON {bags?: string[]（料袋 id）, refs?: string[]（位号）, on: boolean} */
 export const PICK_DONE_TASK = 'pick-done';
+/** 手机上换了组 / 换了只看哪面，内容是 JSON { key, side } */
+export const PICK_FOCUS_TASK = 'pick-focus';
+/** 手机上点“先跳过 / 取消跳过”，内容是 JSON { key, on } */
+export const PICK_SKIP_TASK = 'pick-skip';
+
+export type PickSide = 'all' | 'top' | 'bottom';
+/**
+ * 照片找料第 3 步电脑和手机共用的位置：正在焊哪组、只看哪面。电脑上存着，谁改了都推给对方。
+ * n 每改一次加 1；by 是谁改的，自己改的推回来时不用再跟。
+ */
+export interface PickFocus {
+  key: string | null;
+  side: PickSide;
+  by: 'pc' | 'phone';
+  n: number;
+}
+
+/** 只看一面：每组只留这一面的位号，这一面没有位号的组不列 */
+export function filterPickSide<T extends { refs: { layer: 'top' | 'bottom' }[] }>(groups: T[], side: PickSide): T[] {
+  return side === 'all' ? groups : groups.map((g) => ({ ...g, refs: g.refs.filter((r) => r.layer === side) })).filter((g) => g.refs.length);
+}
 
 export interface PickGroup {
   key: string;
@@ -297,6 +319,8 @@ export interface PickGroup {
   photo?: string;
   box?: [number, number, number, number];
   picked: boolean;
+  /** 先跳过了：排在最后 */
+  skipped?: boolean;
   refs: { ref: string; layer: 'top' | 'bottom'; value?: string; done: boolean }[];
 }
 
@@ -390,6 +414,19 @@ export interface PickState {
   missing: number;
   /** 待确认的组（手机上逐组确认）；旧电脑页没有这项 */
   reviews?: ReviewGroup[];
+  /** 电脑和手机共用的：正在焊哪组、只看哪面；旧电脑页没有这项 */
+  focus?: PickFocus;
+  /** 电脑上开着哪页：扫码焊接 / 照片找料的取料焊接 / 别的（配合电脑时手机首页据此显示“电脑上正在焊”） */
+  view?: 'scan' | 'work' | 'other';
+}
+
+/**
+ * state?name=focus：正在焊哪组、电脑开着哪页。单独一小块，换组时只推它，不用把整张取料单重算重推；
+ * 手机取到后并进 PickState（focus、view 两项）
+ */
+export interface FocusState {
+  focus: PickFocus;
+  view: 'scan' | 'work' | 'other';
 }
 
 // ---- 手机端（同源） ----
@@ -422,6 +459,46 @@ export const phoneTasks = (key: string) => getCached<LanTask[]>(q({ base: '', ke
 export const phoneNotes = (key: string, after: number) => getJson<LanNote[]>(q({ base: '', key }, 'notes', { after }));
 export const phonePreviews = (key: string) => getCached<Record<string, LanPreview>>(q({ base: '', key }, 'previews'), 20000);
 export const phoneState = <T>(key: string, name: string, timeout = 8000) => getCached<T | null>(q({ base: '', key }, 'state', { name }), timeout);
+/**
+ * 手机上“取一次 → 等电脑那边有变化 → 再取”的循环。新助手有 changes 接口（长轮询），电脑一改手机马上取到；
+ * 旧助手没有这个接口，退回每 interval() 毫秒问一次。返回停止函数（顺带掐掉正在等的请求）。
+ */
+export function phoneLoop(key: string, fetchOnce: () => Promise<void>, interval: () => number): () => void {
+  let stop = false;
+  let legacy = false;
+  let ver = 0;
+  let ctl: AbortController | null = null;
+  const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+  (async () => {
+    while (!stop) {
+      await fetchOnce().catch(() => undefined);
+      if (stop) return;
+      if (!legacy) {
+        ctl = new AbortController();
+        const timer = setTimeout(() => ctl?.abort(), 25_000);
+        try {
+          const r = await fetch(q({ base: '', key }, 'changes', { after: ver, wait: 20_000 }), { signal: ctl.signal, cache: 'no-store' });
+          if (r.status === 404) legacy = true;
+          else if (r.ok) {
+            ver = ((await r.json()) as { ver: number }).ver;
+            continue;
+          }
+        } catch {
+          /* 断了一下：歇一会儿再取 */
+        } finally {
+          clearTimeout(timer);
+        }
+        if (stop) return;
+      }
+      await sleep(interval());
+    }
+  })();
+  return () => {
+    stop = true;
+    ctl?.abort();
+  };
+}
+
 /** 手机发给电脑的消息失败时重试几次（Wi-Fi 抖一下常见）；这些消息重复到达也没关系（设成同样的值） */
 export async function retry<T>(f: () => Promise<T>, tries = 3): Promise<T> {
   for (let i = 0; ; i++) {

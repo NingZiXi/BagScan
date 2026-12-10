@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Bag, Component, Photo } from '@schema/types';
 import type { RefMatch } from './match';
-import { groupDone, groupSide, nextUnsoldered, solderGroups } from './solder';
+import { deferSkipped, filterSide, refsOnSide, groupDone, groupSide, nextUnsoldered, solderGroups } from './solder';
 
 const photos: Photo[] = [{ id: 'p1', width: 100, height: 100 }];
 const bag = (id: string, x: number): Bag => ({ id, photo: 'p1', box: [x, 0, x + 10, 10], source: 'qr', lcsc: id, qty: 100 });
@@ -47,5 +47,59 @@ describe('面和进度', () => {
     expect(nextUnsoldered(gs, new Set(['A1']), -1)).toBe(1);
     expect(nextUnsoldered(gs, new Set(['B1']), 0)).toBe(0);
     expect(nextUnsoldered(gs, new Set(['A1', 'B1']), 0)).toBe(-1);
+  });
+});
+
+describe('filterSide', () => {
+  const bags = [bag('A', 0), bag('B', 50)];
+  const gs = solderGroups(
+    [m(comp('C1'), 'matched', 'A'), m(comp('C2', 'bottom'), 'matched', 'A'), m(comp('R1', 'bottom', '10k'), 'matched', 'B')],
+    bags,
+    photos,
+  );
+  it('全部：原样返回', () => {
+    expect(filterSide(gs, 'all')).toBe(gs);
+  });
+  it('只看顶面：组里只留顶面位号，没有顶面位号的组去掉', () => {
+    const top = filterSide(gs, 'top');
+    expect(top.map((g) => g.key)).toEqual(['b:A']);
+    expect(top[0].comps.map((c) => c.ref)).toEqual(['C1']);
+  });
+  it('只看底面：两面都有的组也在，顺序不变', () => {
+    const bottom = filterSide(gs, 'bottom');
+    expect(bottom.map((g) => g.key)).toEqual(['b:A', 'b:B']);
+    expect(bottom[0].comps.map((c) => c.ref)).toEqual(['C2']);
+  });
+});
+
+describe('deferSkipped', () => {
+  const gs = [{ key: 'a' }, { key: 'b' }, { key: 'c' }, { key: 'd' }];
+  it('跳过的排到最后，彼此先后不变', () => {
+    expect(deferSkipped(gs, ['c', 'a']).map((g) => g.key)).toEqual(['b', 'd', 'a', 'c']);
+  });
+  it('没跳过的原样返回', () => {
+    expect(deferSkipped(gs, [])).toBe(gs);
+    expect(deferSkipped(gs, undefined)).toBe(gs);
+  });
+});
+
+describe('solderGroups 没对上料袋的组', () => {
+  const part = (ref: string, footprint: string): Component => ({ ref, layer: 'top', x: 0, y: 0, footprint, lcsc: 'C7420375', mpn: 'SM712' });
+  const gs = solderGroups([m(part('D2', 'SOT-23-3_L2.9-W1.3-P1.90-LS2.4-BR'), 'missing'), m(part('D10', 'SOT-23-3_L2.9-W1.3-P1.90-LS2.4-BR_1'), 'missing')], [], photos);
+  it('没有值时用型号当名字，封装名截短，C 编号另外给出', () => {
+    expect(gs.map((g) => [g.title, g.part])).toEqual([['SM712 · SOT-23-3', 'C7420375']]);
+  });
+  it('同一个 C 编号的归一组，封装名带 _1 后缀也算', () => {
+    expect(gs[0].comps.map((c) => c.ref)).toEqual(['D2', 'D10']);
+  });
+});
+
+describe('refsOnSide', () => {
+  const r = (ref: string, layer: 'top' | 'bottom') => ({ ref, layer });
+  it('两面都有：只给正在看的这一面', () => {
+    expect(refsOnSide([r('C1', 'top'), r('C2', 'bottom'), r('C3', 'top')], 'top').map((x) => x.ref)).toEqual(['C1', 'C3']);
+  });
+  it('只有一面：全给（哪怕看的是另一面）', () => {
+    expect(refsOnSide([r('C1', 'top'), r('C3', 'top')], 'bottom').map((x) => x.ref)).toEqual(['C1', 'C3']);
   });
 });

@@ -3,7 +3,7 @@
 // 换成另一块板 → 旧板的进度存起来，新板用它自己存过的进度（没有就从零开始），读回旧板时恢复。
 import type { Board, Session } from '@schema/types';
 
-export type BoardProgress = Pick<Session, 'matches' | 'picked' | 'soldered'>;
+export type BoardProgress = Pick<Session, 'matches' | 'picked' | 'soldered' | 'skipped'>;
 
 /** 简单的字符串哈希（FNV-1a），给没有名字的板子做存档键 */
 function hash(s: string): string {
@@ -42,9 +42,10 @@ export function switchSession(cur: Session, prev: Board | null | undefined, next
     // 已取存的是料袋 id，和位号无关
     picked: p.picked,
     soldered: p.soldered.filter((r) => refs.has(r)),
+    skipped: p.skipped ?? [],
   });
   if (sameBoard(prev, next)) return { session: { ...cur, board: next.name, ...keep(cur) } };
-  const old: BoardProgress = { matches: cur.matches, picked: cur.picked, soldered: cur.soldered };
+  const old: BoardProgress = { matches: cur.matches, picked: cur.picked, soldered: cur.soldered, skipped: cur.skipped ?? [] };
   return {
     session: { ...cur, board: next.name, ...keep(saved ?? { matches: [], picked: [], soldered: [] }) },
     // 旧板的进度总是存一份，哪怕是空的：在旧板上清空过进度，换走再换回来不能把更早的“已焊”读回来

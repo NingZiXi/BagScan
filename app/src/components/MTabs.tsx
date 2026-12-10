@@ -1,10 +1,10 @@
-// 手机工作台的三页：建库 / 核对 / 焊接
+// 手机独立的页面：扫码焊接；照片找料的三步 拍照建库 / 核对匹配 / 取料焊接
 import type { ComponentChildren } from 'preact';
 import { useMemo, useState } from 'preact/hooks';
-import type { LanPreview, LanTask, LibBag, LibState, PickGroup, PickState } from '../lib/lan';
+import { filterPickSide, type LanPreview, type LanTask, type LibBag, type LibState, type PickGroup, type PickState, type SolderState } from '../lib/lan';
 import { Icon } from './Icon';
 import { bagName, type MatchGroup } from './MSheets';
-import { CompanionAnim, MatchAnim, PhotoAnim, ReadPcbAnim, ShootAnim } from './ModeAnim';
+import { CompanionAnim, MatchAnim, PhotoAnim, ReadPcbAnim, ScanAnim, ShootAnim } from './ModeAnim';
 
 // ---- 建库 ----
 
@@ -313,32 +313,9 @@ export function MatchTab({
   );
 }
 
-// ---- 焊接 ----
+// ---- 扫码焊接（手机独立的另一个工具，和电脑上的“扫码焊接”一样：不用先建库） ----
 
-export function SolderTab({
-  pick,
-  hasBoard,
-  onScan,
-  onType,
-  onByRef,
-  onPick,
-  onReset,
-}: {
-  pick: PickState | null;
-  hasBoard: boolean;
-  onScan: () => void;
-  /** 二维码糊了：手动输入 C 编号 */
-  onType: () => void;
-  onByRef: () => void;
-  onPick: (key?: string) => void;
-  onReset: () => void;
-}) {
-  const groups = (pick?.groups ?? []).filter((g) => g.bag);
-  const done = (g: PickGroup) => g.refs.every((r) => r.done);
-  const left = groups.filter((g) => !done(g)).length;
-  const noBag = (pick?.groups ?? []).filter((g) => !g.bag).reduce((n, g) => n + g.refs.filter((r) => !r.done).length, 0);
-  const anyDone = (pick?.groups ?? []).some((g) => g.picked || g.refs.some((r) => r.done));
-
+export function ScanTab({ hasBoard, onScan, onType, onByRef }: { hasBoard: boolean; onScan: () => void; onType: () => void; onByRef: () => void }) {
   return (
     <>
       <section class="m-acts">
@@ -360,30 +337,64 @@ export function SolderTab({
       <button class="m-type" onClick={onType} disabled={!hasBoard}>
         二维码糊了扫不上？<u>手动输入 C 编号</u>
       </button>
+      <section class="m-card m-guide">
+        {hasBoard ? (
+          <>
+            <b>料已经收进料盒时用</b>
+            <ScanAnim />
+            <p>随手拿一袋，扫标签上的二维码，手机上标出它焊在哪几个位号，焊完点着勾。不用先拍照建库。</p>
+          </>
+        ) : (
+          <>
+            <b>电脑上还没导入板子</b>
+            <ReadPcbAnim />
+          </>
+        )}
+      </section>
+    </>
+  );
+}
 
+// ---- 照片找料第 3 步：取料焊接 ----
+
+export function PickTab({ pick, hasBoard, onPick, onReset }: { pick: PickState | null; hasBoard: boolean; onPick: (key?: string) => void; onReset: () => void }) {
+  // 板子上要焊的全列：对上料袋的在前，没对上料袋的（待确认 / 库里没有，料可能放在别处）在最后
+  const groups = pick?.groups ?? [];
+  const done = (g: PickGroup) => g.refs.every((r) => r.done);
+  const left = groups.filter((g) => !done(g)).length;
+  const noBag = groups.filter((g) => !g.bag).length;
+  const anyDone = groups.some((g) => g.picked || g.refs.some((r) => r.done));
+
+  return (
+    <>
       {groups.length > 0 ? (
         <section class="m-card">
           <h3>
-            取料单 <span class="m-count">{left ? `还剩 ${left} 袋` : '都焊完了'}</span>
+            取料单 <span class="m-count">{left ? `还剩 ${left} 组` : '都焊完了'}</span>
             {left > 0 && (
               <button class="m-h-btn is-go" onClick={() => onPick()}>
                 继续 <Icon name="next" size={14} />
               </button>
             )}
           </h3>
+          <p class="m-sub-hint">照着照片一袋一袋取，焊完点着勾。点哪组从哪组开始。</p>
           <ul class="m-rows">
             {groups.map((g, i) => {
               const d = done(g);
               const n = g.refs.filter((r) => r.done).length;
+              const now = g.key === pick?.focus?.key;
               return (
                 <li key={g.key}>
-                  <button class={`m-row${d ? ' is-done' : ''}`} onClick={() => onPick(g.key)}>
+                  <button class={`m-row${d ? ' is-done' : ''}${now ? ' is-now' : ''}`} onClick={() => onPick(g.key)}>
                     <span class="pk-i">{d ? <Icon name="check" size={14} /> : i + 1}</span>
                     <span class="m-row-t">
                       <b>{g.title}</b>
                       <small>
+                        {g.skipped && !d ? '已跳过 · ' : ''}
+                        {!g.bag ? (g.status === 'review' ? '待确认 · ' : '没对上料袋 · ') : ''}
                         {g.lcsc ? `${g.lcsc} · ` : ''}
                         {d ? `${g.refs.length} 个都焊了` : n ? `焊了 ${n} / ${g.refs.length}` : `焊 ${g.refs.length} 个`}
+                        {now && !d ? ' · 正在焊' : ''}
                       </small>
                     </span>
                     <Icon name="next" size={16} class="m-go" />
@@ -392,7 +403,7 @@ export function SolderTab({
               );
             })}
           </ul>
-          {noBag > 0 && <p class="m-sub-hint">另有 {noBag} 个位号没对上料袋，不在取料单里：去“核对”处理，或者用“按位号焊”。</p>}
+          {noBag > 0 && <p class="m-sub-hint">最后 {noBag} 组没对上料袋，料可能放在别处，照着规格找来焊；待确认的也可以到第 2 步“核对匹配”确认用哪袋。</p>}
         </section>
       ) : (
         <section class="m-card m-guide">
@@ -400,7 +411,7 @@ export function SolderTab({
           {hasBoard ? (
             <>
               <PhotoAnim />
-              <p>拍料袋建库、核对完，这里一袋一页列出来。不拍照也可以直接“扫一袋”。</p>
+              <p>第 1 步拍照建库、第 2 步核对匹配做完，这里按袋列出要焊的位号，照着照片一袋一袋取。</p>
             </>
           ) : (
             <ReadPcbAnim />
@@ -421,47 +432,105 @@ export function SolderTab({
 
 export type PhoneMode = 'pc' | 'solo';
 
+/** 两种用法的名字和说明：首次选择、顶部切换、标题下的小字都用这一份，叫法对得上 */
+export const MODES: Record<PhoneMode, { name: string; icon: 'camera' | 'phone'; desc: string }> = {
+  pc: { name: '电脑在旁边', icon: 'camera', desc: '手机当相机和扫码枪：拍料袋、扫标签，结果在电脑屏幕上看。' },
+  solo: { name: '手机独立', icon: 'phone', desc: '拿着手机走开也能干活：扫码焊接、照片找料都在手机上看、在手机上点。电脑开着别关，识别和匹配还是电脑在算。' },
+};
+
 /** 第一次打开：选用法 */
 export function ModeChooser({ onPick }: { onPick: (m: PhoneMode) => void }) {
   return (
     <section class="m-choose">
       <h2>手机怎么用？</h2>
-      <button class="m-mode-card" onClick={() => onPick('pc')}>
-        <span class="m-mc-ic">
-          <Icon name="camera" size={24} />
-        </span>
-        <span class="m-mc-t">
-          <b>电脑就在旁边</b>
-          <small>手机当相机和扫码枪：拍料袋、扫标签，结果在电脑屏幕上看。</small>
-        </span>
-        <Icon name="next" size={18} class="m-go" />
-      </button>
-      <button class="m-mode-card" onClick={() => onPick('solo')}>
-        <span class="m-mc-ic is-solo">
-          <Icon name="phone" size={24} />
-        </span>
-        <span class="m-mc-t">
-          <b>拿着手机走开</b>
-          <small>电脑放着别关，手机上建库、核对、取料焊接全做完，不用回电脑跟前看。</small>
-        </span>
-        <Icon name="next" size={18} class="m-go" />
-      </button>
+      {(['pc', 'solo'] as const).map((m) => (
+        <button key={m} class="m-mode-card" onClick={() => onPick(m)}>
+          <span class={`m-mc-ic${m === 'solo' ? ' is-solo' : ''}`}>
+            <Icon name={MODES[m].icon} size={24} />
+          </span>
+          <span class="m-mc-t">
+            <b>{MODES[m].name}</b>
+            <small>{MODES[m].desc}</small>
+          </span>
+          <Icon name="next" size={18} class="m-go" />
+        </button>
+      ))}
       <p class="m-sub-hint">随时可以在顶部切换。</p>
     </section>
   );
 }
 
 /** 电脑在旁边：手机只管拍，结果看电脑 */
+/**
+ * 配合电脑时首页的“电脑上正在焊”：电脑开着扫码焊接就是扫到的那袋，开着取料焊接就是当前那组。
+ * 位号勾选、换组两边同步，点开在手机上接着焊。
+ */
+function NowCard({ pick, solder, onPick, onSolder }: { pick: PickState | null; solder: SolderState | null; onPick: (key: string) => void; onSolder: () => void }) {
+  const twoSided = (side: 'top' | 'bottom') => pick?.groups.some((g) => g.refs.some((r) => r.layer === side));
+  if (pick?.view === 'work' && pick.focus?.key) {
+    const side = twoSided('top') && twoSided('bottom') ? pick.focus.side : 'all';
+    const g = filterPickSide(pick.groups, side).find((x) => x.key === pick.focus!.key);
+    if (g) return <NowRow kind="照片找料" title={g.title} code={g.lcsc} refs={g.refs} side={side} onClick={() => onPick(g.key)} />;
+  }
+  const cur = pick?.view === 'scan' || !pick?.view ? solder?.current : null;
+  if (cur && (cur.refs.length || cur.maybe.length)) {
+    const title = cur.spec || cur.mpn || cur.lcsc || '这袋料';
+    return <NowRow kind="扫码焊接" title={title} code={cur.lcsc} refs={cur.refs.length ? cur.refs : cur.maybe} side="all" onClick={onSolder} />;
+  }
+  return null;
+}
+
+function NowRow({ kind, title, code, refs, side, onClick }: { kind: string; title: string; code?: string; refs: { ref: string; done: boolean }[]; side: string; onClick: () => void }) {
+  const n = refs.filter((r) => r.done).length;
+  const all = n === refs.length;
+  return (
+    <button class={`m-job m-now${all ? ' is-done' : ''}`} onClick={onClick}>
+      <span class="m-job-ic">
+        <Icon name={all ? 'check' : 'board'} size={20} />
+      </span>
+      <span class="m-job-t">
+        <small>
+          电脑上正在焊 · {kind}
+          {side === 'top' ? ' · 只看顶面' : side === 'bottom' ? ' · 只看底面' : ''}
+        </small>
+        <b>
+          {code ? `${code} ` : ''}
+          {title}
+        </b>
+        <span class="m-now-refs">
+          {refs.map((r) => (
+            <i key={r.ref} class={r.done ? 'is-done' : ''}>
+              {r.ref}
+            </i>
+          ))}
+        </span>
+        <small>{all ? `${refs.length} 个都焊好了` : `焊了 ${n} / ${refs.length}，点开在手机上勾`}</small>
+      </span>
+      <Icon name="next" size={18} class="m-go" />
+    </button>
+  );
+}
+
 export function CompanionHome({
   tasks,
   pendingN,
   feed,
+  pick,
+  solder,
+  onPick,
+  onSolder,
   onScan,
   onType,
   onShoot,
   onAlbum,
   onTasks,
 }: {
+  pick: PickState | null;
+  solder: SolderState | null;
+  /** 打开取料焊接，停在这组 */
+  onPick: (key: string) => void;
+  /** 打开扫码焊接（显示电脑上扫到的那袋） */
+  onSolder: () => void;
   tasks: LanTask[];
   pendingN: number;
   feed: ComponentChildren;
@@ -474,6 +543,7 @@ export function CompanionHome({
 }) {
   return (
     <>
+      <NowCard pick={pick} solder={solder} onPick={onPick} onSolder={onSolder} />
       <section class="m-acts">
         <button class="m-act is-scan" onClick={onScan}>
           <span class="m-act-ic">
@@ -514,7 +584,7 @@ export function CompanionHome({
 
       <section class="m-howto">
         <CompanionAnim />
-        <p>要离开电脑焊，顶部切到“手机独立”。</p>
+        <p>要拿着手机离开电脑焊，顶部切到“手机独立”。</p>
       </section>
     </>
   );

@@ -4,6 +4,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 )
 
 // state 路由要和 app/lan/relay.mjs 一致：没存过返回 null，PUT 后原样读回，名字只能是小写字母
@@ -68,5 +69,46 @@ func TestRelayStateCache(t *testing.T) {
 	rl.handle(httptest.NewRecorder(), put)
 	if w := get(tag, true); w.Code != 200 || w.Body.String() != `{"x":1}` {
 		t.Fatalf("变了应回新内容: %d %s", w.Code, w.Body.String())
+	}
+}
+
+// 长轮询：内容一变，等着的 changes / inbox 马上回；没变就等到超时
+func TestRelayLongPoll(t *testing.T) {
+	rl := newRelay(0, nil)
+	get := func(path string) (int, string, time.Duration) {
+		req := httptest.NewRequest("GET", path+"&k="+rl.key, nil)
+		w := httptest.NewRecorder()
+		t0 := time.Now()
+		rl.handle(w, req)
+		return w.Code, strings.TrimSpace(w.Body.String()), time.Since(t0)
+	}
+	// 没变：等满 wait
+	if c, b, d := get("/api/lan/changes?after=0&wait=150"); c != 200 || b != `{"ver":0}` || d < 140*time.Millisecond {
+		t.Fatalf("没变化时: %d %s %v", c, b, d)
+	}
+	// 等的过程中有人写了 state：马上回
+	go func() {
+		time.Sleep(50 * time.Millisecond)
+		rl.handle(httptest.NewRecorder(), httptest.NewRequest("PUT", "/api/lan/state?name=focus&k="+rl.key, strings.NewReader(`{"n":1}`)))
+	}()
+	if c, b, d := get("/api/lan/changes?after=0&wait=5000"); c != 200 || b != `{"ver":1}` || d > 2*time.Second {
+		t.Fatalf("有变化时: %d %s %v", c, b, d)
+	}
+	// 同样内容再写一次不算变化
+	rl.handle(httptest.NewRecorder(), httptest.NewRequest("PUT", "/api/lan/state?name=focus&k="+rl.key, strings.NewReader(`{"n":1}`)))
+	if _, b, _ := get("/api/lan/changes?after=1&wait=0"); b != `{"ver":1}` {
+		t.Fatalf("同样内容不该加版本: %s", b)
+	}
+	// inbox：手机传上来马上回
+	go func() {
+		time.Sleep(50 * time.Millisecond)
+		rl.handle(httptest.NewRecorder(), httptest.NewRequest("POST", "/api/lan/upload?task=pick-focus&k="+rl.key, strings.NewReader(`{}`)))
+	}()
+	if c, b, d := get("/api/lan/inbox?after=0&wait=5000"); c != 200 || !strings.Contains(b, `"task":"pick-focus"`) || d > 2*time.Second {
+		t.Fatalf("inbox: %d %s %v", c, b, d)
+	}
+	// 不带 wait 和以前一样马上回
+	if _, b, d := get("/api/lan/inbox?after=99"); b != "[]" || d > 100*time.Millisecond {
+		t.Fatalf("不等: %s %v", b, d)
 	}
 }

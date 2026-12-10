@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import type { Board } from '@schema/types';
 import type { BoardArt } from '../lib/boardArt';
-import { isKeyError, KEY_FAIL, phoneState, phoneUpload, QR_TYPE, retry, sendFailText, sendOp, SOLDER_DONE_TASK, SOLDER_TASK, type SolderRef, type SolderState } from '../lib/lan';
+import { isKeyError, KEY_FAIL, phoneLoop, phoneState, phoneUpload, QR_TYPE, retry, sendFailText, sendOp, SOLDER_DONE_TASK, SOLDER_TASK, type SolderRef, type SolderState } from '../lib/lan';
 import { decodePhotoQr, qrLabel, warmUpPhotoQr } from '../lib/photoQr';
 import { BoardView } from './BoardView';
 import { CodeEntry } from './CodeEntry';
@@ -54,29 +54,33 @@ export function SolderSheet({ k, shot, manual, onClose }: { k: string; shot?: Fi
     if (shot) onShot(shot);
   }, []);
 
-  // 每秒问一次电脑当前的扫码结果；板子换了再去取板子
+  // 电脑上的扫码结果一变就取（旧助手每秒问一次）；板子换了再去取板子
   useEffect(() => {
     let stop = false;
-    const tick = async () => {
-      try {
-        const s = await phoneState<SolderState>(k, 'solder');
-        if (stop) return;
-        setSt(s);
-        setLinkErr(null);
-        if (s?.boardRev && s.boardRev !== pack?.rev && boardLoading.current !== s.boardRev) {
-          boardLoading.current = s.boardRev;
-          phoneState<BoardPack>(k, 'board', 30000)
-            .then((p) => !stop && p && setPack(p))
-            .catch(() => (boardLoading.current = ''));
+    const end = phoneLoop(
+      k,
+      async () => {
+        try {
+          const s = await phoneState<SolderState>(k, 'solder');
+          if (stop) return;
+          setSt(s);
+          setLinkErr(null);
+          if (s?.boardRev && s.boardRev !== pack?.rev && boardLoading.current !== s.boardRev) {
+            boardLoading.current = s.boardRev;
+            phoneState<BoardPack>(k, 'board', 30000)
+              .then((p) => !stop && p && setPack(p))
+              .catch(() => (boardLoading.current = ''));
+          }
+        } catch (e) {
+          if (!stop) setLinkErr(e instanceof Error ? e.message : String(e));
+          throw e;
         }
-      } catch (e) {
-        if (!stop) setLinkErr(e instanceof Error ? e.message : String(e));
-      }
-      if (!stop) setTimeout(tick, 1000);
-    };
-    tick();
+      },
+      () => 1000,
+    );
     return () => {
       stop = true;
+      end();
     };
   }, [k, pack?.rev]);
 

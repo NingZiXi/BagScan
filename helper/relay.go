@@ -14,6 +14,9 @@ package main
 //   PUT/GET state?name=          通用的小块共享状态（电脑写，手机读），name 只能是小写字母；没写过时读到 null
 //                                扫码焊接用：solder（当前扫到的料和位号）、board（板子和板图）
 //   GET  ping                    （手机）电脑页面最近是否在线；也用来记下手机来过
+//   GET  changes?after=<ver>&wait=<ms>  等到共享内容（state / tasks / previews / notes / 新上传）有变化再回 { ver }，
+//                                最多等 wait 毫秒（上限 25 秒）；手机靠它一有变化就去取，不用一直轮询
+//   inbox 也可以带 wait=<ms>：没有新的就等到有新上传再回
 
 import (
 	"bytes"
@@ -85,6 +88,54 @@ type relay struct {
 	noteN     int
 	pcSeen    time.Time
 	phoneSeen time.Time
+	// ver 在共享内容每次变化时加 1；wake 在变化时关闭并换新，等着的请求被叫醒（调用时持有 rl.mu）
+	ver  int
+	wake chan struct{}
+}
+
+// bump 共享内容变了：版本加 1，叫醒所有在等的请求（调用时持有 rl.mu）
+func (rl *relay) bump() {
+	rl.ver++
+	close(rl.wake)
+	rl.wake = make(chan struct{})
+}
+
+const maxWait = 25 * time.Second
+
+// waitFor 反复检查 ready，没好就等到内容变化、超时或客户端断开；返回最后一次检查的结果和客户端是否还在
+func (rl *relay) waitFor(r *http.Request, wait time.Duration, ready func() bool) (ok bool, alive bool) {
+	deadline := time.Now().Add(wait)
+	for {
+		rl.mu.Lock()
+		ok = ready()
+		ch := rl.wake
+		rl.mu.Unlock()
+		left := time.Until(deadline)
+		if ok || left <= 0 {
+			return ok, true
+		}
+		t := time.NewTimer(left)
+		select {
+		case <-ch:
+		case <-t.C:
+		case <-r.Context().Done():
+			t.Stop()
+			return false, false
+		}
+		t.Stop()
+	}
+}
+
+func waitParam(v string) time.Duration {
+	n, _ := strconv.Atoi(v)
+	d := time.Duration(n) * time.Millisecond
+	if d < 0 {
+		return 0
+	}
+	if d > maxWait {
+		return maxWait
+	}
+	return d
 }
 
 // pruneInbox 丢掉过期的和超出总量的最旧几条（调用时持有 rl.mu）
@@ -120,6 +171,7 @@ func newRelay(port int, diag func() any) *relay {
 		tasks:    newBlob([]byte("[]")),
 		previews: newBlob([]byte("{}")),
 		state:    map[string]*blob{},
+		wake:     make(chan struct{}),
 	}
 }
 
@@ -318,21 +370,27 @@ func (rl *relay) handle(w http.ResponseWriter, r *http.Request) bool {
 		}
 		rl.inbox[it.Seq] = it
 		rl.pruneInbox(now)
+		rl.bump()
 		online := now.Sub(rl.pcSeen) < 10*time.Second
 		rl.mu.Unlock()
 		send(w, 200, map[string]any{"seq": it.Seq, "pcOnline": online})
 
 	case route == "inbox":
 		after, _ := strconv.Atoi(q.Get("after"))
-		rl.mu.Lock()
-		rl.pcSeen = now
 		list := make([]*inboxItem, 0)
-		for _, it := range rl.inbox {
-			if it.Seq > after {
-				list = append(list, it)
+		_, alive := rl.waitFor(r, waitParam(q.Get("wait")), func() bool {
+			rl.pcSeen = time.Now()
+			list = list[:0]
+			for _, it := range rl.inbox {
+				if it.Seq > after {
+					list = append(list, it)
+				}
 			}
+			return len(list) > 0
+		})
+		if !alive {
+			return true
 		}
-		rl.mu.Unlock()
 		sort.Slice(list, func(i, j int) bool { return list[i].Seq < list[j].Seq })
 		send(w, 200, list)
 
@@ -384,6 +442,7 @@ func (rl *relay) handle(w http.ResponseWriter, r *http.Request) bool {
 		} else {
 			rl.previews = nb
 		}
+		rl.bump()
 		rl.mu.Unlock()
 		send(w, 200, map[string]bool{"ok": true})
 
@@ -410,8 +469,12 @@ func (rl *relay) handle(w http.ResponseWriter, r *http.Request) bool {
 		}
 		nb := newBlob(buf)
 		rl.mu.Lock()
+		changed := rl.state[name] == nil || rl.state[name].tag != nb.tag
 		rl.state[name] = nb
 		rl.pcSeen = now
+		if changed {
+			rl.bump()
+		}
 		rl.mu.Unlock()
 		send(w, 200, map[string]bool{"ok": true})
 
@@ -441,6 +504,7 @@ func (rl *relay) handle(w http.ResponseWriter, r *http.Request) bool {
 		if len(rl.notes) > 500 {
 			rl.notes = rl.notes[len(rl.notes)-500:]
 		}
+		rl.bump()
 		rl.mu.Unlock()
 		send(w, 200, map[string]bool{"ok": true})
 
@@ -465,6 +529,18 @@ func (rl *relay) handle(w http.ResponseWriter, r *http.Request) bool {
 		pending := len(rl.inbox)
 		rl.mu.Unlock()
 		send(w, 200, map[string]any{"pcOnline": online, "pending": pending})
+
+	case route == "changes":
+		after, _ := strconv.Atoi(q.Get("after"))
+		ver := 0
+		_, alive := rl.waitFor(r, waitParam(q.Get("wait")), func() bool {
+			ver = rl.ver
+			return ver != after
+		})
+		if !alive {
+			return true
+		}
+		send(w, 200, map[string]int{"ver": ver})
 
 	default:
 		send(w, 404, errBody("not found"))

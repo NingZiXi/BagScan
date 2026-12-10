@@ -8,7 +8,7 @@ import { HomePage } from './components/HomePage';
 import { useBoardImport } from './components/useBoardImport';
 import { ShootAnim } from './components/ModeAnim';
 import { bagSpec, matchBoard } from './lib/match';
-import { solderGroups } from './lib/solder';
+import { deferSkipped, solderGroups } from './lib/solder';
 import { formatValue, packageFromFootprint } from './lib/parts';
 import { PhotoView } from './components/PhotoView';
 import { Icon } from './components/Icon';
@@ -17,6 +17,7 @@ import { Logo } from './components/Logo';
 import { HelperDownload, PhoneDialog } from './components/PhoneDialog';
 import { ask, askText, DialogHost, toast } from './components/Dialogs';
 import { StitchDialog } from './components/StitchDialog';
+import { PhotoManager } from './components/PhotoManager';
 import { WorkPage } from './components/WorkPage';
 import { ScanPage, type ScanEntry } from './components/ScanPage';
 import { bagFromInput, lookupBag, type LookupResult } from './lib/lookup';
@@ -42,7 +43,12 @@ import {
   QR_TYPE,
   SOLDER_DONE_TASK,
   PICK_DONE_TASK,
+  PICK_FOCUS_TASK,
+  PICK_SKIP_TASK,
+  type PickFocus,
+  type PickSide,
   type PickState,
+  type FocusState,
   OP_TASK,
   type PhoneOp,
   type LibState,
@@ -57,7 +63,7 @@ import {
   type SolderRef,
   type SolderState,
 } from './lib/lan';
-import { planStitch } from './lib/stitch';
+import { planStitch, suggestStitch } from './lib/stitch';
 import { saveBlob } from './lib/saveFile';
 import { buildBackup, describeBackup, parseBackup } from './lib/backup';
 import {
@@ -106,6 +112,8 @@ export function App() {
   const [selected, setSelected] = useState<string | null>(null);
   const [query, setQuery] = useState('');
   const [jobs, setJobs] = useState<Job[]>([]);
+  /** 侧栏的识别结果列表展开着没有（照片多了收起来，别把搜索框挤下去） */
+  const [jobsOpen, setJobsOpen] = useState(true);
   const fileInput = useRef<HTMLInputElement>(null);
   const restoreInput = useRef<HTMLInputElement>(null);
   const [backupBusy, setBackupBusy] = useState<'backup' | 'restore' | null>(null);
@@ -136,6 +144,16 @@ export function App() {
   const [photoOp, setPhotoOp] = useState<string | null>(null);
   const [opMsg, setOpMsg] = useState<{ text: string; tone?: 'ok' | 'err' } | null>(null);
   const [stitchOpen, setStitchOpen] = useState(false);
+  /** 照片总览（多选删除、改名） */
+  const [photosOpen, setPhotosOpen] = useState(false);
+  /** 用户点过“不用拼”的照片组（组内照片 id 排序后用逗号连起来） */
+  const [stitchSkip, setStitchSkip] = useState<string[]>(() => {
+    try {
+      return JSON.parse(localStorage.getItem('bagscan.stitchSkip') ?? '[]');
+    } catch {
+      return [];
+    }
+  });
   /** 最新的料袋库（异步流程里读，避免闭包拿到旧值） */
   const invRef = useRef<Inventory | null>(null);
   /** 真实板图（Gerber 渲染），没有就用简图 */
@@ -219,6 +237,12 @@ export function App() {
   const [lanTaskN, setLanTaskN] = useState(0);
   /** 手机最近 15 秒内来过（手机页面每 2.5 秒问一次） */
   const [phoneOn, setPhoneOn] = useState(false);
+  /** 照片找料第 3 步：正在焊哪组、只看哪面，电脑和手机共用（谁改了都同步给对方） */
+  const [pickFocus, setPickFocus] = useState<PickFocus>(() => ({ key: null, side: (localStorage.getItem('bagscan.workSide') as PickSide) || 'all', by: 'pc', n: 0 }));
+  const focusPick = (key: string | null, side: PickSide, by: PickFocus['by']) => {
+    localStorage.setItem('bagscan.workSide', side);
+    setPickFocus((cur) => (cur.key === key && cur.side === side ? cur : { key, side, by, n: cur.n + 1 }));
+  };
   const lanHandle = useRef<(info: LanInfo, item: InboxItem, file: File) => Promise<void>>(async () => {});
   const thumbs = useRef(new Map<string, string>());
   const oldHelper = helperOutdated(lan);
@@ -243,11 +267,24 @@ export function App() {
     let after = 0;
     const claimed = (seq: number) => lanDone.current.key === lan.key && seq <= lanDone.current.seq;
     const tick = async () => {
+      let wait = 1000;
       try {
-        for (const item of await lanInbox(lan, after)) {
+        const t0 = Date.now();
+        const items = await lanInbox(lan, after, 20_000);
+        // 新助手没新东西会等满才回、有新东西马上回：接着等就行；旧助手马上回空的，歇一秒再问
+        if (items.length || Date.now() - t0 > 500) wait = 0;
+        // 手机上连着翻了好几组：只跟到最后那组，前面的直接确认掉（不取内容、不切过去再切回来）
+        const lastFocus = Math.max(0, ...items.filter((x) => x.task === PICK_FOCUS_TASK).map((x) => x.seq));
+        for (const item of items) {
           if (stop) return;
           if (claimed(item.seq)) {
             after = Math.max(after, item.seq);
+            continue;
+          }
+          if (item.task === PICK_FOCUS_TASK && item.seq < lastFocus) {
+            after = Math.max(after, item.seq);
+            lanDone.current = { key: lan.key, seq: item.seq };
+            await lanAck(lan, item.seq);
             continue;
           }
           // 取内容失败就停在这条，下次重试（不能跳过：跳过了它永远不会被确认，一直占着助手内存）
@@ -262,8 +299,9 @@ export function App() {
         }
       } catch {
         /* 中转暂时连不上：下次再试 */
+        wait = 1000;
       }
-      if (!stop) setTimeout(tick, 1000);
+      if (!stop) setTimeout(tick, wait);
     };
     tick();
     return () => {
@@ -409,7 +447,8 @@ export function App() {
     const done = new Set(session.soldered);
     const picked = new Set(session.picked);
     const ms = board ? matchBoard(board, inv.bags, session.matches) : [];
-    const groups = board && inv.bags.length ? solderGroups(ms, inv.bags, inv.photos) : [];
+    const groups = board && inv.bags.length ? deferSkipped(solderGroups(ms, inv.bags, inv.photos), session.skipped) : [];
+    const skipped = new Set(session.skipped ?? []);
     const bagById = new Map(inv.bags.map((b) => [b.id, b]));
     /** 料袋在照片上的位置（0–1 坐标） */
     const where = (b: Bag | undefined) => {
@@ -467,16 +506,23 @@ export function App() {
           bag: b?.id,
           status: g.status,
           title: b ? [spec && formatValue(spec), spec?.package].filter(Boolean).join(' · ') || b.mpn || b.lcsc || '料袋' : g.title ?? '',
-          lcsc: b?.lcsc,
+          lcsc: b ? b.lcsc : g.part,
           qty: b?.qty,
           ...where(b),
           picked: !!b && picked.has(b.id),
+          skipped: skipped.has(g.key) || undefined,
           refs: g.comps.map((c) => ({ ref: c.ref, layer: c.layer, value: c.value, done: done.has(c.ref) })),
         };
       }),
     };
     lanPutState(lan, 'pick', st).catch(() => undefined);
-  }, [lan, inv?.bags, inv?.photos, board, boardRev, session.matches, session.picked, session.soldered]);
+  }, [lan, inv?.bags, inv?.photos, board, boardRev, session.matches, session.picked, session.soldered, session.skipped]);
+  // 正在焊哪组、电脑开着哪页：单独一小块，换组只推这个（手机长轮询，几乎马上看到）
+  useEffect(() => {
+    if (!lan) return;
+    const st: FocusState = { focus: pickFocus, view: tab === 'scan' ? 'scan' : tab === 'work' ? 'work' : 'other' };
+    lanPutState(lan, 'focus', st).catch(() => undefined);
+  }, [lan, pickFocus, tab]);
 
   // 启动：从 IndexedDB 恢复
   useEffect(() => {
@@ -977,6 +1023,23 @@ export function App() {
       });
       return;
     }
+    if (item.task === PICK_SKIP_TASK) {
+      const { key, on } = JSON.parse(await file.text()) as { key: string; on: boolean };
+      setSession((cur) => {
+        const s = new Set(cur.skipped ?? []);
+        if (on) s.add(key);
+        else s.delete(key);
+        return { ...cur, skipped: [...s] };
+      });
+      return;
+    }
+    if (item.task === PICK_FOCUS_TASK) {
+      const { key, side } = JSON.parse(await file.text()) as { key: string | null; side: PickSide };
+      focusPick(key, side, 'phone');
+      // 手机上在取料焊接：电脑这边没在改料袋库 / 核对匹配的话，跟着切到“取料焊接”对照着看
+      if (board && !editing && tab !== 'inventory' && tab !== 'board') setTab('work');
+      return;
+    }
     if (item.task === OP_TASK) {
       await phoneOp(JSON.parse(await file.text()) as PhoneOp, item.seq);
       return;
@@ -1125,36 +1188,60 @@ export function App() {
     update((i) => ({ ...i, photos: i.photos.map((x) => (x.id === ph.id ? { ...x, name } : x)) }));
   };
 
-  /** 删除一张照片：连同从这张照片识别出的料袋一起删（料袋离不开照片定位） */
-  const removePhoto = async (ph: Photo) => {
-    const bags = inv.bags.filter((b) => b.photo === ph.id);
+  /** 识别完自动找出的、可以拼成全景的照片组（去掉用户点过“不用拼”的） */
+  const stitchHint = useMemo(() => suggestStitch(inv.photos).filter((g) => !stitchSkip.includes([...g].sort().join(','))), [inv.photos, stitchSkip]);
+  const photoName = (id: string) => {
+    const n = inv.photos.find((p) => p.id === id)?.name ?? id;
+    return n.length > 12 ? `${n.slice(0, 5)}…${n.slice(-4)}` : n;
+  };
+  const skipStitch = (groups: string[][]) => {
+    const next = [...stitchSkip, ...groups.map((g) => [...g].sort().join(','))].slice(-30);
+    setStitchSkip(next);
+    localStorage.setItem('bagscan.stitchSkip', JSON.stringify(next));
+  };
+
+  /** 删除照片（先问）：连同从这些照片识别出的料袋一起删（料袋离不开照片定位）；返回是否删了 */
+  const removePhotos = async (ids: string[]): Promise<boolean> => {
+    const phs = inv.photos.filter((p) => ids.includes(p.id));
+    if (!phs.length) return false;
+    const bagIds = new Set(inv.bags.filter((b) => ids.includes(b.photo)).map((b) => b.id));
+    const refs = session.matches.filter((m) => m.bag && bagIds.has(m.bag)).length;
+    const what = [bagIds.size ? `从${phs.length > 1 ? '这些' : '这张'}照片认出的 ${bagIds.size} 袋料也会一起删掉` : '', refs ? `已经对上的 ${refs} 个位号要重新匹配` : ''].filter(Boolean).join('，');
     const ok = await ask({
-      title: `删除照片“${ph.name ?? ph.id}”？`,
-      body: bags.length ? `从这张照片识别出的 ${bags.length} 袋料也会一起删掉，匹配和取料记录里对应的也会清掉。` : undefined,
-      ok: '删除',
+      title: phs.length > 1 ? `删除 ${phs.length} 张照片？` : `删除照片“${phs[0].name ?? phs[0].id}”？`,
+      body: `${what ? `${what}。` : ''}删除后不能撤销。`,
+      ok: phs.length > 1 ? `删除 ${phs.length} 张` : '删除',
       danger: true,
     });
-    if (!ok) return;
-    await dropPhoto(ph);
+    if (!ok) return false;
+    await dropPhotos(phs);
+    return true;
   };
-  /** 删除照片（不问）：连同从它识别出的料袋 */
-  const dropPhoto = async (ph: Photo) => {
-    const bags = inv.bags.filter((b) => b.photo === ph.id);
-    const ids = new Set(bags.map((b) => b.id));
-    const rest = inv.photos.filter((x) => x.id !== ph.id);
-    update((i) => ({ ...i, photos: i.photos.filter((x) => x.id !== ph.id), bags: i.bags.filter((b) => b.photo !== ph.id) }));
+  const removePhoto = (ph: Photo) => removePhotos([ph.id]);
+  /** 删除照片（不问）：连同从它们识别出的料袋 */
+  const dropPhotos = async (phs: Photo[]) => {
+    const gone = new Set(phs.map((p) => p.id));
+    const ids = new Set(inv.bags.filter((b) => gone.has(b.photo)).map((b) => b.id));
+    const rest = inv.photos.filter((x) => !gone.has(x.id));
+    update((i) => ({ ...i, photos: i.photos.filter((x) => !gone.has(x.id)), bags: i.bags.filter((b) => !gone.has(b.photo)) }));
     if (ids.size) setSession((cur) => ({ ...cur, picked: cur.picked.filter((id) => !ids.has(id)), matches: cur.matches.filter((m) => !m.bag || !ids.has(m.bag)) }));
-    await deletePhoto(ph.id);
+    for (const id of gone) await deletePhoto(id).catch(() => undefined);
     setUrls((u) => {
-      if (u[ph.id]) URL.revokeObjectURL(u[ph.id]);
-      const { [ph.id]: _, ...r } = u;
+      const r = { ...u };
+      for (const id of gone) {
+        if (r[id]) URL.revokeObjectURL(r[id]);
+        delete r[id];
+      }
       return r;
     });
     if (selected && ids.has(selected)) setSelected(null);
     if (editing && ids.has(editing.bag.id)) closeEditor();
-    setCurrent(rest[0]?.id ?? null);
-    setOpMsg({ text: bags.length ? `已删除照片和 ${bags.length} 袋料` : '已删除照片', tone: 'ok' });
+    // 正在看的那张还在就接着看，删掉了换成剩下的第一张
+    setCurrent((c) => (c && !gone.has(c) ? c : rest[0]?.id ?? null));
+    const n = phs.length > 1 ? ` ${phs.length} 张照片` : '照片';
+    setOpMsg({ text: ids.size ? `已删除${n}和 ${ids.size} 袋料` : `已删除${n}`, tone: 'ok' });
   };
+  const dropPhoto = (ph: Photo) => dropPhotos([ph]);
 
   /** 手机上的操作：和电脑上对应按钮做的事一样，只是不再弹确认（手机上已经确认过） */
   const phoneOp = async (o: PhoneOp, seq = 0) => {
@@ -1210,7 +1297,7 @@ export function App() {
         return;
       }
       case 'resetSolder':
-        setSession((cur) => ({ ...cur, picked: [], soldered: [] }));
+        setSession((cur) => ({ ...cur, picked: [], soldered: [], skipped: [] }));
         return;
       case 'noLabel': {
         const t = parseUnreadTask(o.task);
@@ -1394,7 +1481,18 @@ export function App() {
           phoneOn={phoneOn}
         />
       ) : tab === 'work' ? (
-        <WorkPage inv={inv} board={board} art={art} session={session} urls={urls} onSession={setSession} onGoMatch={() => setTab('board')} />
+        <WorkPage
+          inv={inv}
+          board={board}
+          art={art}
+          session={session}
+          urls={urls}
+          onSession={setSession}
+          onGoMatch={() => setTab('board')}
+          focus={pickFocus}
+          onFocus={(key, side) => focusPick(key, side, 'pc')}
+          phoneOn={phoneOn}
+        />
       ) : (
     <div class="app">
       <aside class="side">
@@ -1402,7 +1500,14 @@ export function App() {
           <div class="side-title">
             <h2>料袋库</h2>
             <span class="meta">
-              {inv.bags.length} 袋 · {inv.photos.length} 张照片
+              {inv.bags.length} 袋 ·{' '}
+              {inv.photos.length ? (
+                <button class="link" onClick={() => setPhotosOpen(true)} title="看全部照片，多选删除、改名">
+                  {inv.photos.length} 张照片
+                </button>
+              ) : (
+                '0 张照片'
+              )}
             </span>
             <Menu
               items={[
@@ -1474,28 +1579,64 @@ export function App() {
         )}
         </header>
 
-        {jobs.length > 0 && (
-          <ul class="jobs">
-            {jobs.map((j) => (
-              <li key={j.photo} class={`job is-${j.state}`}>
-                <span class="job-name">{j.name}</span>
-                {j.state !== 'running' && (
-                  <button class="icon-btn sm job-x" title="收起这条" onClick={() => setJobs((js) => js.filter((x) => x.photo !== j.photo))}>
-                    <Icon name="x" size={12} />
+        {jobs.length > 0 &&
+          (() => {
+            const left = jobs.filter((j) => j.state !== 'running').length;
+            const live = jobs.find((j) => j.state === 'running');
+            const err = jobs.filter((j) => j.state === 'error').length;
+            const unread = jobs.filter((j) => inv.photos.find((p) => p.id === j.photo)?.unread?.length).length;
+            const sum = [err ? `${err} 张出错` : '', unread ? `${unread} 张有没读出的标签` : ''].filter(Boolean).join(' · ');
+            return (
+              <section class={`jobs-box${jobsOpen ? ' is-open' : ''}`}>
+                <div class="jobs-head">
+                  <button class="jobs-toggle" onClick={() => setJobsOpen((o) => !o)} aria-expanded={jobsOpen} title={jobsOpen ? '收起识别结果' : '展开识别结果'}>
+                    <Icon name="next" size={14} />
+                    <span class="jobs-title">{live ? `正在识别${left ? `（已完成 ${left} 张）` : '…'}` : `识别结果 · ${jobs.length} 张`}</span>
+                    {!live && sum && <span class={`jobs-sum${err ? ' is-err' : ''}`}>{sum}</span>}
                   </button>
+                  {!live && (
+                    <button class="icon-btn sm job-x" title="清掉这些识别结果" onClick={() => setJobs([])}>
+                      <Icon name="x" size={12} />
+                    </button>
+                  )}
+                </div>
+                {!jobsOpen && live && <progress class="jobs-bar" max={live.total} value={live.done} />}
+                {jobsOpen && (
+                  <ul class="jobs">
+                    {jobs.map((j) => {
+                      const ph = inv.photos.find((p) => p.id === j.photo);
+                      return (
+                        <li key={j.photo} class={`job is-${j.state}${j.photo === current ? ' is-current' : ''}`}>
+                          {ph ? (
+                            <button class="job-name link" title="打开这张照片" onClick={() => setCurrent(ph.id)}>
+                              {ph.name ?? j.name}
+                            </button>
+                          ) : (
+                            <span class="job-name">{j.name}</span>
+                          )}
+                          {j.state !== 'running' && (
+                            <button class="icon-btn sm job-x" title="去掉这条" onClick={() => setJobs((js) => js.filter((x) => x.photo !== j.photo))}>
+                              <Icon name="x" size={12} />
+                            </button>
+                          )}
+                          {j.state === 'running' ? (
+                            <>
+                              <progress max={j.total} value={j.done} />
+                              <span class="job-msg">已找到 {j.found}</span>
+                            </>
+                          ) : (
+                            <span class="job-msg" title={j.message}>
+                              {j.message}
+                            </span>
+                          )}
+                        </li>
+                      );
+                    })}
+                  </ul>
                 )}
-                {j.state === 'running' ? (
-                  <>
-                    <progress max={j.total} value={j.done} />
-                    <span class="job-msg">已找到 {j.found}</span>
-                  </>
-                ) : (
-                  <span class="job-msg" title={j.message}>{j.message}</span>
-                )}
-              </li>
-            ))}
-          </ul>
-        )}
+              </section>
+            );
+          })()}
 
         {editing && (
           <BagEditor
@@ -1567,6 +1708,13 @@ export function App() {
       <main class="main">
         {inv.photos.length > 0 && (
           <nav class="photo-tabs">
+            <button class="pt-all" onClick={() => setPhotosOpen(true)} title="全部照片排开看：多选删除、改名">
+              <Icon name="grid" /> 全部 <span class="n">{inv.photos.length}</span>
+            </button>
+            <button class="pt-all" onClick={() => setStitchOpen(true)} disabled={!!photoOp || running || inv.photos.length < 2} title="同一张桌面分几次拍的照片拼成一张全景（自动找出能拼的）">
+              <Icon name="stitch" /> 拼接
+            </button>
+            <i class="sep" />
             {inv.photos.map((p) => (
               <button
                 key={p.id}
@@ -1582,38 +1730,6 @@ export function App() {
                 {!!p.unread?.length && <span class="warn" title="没读出来的标签"> +{p.unread.length}?</span>}
               </button>
             ))}
-            {photo && (
-              <span class="photo-tools">
-                <button class="ghost icon-btn" title="逆时针转 90°" onClick={() => rotatePhoto(photo, 3)} disabled={!!photoOp || running}>
-                  <Icon name="rotL" />
-                </button>
-                <button class="ghost icon-btn" title="顺时针转 90°" onClick={() => rotatePhoto(photo, 1)} disabled={!!photoOp || running}>
-                  <Icon name="rotR" />
-                </button>
-                <button
-                  class="ghost"
-                  title={photo.codes ? '按标签二维码方向转正' : '这张照片没有记录二维码位置，请用旋转按钮'}
-                  onClick={() => {
-                    const t = autoTurns(photo);
-                    if (t) rotatePhoto(photo, t);
-                    else setOpMsg({ text: '这张照片已经是正的', tone: 'ok' });
-                  }}
-                  disabled={!!photoOp || running || !photo.codes?.length}
-                >
-                  <Icon name="wand" /> 转正
-                </button>
-                <i class="sep" />
-                <button class="ghost" onClick={() => setStitchOpen(true)} disabled={!!photoOp || running || inv.photos.length < 2} title="把同一张桌面分几次拍的照片拼成一张">
-                  <Icon name="stitch" /> 拼接
-                </button>
-                <button class="ghost icon-btn" title="给这张照片改名" onClick={() => renamePhoto(photo)} disabled={!!photoOp || running}>
-                  <Icon name="edit" />
-                </button>
-                <button class="ghost icon-btn danger" title="删除这张照片（连同从它识别出的料袋）" onClick={() => removePhoto(photo)} disabled={!!photoOp || running}>
-                  <Icon name="trash" />
-                </button>
-              </span>
-            )}
           </nav>
         )}
         {(opMsg || (photoOp && !stitchOpen)) && (
@@ -1627,7 +1743,22 @@ export function App() {
             )}
           </div>
         )}
-        {!opMsg && !photoOp && !!photo?.unread?.length && !draw && (
+        {stitchHint.length > 0 && !photoOp && !running && !stitchOpen && (
+          <div class="op-msg is-tip">
+            <Icon name="stitch" />
+            <span class="grow">
+              <b>{stitchHint.map((g) => g.map(photoName).join('、')).join('；')}</b> 有相同的料袋，像是同一张桌面分几次拍的。先拼成一张全景：重复的料袋只留一份，照片边缘没读出的标签多半能补回来
+              {stitchHint.some((g) => photo && g.includes(photo.id) && photo.unread?.length) ? '，拼完再补录剩下的。' : '。'}
+            </span>
+            <button class="primary sm" onClick={() => setStitchOpen(true)}>
+              拼接…
+            </button>
+            <button class="ghost sm" onClick={() => skipStitch(stitchHint)} title="这几张不是同一张桌面，或者就想分开放">
+              不用拼
+            </button>
+          </div>
+        )}
+        {!opMsg && !photoOp && !!photo?.unread?.length && !draw && !stitchHint.some((g) => g.includes(photo.id)) && (
           <div class="op-msg is-warn">
             <Icon name="alert" />
             <span class="grow">
@@ -1644,6 +1775,22 @@ export function App() {
             </button>
           </div>
         )}
+        {photosOpen && (
+          <PhotoManager
+            photos={inv.photos}
+            urls={urls}
+            current={current}
+            bagCount={(id) => inv.bags.filter((b) => b.photo === id).length}
+            busy={photoOp ?? (running ? '正在识别照片…' : null)}
+            onOpen={(id) => {
+              setCurrent(id);
+              setPhotosOpen(false);
+            }}
+            onRename={renamePhoto}
+            onDelete={removePhotos}
+            onClose={() => setPhotosOpen(false)}
+          />
+        )}
         {stitchOpen && (
           <StitchDialog
             photos={inv.photos}
@@ -1656,6 +1803,7 @@ export function App() {
           />
         )}
         {photo && urls[photo.id] ? (
+          <div class="photo-stage">
           <PhotoView
             photo={photo}
             url={urls[photo.id]}
@@ -1674,6 +1822,35 @@ export function App() {
               tryRegion(newManualBag(photo.id, box), true, labelTextRegion(box));
             }}
           />
+            {/* 只对这一张照片的操作，放在照片左上角 */}
+            <div class="photo-float" role="toolbar" aria-label="这张照片">
+              <button class="ghost icon-btn" title="逆时针转 90°" onClick={() => rotatePhoto(photo, 3)} disabled={!!photoOp || running}>
+                <Icon name="rotL" />
+              </button>
+              <button class="ghost icon-btn" title="顺时针转 90°" onClick={() => rotatePhoto(photo, 1)} disabled={!!photoOp || running}>
+                <Icon name="rotR" />
+              </button>
+              <button
+                class="ghost"
+                title={photo.codes ? '按标签二维码方向转正' : '这张照片没有记录二维码位置，请用旋转按钮'}
+                onClick={() => {
+                  const t = autoTurns(photo);
+                  if (t) rotatePhoto(photo, t);
+                  else setOpMsg({ text: '这张照片已经是正的', tone: 'ok' });
+                }}
+                disabled={!!photoOp || running || !photo.codes?.length}
+              >
+                <Icon name="wand" /> 转正
+              </button>
+              <i class="sep" />
+              <button class="ghost icon-btn" title="给这张照片改名" onClick={() => renamePhoto(photo)} disabled={!!photoOp || running}>
+                <Icon name="edit" />
+              </button>
+              <button class="ghost icon-btn danger" title="删除这张照片（连同从它识别出的料袋）" onClick={() => removePhoto(photo)} disabled={!!photoOp || running}>
+                <Icon name="trash" />
+              </button>
+            </div>
+          </div>
         ) : (
           <div class="placeholder">
             <div class="hero">

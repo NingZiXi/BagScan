@@ -112,4 +112,6 @@ export interface Session {
   matches: Match[];
   picked: string[];
   soldered: string[];
+  /** 先不焊、排到最后的组（照片找料第 3 步一组的 key：料袋组是 b:料袋 id） */
+  skipped?: string[];
 }

@@ -10,18 +10,30 @@
 
 ### 两种用法
 
+![首页：读取嘉立创里打开的 PCB，选一种取料方式](./images/demo-home.jpg)
+
 **扫码焊接**：料已经收进料盒。
 
 - 从料盒随手拿一袋，扫一下标签：用手机、USB 扫码枪，或者直接输入 C 编号。
 - 板子图上标出这袋要焊的位号，自动翻到对应的一面，嘉立创画布上同时选中。
 - 反过来也行：点板子图上的元器件，直接跳到它用的那袋。
 
+![扫码焊接：扫了一袋 4.7kΩ，板子图标出它焊在 R16、R17，勾掉的 R16 变绿](./images/demo-scan.jpg)
+
 **照片找料**：新到一整单料。
 
+![拍照建库：一张桌面照片读出每一袋的 C 编号](./images/demo-library.jpg)
+
 1. **拍照建库**：把料袋摊在桌上、标签朝上拍照，自动读出每一袋。读不出的标签在照片上用橙色虚线框标出，点框放大重读、手动填写，或用手机近拍补录；框标错了地方（不是标签）就在补录里点"不是标签，删掉这个框"。连标签都没找到的，用"框选补录"圈出来；现在不想填就点"标成未读出"，之后用手机统一补拍。
-   - **拼接**：一张桌面分几次拍的，可以拼成一张全景。照片按缩略图排开，自动按重叠分好组（也可以自己分组、选"不拼"），每组下面预览拼出来的样子，一次拼完几组。拼完会把全景再扫一遍，补回原照片边缘漏掉的标签。
+   - **拼接**：一张桌面分几次拍的，可以拼成一张全景。识别完如果发现几张照片有相同的料袋，照片上方会提示"像是同一张桌面分几次拍的"，点"拼接…"就行（建议先拼再补录没读出的标签，拼完会把全景重扫一遍）；不是同一张桌面就点"不用拼"。也可以随时点照片栏左边的"拼接"。照片按缩略图排开，自动按重叠分好组（也可以自己分组、选"不拼"），每组下面预览拼出来的样子，一次拼完几组。拼完会把全景再扫一遍，补回原照片边缘漏掉的标签。
+   - **管理照片**：照片栏左边点"全部"，所有照片一格一格排开，可以多选后一起删除（按住 Shift 连选、Delete 删除），"选中没认出料袋的"一键挑出拍错或重复的照片。旋转、转正、改名、删除当前这一张，用照片左上角的小工具条。
 2. **核对匹配**：按 C 编号 → 型号 → 值 + 封装自动对上位号。拿不准的列为"待确认"，一键采用推荐或改配；没有料的标成"缺料"。
+
+   ![核对匹配：值相同但封装或耐压不同的列为待确认，给出推荐料袋](./images/demo-match.jpg)
+
 3. **取料焊接**：照片（料袋在哪）和板子（焊到哪）并排，按料袋在桌上的顺序一袋一袋来，空格键 = 下一袋。
+
+   ![取料焊接：左边照片圈出要拿的袋，右边板子标出焊在哪](./images/demo-pick.jpg)
 
 两种用法共用一份焊接进度。
 
@@ -35,8 +47,10 @@
 
 手机和电脑连同一个 Wi-Fi（或电脑连手机热点），点顶栏"连接手机"，扫屏幕上的二维码就连上。手机有两种用法：
 
-- **电脑就在旁边**：手机当相机和扫码枪，"扫一袋""拍料袋"、补拍没读出来的标签，结果在电脑屏幕上看。"拍料袋"可以连拍：拍完一张点底部的"再拍一张"接着拍。
-- **拿着手机走开**：电脑开着别关，手机上用"建库 / 核对 / 焊接"三页把活全做完，也能让电脑重新读取 PCB。
+- **电脑在旁边**：手机当相机和扫码枪，"扫一袋""拍料袋"、补拍没读出来的标签，结果在电脑屏幕上看。"拍料袋"可以连拍：拍完一张点底部的"再拍一张"接着拍。
+- **手机独立**：拿着手机走开也能干活，电脑开着别关。和电脑上一样分两个工具：**扫码焊接**（扫一袋、按位号焊）和**照片找料**（底部三步：拍照建库 / 核对匹配 / 取料焊接），也能让电脑重新读取 PCB。
+
+第一次打开会让你选一种，之后在手机顶部切换；两种用法共用一份料袋库和焊接进度。
 
 手机功能要用到电脑上的 **BagScan 助手**（一个小程序，负责在局域网里转发手机的连接）：
 
@@ -96,6 +110,10 @@ BagScan reads the PCB open in EasyEDA Pro (JLCEDA Pro), matches LCSC component b
 
 - **Scan & solder**: parts already sorted into bins. Scan a bag with your phone, a USB barcode scanner, or type the C number. The board view highlights its designators, flips to the right side, and selects them on the EDA canvas. Click a part on the board view to jump to its bag.
 - **Find by photo**: a fresh order. Photograph the bags on your desk and every label is read automatically; unreadable labels are marked on the photo so nothing is lost, and you can mark missed ones yourself for a later phone close-up. Several shots of one desk can be stitched into a panorama (grouped automatically, previewed per group, re-scanned afterwards to catch labels cut off at photo edges). Bags are matched by LCSC number, MPN, or value + package, with uncertain matches left for you to confirm. Then pick and solder bag by bag with the photo and the board side by side.
+
+![Scan & solder](./images/demo-scan.jpg)
+
+![Find by photo: the photo circles the bag to grab, the board shows where it goes](./images/demo-pick.jpg)
 
 **Board view**: real board image from Gerber plus 3D component models, top/bottom toggle, and soldering progress stored per board.
 

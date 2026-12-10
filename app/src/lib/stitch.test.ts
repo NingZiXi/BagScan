@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Inventory, QrMark } from '@schema/types';
 import { apply, fitAffine, fitHomography, invert, rotation, transformBox, uprightTurns, type Mat3, type Pt } from './geometry';
-import { planStitch } from './stitch';
+import { planStitch, suggestStitch } from './stitch';
 import { dropUnread, isUnreadBox, pruneUnread, replacePhotos } from './photoOps';
 
 const close = (a: Pt, b: Pt, eps = 1e-3) => {
@@ -86,6 +86,28 @@ describe('planStitch', () => {
   it('没有共同二维码的照片报错', () => {
     const C = { id: 'C', name: '小批', width: 500, height: 500, codes: [qr('X', 100, 100)] };
     expect(() => planStitch([A, B, C])).toThrow(/小批/);
+  });
+});
+
+describe('suggestStitch', () => {
+  const ph = (id: string, texts: string[]) => ({ id, width: 400, height: 300, codes: texts.map((t, i) => qr(t, 40 + i * 70, 100)) });
+
+  it('有 2 袋以上相同的照片连成一组，链式相连的也算一组', () => {
+    const g = suggestStitch([ph('a', ['x', 'y']), ph('c', ['k1', 'k2', 'k3']), ph('d', ['k2', 'k3', 'm1', 'm2']), ph('e', ['m1', 'm2'])]);
+    expect(g).toEqual([['c', 'd', 'e']]);
+  });
+
+  it('只有 1 袋相同、没有二维码位置的照片都不建议拼', () => {
+    expect(suggestStitch([ph('a', ['x', 'y']), ph('b', ['y', 'z'])])).toEqual([]);
+    expect(suggestStitch([ph('a', ['x', 'y']), { id: 'old', width: 400, height: 300 }])).toEqual([]);
+  });
+
+  it('两张不同桌面各自成组', () => {
+    const g = suggestStitch([ph('a', ['p', 'q']), ph('b', ['p', 'q']), ph('c', ['s', 't']), ph('d', ['s', 't'])]);
+    expect(g).toEqual([
+      ['a', 'b'],
+      ['c', 'd'],
+    ]);
   });
 });
 

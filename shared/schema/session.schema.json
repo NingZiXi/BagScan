@@ -26,6 +26,7 @@
       }
     },
     "picked": { "type": "array", "items": { "type": "string" }, "description": "已取的 bag id" },
-    "soldered": { "type": "array", "items": { "type": "string" }, "description": "已焊的位号" }
+    "soldered": { "type": "array", "items": { "type": "string" }, "description": "已焊的位号" },
+    "skipped": { "type": "array", "items": { "type": "string" }, "description": "先不焊、排到最后的组" }
   }
 }

@@ -489,7 +489,21 @@ progress { accent-color: var(--accent); }
 .search-wrap .icon { position: absolute; left: 10px; top: 9px; color: var(--muted); pointer-events: none; }
 .search { width: 100%; padding-left: 32px !important; background: var(--panel-2) !important; }
 
-.jobs { list-style: none; margin: 10px 16px 0; padding: 0; display: grid; gap: 6px; }
+.jobs-box { margin: 10px 16px 0; flex: none; }
+.jobs-head { display: flex; align-items: center; gap: 4px; }
+.jobs-toggle { flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; height: 28px; padding: 0 4px; border: 0; background: none; font-size: 12px; color: var(--text-2); text-align: left; }
+.jobs-toggle:hover { background: var(--panel-2); }
+.jobs-toggle > .icon { flex: none; color: var(--muted); transition: transform .15s; }
+.jobs-box.is-open .jobs-toggle > .icon { transform: rotate(90deg); }
+.jobs-title { flex: none; font-weight: 500; color: var(--text); }
+.jobs-sum { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--warn); }
+.jobs-sum.is-err { color: var(--err); }
+.jobs-bar { display: block; width: 100%; height: 4px; margin-top: 4px; }
+/* 展开时最多占一截，多了在里面滚，搜索框和料袋列表始终露出来 */
+.jobs { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 6px; max-height: min(240px, 30vh); overflow-y: auto; overscroll-behavior: contain; }
+.job.is-current { border-color: var(--line-2); }
+button.job-name { justify-self: start; max-width: 100%; padding: 0; border: 0; background: none; height: auto; font-size: 12px; color: var(--text); text-align: left; }
+button.job-name:hover { text-decoration: underline; }
 .job { display: grid; grid-template-columns: 1fr auto; gap: 4px 8px; font-size: 12px; padding: 8px 10px; border-radius: var(--radius-sm); background: var(--panel-2); border: 1px solid var(--line); }
 .job-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .job progress { grid-column: 1 / -1; width: 100%; height: 4px; }
@@ -526,8 +540,19 @@ progress { accent-color: var(--accent); }
 .photo-tabs .n { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
 .photo-tabs .is-active .n { color: var(--accent-text); opacity: .8; }
 .photo-tabs .warn { color: var(--warn); font-size: 12px; font-weight: 500; }
-.photo-tools { margin-left: auto; display: flex; gap: 2px; padding-left: 10px; position: sticky; right: 0; background: var(--panel); }
-.photo-tools .sep { width: 1px; background: var(--line); margin: 6px 6px; }
+.photo-tabs > .sep { flex: none; align-self: stretch; width: 1px; background: var(--line); margin: 8px 2px; }
+.photo-tabs > button.pt-all { color: var(--text); font-weight: 500; }
+/* 照片和左上角“这一张”的工具条 */
+.photo-stage { position: relative; flex: 1; display: flex; min-height: 0; }
+.photo-stage > .photo-view { flex: 1; }
+.photo-float { position: absolute; left: 12px; top: 12px; z-index: 5; display: flex; align-items: center; gap: 2px; padding: 3px; border-radius: 10px; background: var(--panel); border: 1px solid var(--line); box-shadow: 0 2px 10px rgba(0, 0, 0, .12); }
+.photo-float button { height: 30px; border-color: transparent; }
+.photo-float button.icon-btn { width: 30px; }
+.photo-float .sep { width: 1px; align-self: stretch; margin: 5px 3px; background: var(--line); }
+.op-msg.is-tip { background: var(--accent-soft); }
+.op-msg.is-tip > .icon { color: var(--text); }
+button.link { height: auto; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-decoration: underline; text-decoration-color: var(--line-2); text-underline-offset: 3px; cursor: pointer; }
+@media (hover: hover) { button.link:hover:not(:disabled) { background: none; color: var(--accent-text); text-decoration-color: currentColor; } }
 
 .op-msg { display: flex; align-items: center; gap: 8px; padding: 8px 16px; font-size: 13px; color: var(--text-2); background: var(--panel); border-bottom: 1px solid var(--line); flex: none; }
 .op-msg > .icon { color: var(--muted); }
@@ -691,6 +716,9 @@ kbd { display: inline-grid; place-items: center; min-width: 18px; height: 18px; 
 .seg button .n { font-size: 11px; color: var(--muted); margin-left: 2px; font-weight: 400; }
 .pick-head > .seg { display: flex; }
 .seg-sm button { height: 24px; padding: 0 10px; font-size: 12px; }
+/* 取料焊接：只看顶面 / 底面，和上面的“取料 / 焊接”一样占满一行 */
+.pick-head .side-filter { display: flex; }
+.pick-head .sync-note { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); }
 
 .work-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; min-height: 44px; padding: 6px 10px 6px 16px; border-bottom: 1px solid var(--line); background: var(--panel); font-size: 13px; flex: none; }
 .work-bar .work-title b { font-size: 14px; font-family: var(--mono); }
@@ -787,6 +815,32 @@ kbd { display: inline-grid; place-items: center; min-width: 18px; height: 18px; 
 .sg-preview canvas { display: block; max-width: 100%; }
 .stitch-foot { flex: 1; font-size: 12px; color: var(--muted); }
 .stitch .modal-actions { align-items: center; }
+
+/* 照片总览：多选删除、拼接 */
+.modal.photo-mgr { width: min(1040px, 100%); }
+.photo-mgr .modal-actions { align-items: center; }
+.pm-foot { flex: 1; min-width: 0; font-size: 13px; color: var(--muted); }
+.pm-foot b { color: var(--text); font-variant-numeric: tabular-nums; }
+.pm-bar { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; margin-bottom: 12px; }
+.pm-all { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; cursor: pointer; user-select: none; }
+.pm-busy { display: inline-flex; align-items: center; gap: 6px; margin-left: auto; font-size: 12px; color: var(--muted); }
+.pm-grid { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; }
+.pm-grid li { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; align-content: start; min-width: 0; padding: 8px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); cursor: pointer; user-select: none; }
+@media (hover: hover) { .pm-grid li:hover { border-color: var(--line-2); } .pm-grid li:hover .pm-open { opacity: 1; } }
+.pm-grid li.is-on { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); background: var(--accent-soft); }
+.pm-thumb { position: relative; display: grid; place-items: center; aspect-ratio: 4 / 3; border-radius: var(--radius-sm); overflow: hidden; background: var(--panel-2); color: var(--muted); }
+.pm-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.pm-check { position: absolute; left: 6px; top: 6px; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 6px; border: 1.5px solid #fff; background: rgba(0, 0, 0, .28); color: #fff; box-shadow: 0 1px 4px rgba(0, 0, 0, .3); }
+.is-on .pm-check { background: var(--accent); border-color: var(--accent); }
+.pm-tag { position: absolute; left: 34px; top: 7px; padding: 2px 6px; border-radius: 10px; background: rgba(0, 0, 0, .55); color: #fff; font-size: 11px; line-height: 16px; }
+.pm-open { position: absolute; right: 6px; top: 6px; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 6px; background: rgba(0, 0, 0, .5); color: #fff; opacity: 0; transition: opacity .12s; }
+@media (hover: none) { .pm-open { opacity: 1; } }
+@media (hover: hover) { .pm-open:hover:not(:disabled) { background: rgba(0, 0, 0, .7); color: #fff; } }
+.pm-meta { display: flex; align-items: center; gap: 4px; min-width: 0; }
+.pm-meta b { flex: 1; min-width: 0; font-size: 13px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pm-sub { font-size: 12px; color: var(--text-2); }
+.pm-sub.is-none { color: var(--muted); }
+.pm-sub .warn { color: var(--warn); }
 .modal .msg.is-warn { color: var(--warn); }
 
 /* 手机传照片（电脑端弹窗） */
@@ -845,6 +899,11 @@ a.button { display: inline-flex; align-items: center; gap: 6px; text-decoration:
 .m-mode { position: relative; display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; border-radius: 11px; background: rgba(243, 242, 238, .07); border: 1px solid rgba(243, 242, 238, .1); }
 .m-mode button, .m-mode button:hover, .m-mode button:focus, .m-mode button:active { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 32px; border: 0; border-radius: 8px; background: transparent; color: #9c9a95; font-size: 13px; font-weight: 500; -webkit-tap-highlight-color: transparent; }
 .m-mode button.is-on { background: #f3f2ee; color: var(--ink); font-weight: 600; }
+/* 手机独立：和电脑上一样的两个工具（扫码焊接 / 照片找料），往下翻也一直在顶上 */
+.m-tool { position: sticky; top: 8px; z-index: 20; display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; border-radius: 12px; background: var(--panel); border: 1px solid var(--line); box-shadow: 0 6px 16px -10px rgba(0, 0, 0, .25); }
+.m-tool button, .m-tool button:hover, .m-tool button:focus, .m-tool button:active { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 38px; border: 0; border-radius: 9px; background: transparent; color: var(--text-2); font-size: 14px; font-weight: 500; -webkit-tap-highlight-color: transparent; }
+.m-tool button.is-on { background: var(--ink); color: #f3f2ee; font-weight: 600; }
+.m-tab-n { font-style: normal; font-size: 11px; font-family: var(--mono); margin-right: 3px; opacity: .7; }
 .m-choose { display: grid; gap: 10px; }
 .m-choose h2 { margin: 6px 2px 2px; font-size: 18px; }
 .m-mode-card, .m-mode-card:hover, .m-mode-card:focus, .m-mode-card:active { display: flex; align-items: center; gap: 16px; width: 100%; height: auto; padding: 16px 16px 16px 16px; border-radius: 16px; text-align: left; font-weight: 400; white-space: normal; background: var(--panel); border: 1px solid var(--line); box-shadow: var(--shadow); color: var(--text); -webkit-tap-highlight-color: transparent; }
@@ -861,14 +920,14 @@ a.button { display: inline-flex; align-items: center; gap: 6px; text-decoration:
 /* 手机工作台：底部三页 */
 .m-page.has-tabs { padding-bottom: calc(84px + env(safe-area-inset-bottom)); }
 /* 手机独立模式要在三页之间来回切：顶部和两个大按钮收紧一点，列表多露出几行 */
-.m-page.has-tabs .m-hero { gap: 10px; padding: 12px 16px 12px; }
-.m-page.has-tabs .m-hero-t b { font-size: 18px; }
-.m-page.has-tabs .m-mode button, .m-page.has-tabs .m-mode button:hover, .m-page.has-tabs .m-mode button:focus, .m-page.has-tabs .m-mode button:active { height: 28px; font-size: 13px; }
-.m-page.has-tabs .m-hero-board { padding: 8px 12px; gap: 8px; }
-.m-page.has-tabs .m-act { min-height: 104px; padding: 12px 16px; border-radius: 16px; }
-.m-page.has-tabs .m-act-ic { width: 38px; height: 38px; border-radius: 12px; margin-bottom: 10px; }
-.m-page.has-tabs .m-act-ic .icon { width: 21px; height: 21px; }
-.m-page.has-tabs .m-act b { font-size: 18px; }
+.m-page.is-solo .m-hero { gap: 10px; padding: 12px 16px 12px; }
+.m-page.is-solo .m-hero-t b { font-size: 18px; }
+.m-page.is-solo .m-mode button, .m-page.is-solo .m-mode button:hover, .m-page.is-solo .m-mode button:focus, .m-page.is-solo .m-mode button:active { height: 28px; font-size: 13px; }
+.m-page.is-solo .m-hero-board { padding: 8px 12px; gap: 8px; }
+.m-page.is-solo .m-act { min-height: 104px; padding: 12px 16px; border-radius: 16px; }
+.m-page.is-solo .m-act-ic { width: 38px; height: 38px; border-radius: 12px; margin-bottom: 10px; }
+.m-page.is-solo .m-act-ic .icon { width: 21px; height: 21px; }
+.m-page.is-solo .m-act b { font-size: 18px; }
 /* 连拍条：拍料袋回来后贴在底部，一点接着拍 */
 .m-burst { position: fixed; z-index: 35; left: max(10px, calc((100vw - 560px) / 2)); right: max(10px, calc((100vw - 560px) / 2)); bottom: max(10px, env(safe-area-inset-bottom)); display: flex; align-items: center; gap: 10px; padding: 10px; border-radius: 16px; background: var(--ink); color: #f3f2ee; box-shadow: 0 14px 34px -12px rgba(0, 0, 0, .55); animation: m-burst-in .2s ease-out; }
 .m-burst.over-tabs { bottom: calc(76px + env(safe-area-inset-bottom)); }
@@ -962,6 +1021,13 @@ a.button { display: inline-flex; align-items: center; gap: 6px; text-decoration:
 .m-job-t b { font-size: 15px; font-weight: 600; }
 .m-job-t small { font-size: 12px; color: var(--muted); line-height: 1.4; }
 .m-job .m-go { flex: none; color: var(--muted); }
+/* 配合电脑：电脑上正在焊的那袋 / 那组 */
+.m-now { margin-bottom: 12px; border-color: var(--brand); }
+.m-now .m-job-ic { background: var(--brand-soft); color: var(--brand); }
+.m-now-refs { display: flex; flex-wrap: wrap; gap: 4px; }
+.m-now-refs i { font: 600 12px var(--mono); font-style: normal; padding: 2px 6px; border-radius: 6px; background: var(--panel-2); border: 1px solid var(--line); }
+.m-now-refs i.is-done { color: var(--ok); background: var(--ok-soft); border-color: transparent; text-decoration: line-through; }
+.m-row.is-now { box-shadow: inset 3px 0 0 var(--brand); }
 .m-acts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 .m-act { white-space: normal; position: relative; overflow: hidden; display: grid; justify-items: start; align-content: start; gap: 4px; height: auto; min-height: 156px; padding: 16px; border-radius: 20px; text-align: left; font-weight: 400; border: 0; transition: transform .12s; -webkit-tap-highlight-color: transparent; }
 .m-act-ic { display: grid; place-items: center; width: 48px; height: 48px; border-radius: 14px; margin-bottom: 24px; }
@@ -999,6 +1065,10 @@ a.button { display: inline-flex; align-items: center; gap: 6px; text-decoration:
 .pk-tag.is-missing { background: var(--err-soft); color: var(--err); }
 .pk-tag.is-done { background: var(--ok-soft); color: var(--ok); }
 .pk-meta .grow { flex: 1; }
+/* 手机取料焊接：先跳过（排到最后） */
+.pk-skip { height: 28px; padding: 0 10px; font-size: 12px; border-radius: 14px; background: var(--panel); border: 1px solid var(--line); color: var(--text-2); }
+.pk-skip.is-on { background: var(--warn-soft); border-color: transparent; color: var(--warn); }
+.badge.st-skip { background: var(--warn-soft); color: var(--warn); }
 .pk-n { font-size: 13px; color: var(--muted); }
 .pk-wait { display: grid; place-items: center; height: 180px; font-size: 13px; color: var(--muted); }
 .pk-note { display: flex; align-items: flex-start; gap: 8px; margin: 0; padding: 10px 12px; border-radius: 12px; font-size: 13px; line-height: 1.5; background: var(--warn-soft); color: var(--warn); }
@@ -1246,6 +1316,11 @@ a.button { display: inline-flex; align-items: center; gap: 6px; text-decoration:
 
 /* 手机扫码焊接 */
 .so .ts-body { align-content: start; }
+/* 手机取料焊接：只看顶面 / 底面 */
+.pk-sidef { flex-basis: 100%; display: flex; gap: 2px; padding: 2px; margin-top: 8px; background: var(--panel-2); border: 1px solid var(--line); border-radius: var(--radius); }
+.pk-sidef button { flex: 1; height: 32px; border: 0; background: transparent; color: var(--text-2); border-radius: var(--radius-sm); }
+.pk-sidef button.is-on { background: var(--panel); color: var(--text); font-weight: 600; box-shadow: var(--shadow); }
+.pk-sidef small { margin-left: 4px; font-size: 11px; color: var(--muted); font-weight: 400; }
 .so-prog { flex-basis: 100%; display: flex; align-items: center; gap: 10px; padding-right: 6px; }
 .so-verdict { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 12px 16px; border-radius: 12px; background: var(--accent-soft); font-size: 15px; line-height: 1.5; }
 .so-verdict b { font-size: 20px; color: var(--accent-text); }

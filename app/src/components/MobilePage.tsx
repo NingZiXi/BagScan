@@ -6,11 +6,11 @@ import { TaskSheet, type SheetState } from './TaskSheet';
 import { SolderSheet } from './SolderSheet';
 import { PickSheet } from './PickSheet';
 import { ReviewSheet } from './ReviewSheet';
-import { CompanionHome, LibTab, MatchTab, ModeChooser, SolderTab, type PhoneMode } from './MTabs';
+import { CompanionHome, LibTab, MatchTab, ModeChooser, MODES, PickTab, ScanTab, type PhoneMode } from './MTabs';
 import { BagSheet, GroupSheet, PhotoSheet, type MatchGroup } from './MSheets';
 import { HeroArt } from './HomePage';
 import { RetakeAnim } from './ModeAnim';
-import { phoneNotes, phonePing, phonePreviews, phoneState, phoneTasks, phoneUpload, QR_TYPE, READ_PCB_TASK, retry as lanRetry, sendFailText, sendOp, opClock, type LanNote, type LanPreview, type LanTask, type LibState, type PickState, type SolderState } from '../lib/lan';
+import { phoneLoop, phoneNotes, phonePing, phonePreviews, phoneState, phoneTasks, phoneUpload, QR_TYPE, READ_PCB_TASK, retry as lanRetry, sendFailText, sendOp, opClock, type FocusState, type LanNote, type LanPreview, type LanTask, type LibState, type PickState, type SolderState } from '../lib/lan';
 import { decodePhotoQr, qrLabel, warmUpPhotoQr } from '../lib/photoQr';
 
 interface Upload {
@@ -53,6 +53,11 @@ async function smallThumb(f: Blob): Promise<string | undefined> {
 }
 
 /** 手机扫码打开的页面：电脑的相机 / 扫码枪——扫一袋看焊哪、拍料袋发给电脑建库、按电脑给的清单补拍标签 */
+/** 手机独立的两个工具，和电脑上一样 */
+type Tool = 'scan' | 'photo';
+/** 照片找料的三步 */
+type Step = 'lib' | 'match' | 'pick';
+
 export function MobilePage({ k }: { k: string }) {
   const [uploads, setUploads] = useState<Upload[]>([]);
   const [tasks, setTasks] = useState<LanTask[]>([]);
@@ -121,16 +126,30 @@ export function MobilePage({ k }: { k: string }) {
   const [photoId, setPhotoId] = useState<string | null>(null);
   const [bagId, setBagId] = useState<string | null>(null);
   const [group, setGroup] = useState<MatchGroup | null>(null);
-  /** 两种用法：电脑在旁边（手机当相机）/ 手机独立（建库、核对、焊接都在手机上）；记在本机 */
+  /** 两种用法：电脑在旁边（手机当相机）/ 手机独立（扫码焊接、照片找料都在手机上）；记在本机 */
   const [mode, setModeState] = useState<PhoneMode | null>(() => (localStorage.getItem('bagscan.mmode') as PhoneMode | null) ?? null);
+  const modeRef = useRef(mode);
+  modeRef.current = mode;
   const setMode = (m: PhoneMode) => {
     setModeState(m);
     localStorage.setItem('bagscan.mmode', m);
     scrollTo(0, 0);
   };
-  /** 底部三页；记在 sessionStorage 里，从相机回来（有的手机会重载页面）还在原来那页 */
-  const [tab, setTab] = useState<'lib' | 'match' | 'solder' | null>(() => (sessionStorage.getItem('bagscan.mtab') as 'lib' | 'match' | 'solder' | null) ?? null);
-  const pickTab = (t: 'lib' | 'match' | 'solder') => {
+  /**
+   * 手机独立时和电脑上一样分两个工具：扫码焊接 / 照片找料；照片找料再分三步（底部）。
+   * 都记在 sessionStorage 里，从相机回来（有的手机会重载页面）还在原来那页
+   */
+  const [tool, setTool] = useState<Tool | null>(() => (sessionStorage.getItem('bagscan.mtool') as Tool | null) ?? null);
+  const pickTool = (t: Tool) => {
+    setTool(t);
+    sessionStorage.setItem('bagscan.mtool', t);
+    scrollTo(0, 0);
+  };
+  const [tab, setTab] = useState<Step | null>(() => {
+    const v = sessionStorage.getItem('bagscan.mtab');
+    return v === 'solder' ? 'pick' : (v as Step | null);
+  });
+  const pickTab = (t: Step) => {
     setTab(t);
     sessionStorage.setItem('bagscan.mtab', t);
     scrollTo(0, 0);
@@ -141,28 +160,42 @@ export function MobilePage({ k }: { k: string }) {
   useEffect(() => {
     if (solderOpen || pickOpen !== null || reviewOpen !== null) return;
     let stop = false;
-    const tick = async () => {
-      try {
-        const [s, p, l] = await Promise.all([phoneState<SolderState>(k, 'solder'), phoneState<PickState>(k, 'pick').catch(() => null), phoneState<LibState>(k, 'lib').catch(() => null)]);
-        if (stop) return;
-        setSolder(s);
-        setPick(p);
-        setLib(l);
-      } catch {
-        /* 旧版助手没有这个接口，或暂时连不上 */
-      }
-      if (!stop) setTimeout(tick, Date.now() - readAtRef.current < 60000 || Date.now() - opClock.at < 10000 ? 1000 : 4000);
-    };
-    tick();
+    let lastPick: [unknown, unknown] = [undefined, undefined];
+    // 电脑上一有变化就取（新助手长轮询）；旧助手退回定时问
+    const end = phoneLoop(
+      k,
+      async () => {
+        try {
+          const [s, p, l, f] = await Promise.all([
+            phoneState<SolderState>(k, 'solder'),
+            phoneState<PickState>(k, 'pick').catch(() => null),
+            phoneState<LibState>(k, 'lib').catch(() => null),
+            phoneState<FocusState>(k, 'focus').catch(() => null),
+          ]);
+          if (stop) return;
+          setSolder(s);
+          if (p !== lastPick[0] || f !== lastPick[1]) {
+            lastPick = [p, f];
+            setPick(p && f ? { ...p, ...f } : p);
+          }
+          setLib(l);
+        } catch {
+          /* 旧版助手没有这个接口，或暂时连不上 */
+        }
+      },
+      () => (Date.now() - readAtRef.current < 60000 || Date.now() - opClock.at < 10000 ? 1000 : modeRef.current === 'pc' ? 1500 : 4000),
+    );
     return () => {
       stop = true;
+      end();
     };
   }, [k, solderOpen, pickOpen, reviewOpen]);
 
-  // 第一次拿到数据时选一页：还没料袋 → 建库；有待确认 → 核对；否则 → 焊接
+  // 第一次拿到数据时选一页：工具跟着电脑上开着的那个；照片找料里 还没料袋 → 拍照建库；有待确认 → 核对匹配；否则 → 取料焊接
   useEffect(() => {
-    if (tab || !lib) return;
-    setTab(!lib.bags.length ? 'lib' : pick?.reviews?.length ? 'match' : 'solder');
+    if (!lib) return;
+    if (!tool) setTool(pick?.view === 'scan' ? 'scan' : 'photo');
+    if (!tab) setTab(!lib.bags.length ? 'lib' : pick?.reviews?.length ? 'match' : 'pick');
   }, [lib, pick]);
 
   // 轮询电脑状态、补拍清单和识别结果
@@ -437,10 +470,12 @@ export function MobilePage({ k }: { k: string }) {
     el.value = '';
   };
 
+  /** 底部的三步只在 手机独立 → 照片找料 里有 */
+  const steps = mode === 'solo' && tool === 'photo';
   const pill = <span class={`m-pill is-${status.tone}`}>{status.short}</span>;
   const recent = uploads.slice(0, 4);
-  const pickBagGroups = pick?.groups.filter((g) => g.bag) ?? [];
-  const pickLeft = pickBagGroups.filter((g) => !g.refs.every((r) => r.done)).length;
+  // 取料单包括没对上料袋的组（料可能在别处），剩几组和取料单页一致
+  const pickLeft = (pick?.groups ?? []).filter((g) => !g.refs.every((r) => r.done)).length;
   const reviewN = pick?.reviews?.length ?? 0;
   const missN = pick?.groups.filter((g) => g.status === 'missing').length ?? 0;
 
@@ -509,7 +544,7 @@ export function MobilePage({ k }: { k: string }) {
   const bagSel = bagId ? lib?.bags.find((b) => b.id === bagId) : undefined;
 
   return (
-    <div class={`m-page${mode === 'solo' ? ' has-tabs' : ''}${burst ? ' has-burst' : ''}`}>
+    <div class={`m-page${steps ? ' has-tabs' : ''}${mode === 'solo' ? ' is-solo' : ''}${burst ? ' has-burst' : ''}`}>
       <input ref={cam} type="file" accept="image/*" capture="environment" hidden onChange={onCamFiles} />
       <input ref={album} type="file" accept="image/*" multiple hidden onChange={onFiles} />
       <input
@@ -544,18 +579,17 @@ export function MobilePage({ k }: { k: string }) {
           <Logo size={32} />
           <div class="m-hero-t">
             <b>BagScan</b>
-            <span>{mode === 'solo' ? '手机独立' : mode === 'pc' ? '配合电脑' : '手机端'}</span>
+            <span>{mode ? MODES[mode].name : '手机端'}</span>
           </div>
           {pill}
         </div>
         {mode && (
-          <div class="m-mode" role="tablist">
-            <button class={mode === 'pc' ? 'is-on' : ''} onClick={() => setMode('pc')}>
-              <Icon name="camera" size={14} /> 电脑在旁边
-            </button>
-            <button class={mode === 'solo' ? 'is-on' : ''} onClick={() => setMode('solo')}>
-              <Icon name="phone" size={14} /> 手机独立
-            </button>
+          <div class="m-mode" role="tablist" aria-label="手机怎么用">
+            {(['pc', 'solo'] as const).map((m) => (
+              <button key={m} role="tab" aria-selected={mode === m} class={mode === m ? 'is-on' : ''} onClick={() => setMode(m)}>
+                <Icon name={MODES[m].icon} size={14} /> {MODES[m].name}
+              </button>
+            ))}
           </div>
         )}
         <div class="m-hero-board">
@@ -614,6 +648,10 @@ export function MobilePage({ k }: { k: string }) {
         <ModeChooser onPick={setMode} />
       ) : mode === 'pc' ? (
         <CompanionHome
+          pick={pick}
+          solder={solder}
+          onPick={(key) => setPickOpen(key)}
+          onSolder={() => setSolderOpen(true)}
           tasks={tasks}
           pendingN={pending.length}
           feed={feed}
@@ -622,60 +660,73 @@ export function MobilePage({ k }: { k: string }) {
           onShoot={shootBags}
           onAlbum={() => album.current?.click()}
           onTasks={() => setListOpen(true)}
-        />
-      ) : tab === null ? null : tab === 'lib' ? (
-        <LibTab
-          lib={lib}
-          previews={previews}
-          tasks={tasks}
-          pendingN={pending.length}
-          feed={feed}
-          onShoot={shootBags}
-          onAlbum={() => album.current?.click()}
-          onTasks={() => setListOpen(true)}
-          onPhoto={setPhotoId}
-          onBag={(b) => setBagId(b.id)}
-        />
-      ) : tab === 'match' ? (
-        <MatchTab
-          lib={lib}
-          pick={pick}
-          hasBoard={hasBoard}
-          onReview={(key) => setReviewOpen(key ?? '')}
-          onGroup={setGroup}
-          onAdoptAll={adoptAll}
-          onGoLib={() => pickTab('lib')}
         />
       ) : (
-        <SolderTab
-          pick={pick}
-          hasBoard={hasBoard}
-          onScan={() => (hasBoard ? solderCam.current?.click() : setSolderOpen(true))}
-          onType={typeCode}
-          onByRef={() => setSolderOpen(true)}
-          onPick={(key) => setPickOpen(key ?? '')}
-          onReset={resetSolder}
-        />
+        <>
+          {/* 和电脑上一样的两个工具：料在料盒里 → 扫码焊接；新到一整单 → 照片找料 */}
+          <nav class="m-tool" role="tablist" aria-label="工具">
+            <button role="tab" aria-selected={tool === 'scan'} class={tool === 'scan' ? 'is-on' : ''} onClick={() => pickTool('scan')}>
+              <Icon name="scan" size={16} /> 扫码焊接
+            </button>
+            <button role="tab" aria-selected={tool === 'photo'} class={tool === 'photo' ? 'is-on' : ''} onClick={() => pickTool('photo')}>
+              <Icon name="photo" size={16} /> 照片找料
+            </button>
+          </nav>
+          {tool === 'scan' ? (
+            <ScanTab hasBoard={hasBoard} onScan={() => (hasBoard ? solderCam.current?.click() : setSolderOpen(true))} onType={typeCode} onByRef={() => setSolderOpen(true)} />
+          ) : tool === null || tab === null ? null : tab === 'lib' ? (
+            <LibTab
+              lib={lib}
+              previews={previews}
+              tasks={tasks}
+              pendingN={pending.length}
+              feed={feed}
+              onShoot={shootBags}
+              onAlbum={() => album.current?.click()}
+              onTasks={() => setListOpen(true)}
+              onPhoto={setPhotoId}
+              onBag={(b) => setBagId(b.id)}
+            />
+          ) : tab === 'match' ? (
+            <MatchTab
+              lib={lib}
+              pick={pick}
+              hasBoard={hasBoard}
+              onReview={(key) => setReviewOpen(key ?? '')}
+              onGroup={setGroup}
+              onAdoptAll={adoptAll}
+              onGoLib={() => pickTab('lib')}
+            />
+          ) : (
+            <PickTab pick={pick} hasBoard={hasBoard} onPick={(key) => setPickOpen(key ?? '')} onReset={resetSolder} />
+          )}
+        </>
       )}
 
-      {mode === 'solo' && (
-      <nav class="m-tabs">
-        <button class={tab === 'lib' ? 'is-on' : ''} onClick={() => pickTab('lib')}>
-          <Icon name="photo" size={21} />
-          <span>建库</span>
-          {pending.length > 0 && <i class="m-badge is-warn">{pending.length}</i>}
-        </button>
-        <button class={tab === 'match' ? 'is-on' : ''} onClick={() => pickTab('match')}>
-          <Icon name="columns" size={21} />
-          <span>核对</span>
-          {reviewN > 0 ? <i class="m-badge is-warn">{reviewN}</i> : missN > 0 ? <i class="m-badge is-dot" /> : null}
-        </button>
-        <button class={tab === 'solder' ? 'is-on' : ''} onClick={() => pickTab('solder')}>
-          <Icon name="target" size={21} />
-          <span>焊接</span>
-          {pickLeft > 0 && <i class="m-badge">{pickLeft}</i>}
-        </button>
-      </nav>
+      {steps && (
+        <nav class="m-tabs" aria-label="照片找料的三步">
+          <button class={tab === 'lib' ? 'is-on' : ''} onClick={() => pickTab('lib')}>
+            <Icon name="photo" size={21} />
+            <span>
+              <i class="m-tab-n">1</i>拍照建库
+            </span>
+            {pending.length > 0 && <i class="m-badge is-warn">{pending.length}</i>}
+          </button>
+          <button class={tab === 'match' ? 'is-on' : ''} onClick={() => pickTab('match')}>
+            <Icon name="columns" size={21} />
+            <span>
+              <i class="m-tab-n">2</i>核对匹配
+            </span>
+            {reviewN > 0 ? <i class="m-badge is-warn">{reviewN}</i> : missN > 0 ? <i class="m-badge is-dot" /> : null}
+          </button>
+          <button class={tab === 'pick' ? 'is-on' : ''} onClick={() => pickTab('pick')}>
+            <Icon name="target" size={21} />
+            <span>
+              <i class="m-tab-n">3</i>取料焊接
+            </span>
+            {pickLeft > 0 && <i class="m-badge">{pickLeft}</i>}
+          </button>
+        </nav>
       )}
 
       {listOpen && (
@@ -794,6 +845,7 @@ export function MobilePage({ k }: { k: string }) {
           previews={previews}
           onShootBag={() => {
             setGroup(null);
+            pickTool('photo');
             pickTab('lib');
             shootBags();
           }}
@@ -816,7 +868,7 @@ export function MobilePage({ k }: { k: string }) {
         <PhotoViewer preview={previews[view.photo]} box={view.box} title={view.title} onClose={() => setView(null)} />
       )}
       {burst && !view && !solderOpen && !group && (
-        <div class={`m-burst${mode === 'solo' ? ' over-tabs' : ''}`} role="status">
+        <div class={`m-burst${steps ? ' over-tabs' : ''}`} role="status">
           <img src={burst.thumb} alt="" />
           <span class="m-burst-t">
             <b>已拍 {burst.n} 张</b>

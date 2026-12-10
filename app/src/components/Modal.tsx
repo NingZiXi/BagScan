@@ -14,6 +14,11 @@ interface Props {
   children?: ComponentChildren;
 }
 
+/** 打开着的弹窗，按打开先后排；最后一个在最上面（确认框可能挂在页面更前面，不能按 DOM 顺序判断） */
+const stack: HTMLElement[] = [];
+/** 最上面那个弹窗 */
+export const topModal = (): HTMLElement | undefined => stack[stack.length - 1];
+
 /** 统一的弹窗外壳：标题栏（图标 + 标题 + ×）、内容、底部按钮 */
 export function Modal({ title, icon, class: cls, onClose, actions, children }: Props) {
   const box = useRef<HTMLDivElement>(null);
@@ -22,10 +27,14 @@ export function Modal({ title, icon, class: cls, onClose, actions, children }: P
 
   useEffect(() => {
     const prev = document.activeElement as HTMLElement | null;
+    const me = box.current!;
+    stack.push(me);
     // 焦点放到主按钮，回车直接确认；删除这类危险操作不自动聚焦红色按钮（免得误按回车），焦点放在弹窗本身
     const main = box.current?.querySelector<HTMLElement>('[data-autofocus], .modal-actions .primary');
     (main ?? box.current)?.focus();
     const onKey = (e: KeyboardEvent) => {
+      // 弹窗上面又弹了一个（例如确认框）：Esc 只关最上面那个
+      if (topModal() !== me) return;
       if (e.key === 'Escape' && closeRef.current) {
         e.stopPropagation();
         closeRef.current();
@@ -34,6 +43,7 @@ export function Modal({ title, icon, class: cls, onClose, actions, children }: P
     window.addEventListener('keydown', onKey, true);
     return () => {
       window.removeEventListener('keydown', onKey, true);
+      stack.splice(stack.indexOf(me), 1);
       prev?.focus?.();
     };
   }, []);

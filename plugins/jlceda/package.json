@@ -1,7 +1,7 @@
 {
 	"name": "bagscan-jlceda",
 	"type": "module",
-	"version": "1.0.2",
+	"version": "1.0.3",
 	"description": "BagScan 料袋助手：嘉立创EDA 专业版扩展",
 	"author": "宁子希",
 	"license": "Apache-2.0",

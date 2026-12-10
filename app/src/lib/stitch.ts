@@ -62,6 +62,27 @@ export function sharedCounts(photos: P[]): Link[] {
   return out;
 }
 
+/**
+ * 建议拼接的照片：有足够多相同料袋（二维码）的照片连成一组，两张以上才算。
+ * 每组按照片原来的先后排；没记录二维码位置的照片不参与。
+ */
+export function suggestStitch(photos: Pick<Photo, 'id' | 'width' | 'height' | 'name' | 'codes'>[]): string[][] {
+  const ready = photos.filter((p): p is P => !!p.codes?.length);
+  const links = sharedCounts(ready).filter((l) => l.shared >= MIN_SHARED);
+  const root = new Map(ready.map((p) => [p.id, p.id]));
+  const find = (x: string): string => {
+    while (root.get(x) !== x) x = root.get(x)!;
+    return x;
+  };
+  for (const l of links) root.set(find(l.a), find(l.b));
+  const groups = new Map<string, string[]>();
+  for (const p of ready) {
+    const r = find(p.id);
+    groups.set(r, [...(groups.get(r) ?? []), p.id]);
+  }
+  return [...groups.values()].filter((g) => g.length > 1);
+}
+
 /** 多边形面积（有符号） */
 function area(ps: Pt[]): number {
   let s = 0;
