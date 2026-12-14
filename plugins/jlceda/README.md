@@ -65,7 +65,7 @@
 
 ### 安装插件
 
-1. 下载扩展包 `bagscan_v<版本>.eext`。
+1. 下载扩展包 `bagscan_v<版本>.eext`：在[嘉立创扩展广场的 BagScan 页面](https://jlc-ext.com/item/nzxhj/bagscan)点“下载”，或者到 [GitHub Releases](https://github.com/NingZiXi/BagScan/releases/latest) 下载。
 2. 嘉立创EDA 专业版：**高级 → 扩展 → 扩展管理器 → 导入**，选择下载的文件。
 3. 打开 PCB，顶部菜单 **BagScan → 打开料袋助手**。
 
@@ -121,6 +121,6 @@ BagScan reads the PCB open in EasyEDA Pro (JLCEDA Pro), matches LCSC component b
 
 **Data**: everything runs locally; photos and data never leave your computer. Use **Backup / Restore** to move everything (photos, bags, boards, progress) as one zip.
 
-**Install**: tested on EasyEDA Pro 4.1 (earlier versions untested). **Advanced → Extensions → Extension Manager → Import** the `.eext` file, then open a PCB and use the top menu **BagScan → 打开料袋助手**.
+**Install**: tested on EasyEDA Pro 4.1 (earlier versions untested). Download the `.eext` from the [JLC extension store](https://jlc-ext.com/item/nzxhj/bagscan) (search "BagScan") or [GitHub Releases](https://github.com/NingZiXi/BagScan/releases/latest), then **Advanced → Extensions → Extension Manager → Import** it, then open a PCB and use the top menu **BagScan → 打开料袋助手**.
 
 License: Apache-2.0. Author: 宁子希.

@@ -33,11 +33,11 @@
 <h3 align="center">⬇️ 下载</h3>
 
 <p align="center">
-  <a href="https://github.com/NingZiXi/BagScan/releases/latest"><img src="https://img.shields.io/badge/%E5%98%89%E7%AB%8B%E5%88%9BEDA%20%E6%89%A9%E5%B1%95%20%C2%B7%20%E4%B8%8B%E8%BD%BD-e8772e?style=for-the-badge&logo=data:image/svg%2bxml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI+PHBhdGggZmlsbD0id2hpdGUiIGQ9Ik0xMSAzaDJ2MTAuMmwzLjYtMy42IDEuNCAxLjRMMTIgMTdsLTYtNiAxLjQtMS40TDExIDEzLjJ6TTQgMTloMTZ2Mkg0eiIvPjwvc3ZnPg==" alt="下载嘉立创EDA 扩展"></a>
+  <a href="https://jlc-ext.com/item/nzxhj/bagscan"><img src="https://img.shields.io/badge/%E5%98%89%E7%AB%8B%E5%88%9BEDA%20%E6%89%A9%E5%B1%95%20%C2%B7%20%E4%B8%8B%E8%BD%BD-e8772e?style=for-the-badge&logo=data:image/svg%2bxml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI+PHBhdGggZmlsbD0id2hpdGUiIGQ9Ik0xMSAzaDJ2MTAuMmwzLjYtMy42IDEuNCAxLjRMMTIgMTdsLTYtNiAxLjQtMS40TDExIDEzLjJ6TTQgMTloMTZ2Mkg0eiIvPjwvc3ZnPg==" alt="下载嘉立创EDA 扩展"></a>
   <a href="plugins/kicad/README.md"><img src="https://img.shields.io/badge/KiCad%20%E6%8F%92%E4%BB%B6%20%C2%B7%20%E6%95%AC%E8%AF%B7%E6%9C%9F%E5%BE%85-9a9893?style=for-the-badge&logo=kicad&logoColor=white" alt="KiCad 插件：敬请期待"></a>
 </p>
 
-> **嘉立创EDA 扩展**：在嘉立创EDA 专业版里点“高级 → 扩展 → 扩展管理器 → 导入”安装。用手机时还需要 BagScan 助手，可在扩展面板里下载，也可以[直接下载 BagScanHelper.exe](https://github.com/NingZiXi/BagScan/releases/latest/download/BagScanHelper.exe)（Windows）。<br>
+> **嘉立创EDA 扩展**：已上架[嘉立创扩展广场](https://jlc-ext.com/item/nzxhj/bagscan)（搜索 BagScan）。在页面上点“下载”，再到嘉立创EDA 专业版里点“高级 → 扩展 → 扩展管理器 → 导入”安装；[GitHub Releases](https://github.com/NingZiXi/BagScan/releases/latest) 里也是同一个扩展包。用手机时还需要 BagScan 助手，可在扩展面板里下载，也可以[直接下载 BagScanHelper.exe](https://github.com/NingZiXi/BagScan/releases/latest/download/BagScanHelper.exe)（Windows）。<br>
 > **KiCad 插件**：正在规划中，计划支持 KiCad 10 及以上，见 [plugins/kicad](plugins/kicad/README.md)。
 
 <br>
@@ -131,7 +131,7 @@
 
 ## 开始使用
 
-1. 到 [Releases](https://github.com/NingZiXi/BagScan/releases/latest) 下载 `bagscan_v<版本>.eext`。
+1. 到[嘉立创扩展广场的 BagScan 页面](https://jlc-ext.com/item/nzxhj/bagscan)点“下载”（或在扩展广场搜索 BagScan），拿到 `bagscan_v<版本>.eext`；也可以从 [Releases](https://github.com/NingZiXi/BagScan/releases/latest) 下载。
 2. 在嘉立创EDA 专业版里点 **高级 → 扩展 → 扩展管理器 → 导入**，选这个文件。
 3. 打开 PCB，顶部菜单 **BagScan → 打开料袋助手**。
 4. 要用手机：点“连接手机”，按提示下载安装 **BagScan 助手**（只需装一次），再用手机扫屏幕上的二维码。
