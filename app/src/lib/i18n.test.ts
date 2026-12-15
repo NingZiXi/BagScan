@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { EN } from '../i18n/en';
 import { _setLangForTest, t } from './i18n';
 
@@ -25,5 +25,16 @@ describe('i18n', () => {
 
   it('英文里不能混进中文标点', () => {
     for (const [k, v] of Object.entries(EN)) expect(v, k).not.toMatch(/[一-鿿，。：；！？“”（）、]/);
+  });
+
+  it('单元测试里（没有页面）默认中文，不受系统语言影响（CI 上是英文）', async () => {
+    vi.resetModules();
+    vi.stubGlobal('navigator', { language: 'en-US', languages: ['en-US'] });
+    try {
+      const m = await import('./i18n');
+      expect(m.getLang()).toBe('zh');
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });

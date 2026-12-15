@@ -30,7 +30,8 @@ function fromTag(tag: string | undefined | null): Lang {
 function detect(): Lang {
   const s = saved();
   if (s) return s;
-  if (typeof navigator === 'undefined') return 'zh'; // 单元测试
+  // 没有页面（单元测试跑在 Node 里）：用中文。Node 也有 navigator，CI 上是英文，不能拿它判断
+  if (typeof document === 'undefined' || typeof navigator === 'undefined') return 'zh';
   return fromTag(navigator.languages?.[0] ?? navigator.language);
 }
 
