@@ -1,6 +1,7 @@
 // 3D 板图：嘉立创导出的 OBJ（装配体，含器件模型）→ WebGL 正交俯视渲染。
 // 不用 three.js：只要“从正上方/正下方看、带光照”这一种视角，自己画几百行就够了，面板体积也小。
 // 坐标：OBJ 单位 mm，X 向右、Y 向上、Z 朝顶面外；板子顶面 z≈0，底面 z≈-板厚。
+import { t } from './i18n';
 
 export interface Mesh3d {
   /** 三角形顶点（已展开），xyz */
@@ -124,7 +125,7 @@ export class Board3dRenderer {
 
   constructor(readonly canvas: HTMLCanvasElement | OffscreenCanvas) {
     const gl = canvas.getContext('webgl2', { antialias: true, alpha: true, premultipliedAlpha: true, preserveDrawingBuffer: true }) as WebGL2RenderingContext | null;
-    if (!gl) throw new Error('浏览器不支持 WebGL2');
+    if (!gl) throw new Error(t('浏览器不支持 WebGL2'));
     this.gl = gl;
     const sh = (type: number, src: string) => {
       const s = gl.createShader(type)!;

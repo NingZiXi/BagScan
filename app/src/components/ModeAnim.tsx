@@ -1,4 +1,5 @@
 import type { ComponentChildren, JSX } from 'preact';
+import { t } from '../lib/i18n';
 /**
  * 首页两种取料方式的小动画：用画面讲清楚“人要做什么”，不靠大段文字。
  * 纯 SVG + CSS 关键帧（styles.css 里 .ma-*），一轮 9 秒循环；系统开了“减少动态效果”时停在最后一帧。
@@ -41,9 +42,9 @@ const PARTS: Part[] = [
 
 /** 0603 贴片：两端焊锡、中间本体，外面一圈丝印 */
 function Smd({ p }: { p: Part }) {
-  const t = p.v ? `rotate(90 ${p.x} ${p.y})` : undefined;
+  const rot = p.v ? `rotate(90 ${p.x} ${p.y})` : undefined;
   return (
-    <g transform={t} class={t ? 'ma-place' : undefined}>
+    <g transform={rot} class={rot ? 'ma-place' : undefined}>
       <rect x={p.x - 6.5} y={p.y - 3.4} width="13" height="6.8" rx=".8" class="ma-silk" />
       <rect x={p.x - 5} y={p.y - 2.2} width="3" height="4.4" class="ma-tin" />
       <rect x={p.x + 2} y={p.y - 2.2} width="3" height="4.4" class="ma-tin" />
@@ -158,7 +159,7 @@ function Pcb({ hits, label, sets }: { hits?: string[]; label?: string; sets?: { 
 export function ScanAnim() {
   return (
     <div class="ma ma-scan">
-      <svg viewBox="0 0 320 150" role="img" aria-label="从料盒拿出一袋料，用手机扫标签，板子上亮出它要焊的位置">
+      <svg viewBox="0 0 320 150" role="img" aria-label={t('从料盒拿出一袋料，用手机扫标签，板子上亮出它要焊的位置')}>
         {/* 料盒 */}
         <path d="M18 104l10-12h84l10 12" class="ma-box-lid" />
         <g class="ma-s-bag">
@@ -166,7 +167,7 @@ export function ScanAnim() {
         </g>
         <path d="M18 104h104v36a4 4 0 0 1-4 4H22a4 4 0 0 1-4-4z" class="ma-box" />
         <text x="70" y="128" class="ma-box-t">
-          料盒
+          {t('料盒')}
         </text>
         {/* 手机 */}
         <g class="ma-s-phone">
@@ -184,9 +185,9 @@ export function ScanAnim() {
         </g>
       </svg>
       <ol class="ma-steps">
-        <li class="ma-cap1">拿一袋</li>
-        <li class="ma-cap2">扫标签</li>
-        <li class="ma-cap3">看焊在哪</li>
+        <li class="ma-cap1">{t('拿一袋')}</li>
+        <li class="ma-cap2">{t('扫标签')}</li>
+        <li class="ma-cap3">{t('看焊在哪')}</li>
       </ol>
     </div>
   );
@@ -207,7 +208,7 @@ const TABLE: [number, number][] = [
 export function PhotoAnim() {
   return (
     <div class="ma ma-photo">
-      <svg viewBox="0 0 320 150" role="img" aria-label="料袋铺在桌上拍一张照片，照片上圈出要拿的那袋，板子上标出焊在哪">
+      <svg viewBox="0 0 320 150" role="img" aria-label={t('料袋铺在桌上拍一张照片，照片上圈出要拿的那袋，板子上标出焊在哪')}>
         <rect x="10" y="24" width="168" height="118" rx="6" class="ma-table" />
         {TABLE.map(([x, y], i) => (
           <g key={i} class="ma-p-bag" style={{ animationDelay: `${i * 0.12}s` }}>
@@ -233,9 +234,9 @@ export function PhotoAnim() {
         </g>
       </svg>
       <ol class="ma-steps">
-        <li class="ma-cap1">料袋铺开</li>
-        <li class="ma-cap2">拍一张</li>
-        <li class="ma-cap3">照片上找袋</li>
+        <li class="ma-cap1">{t('料袋铺开')}</li>
+        <li class="ma-cap2">{t('拍一张')}</li>
+        <li class="ma-cap3">{t('照片上找袋')}</li>
       </ol>
     </div>
   );
@@ -245,7 +246,7 @@ export function PhotoAnim() {
 export function ShootAnim() {
   return (
     <div class="ma ma-shoot">
-      <svg viewBox="0 0 320 150" role="img" aria-label="料袋平铺在桌上标签朝上，手机举在桌面上方三四十厘米拍一张，电脑自动认出每一袋">
+      <svg viewBox="0 0 320 150" role="img" aria-label={t('料袋平铺在桌上标签朝上，手机举在桌面上方三四十厘米拍一张，电脑自动认出每一袋')}>
         <g class="sh-side">
           {/* 桌子（侧面看） */}
           <rect x="24" y="118" width="210" height="6" rx="1.5" class="ma-desk" />
@@ -267,8 +268,8 @@ export function ShootAnim() {
           <g class="sh-dim">
             <path d="M262 40v70M258 44l4-4 4 4M258 106l4 4 4-4" class="ma-dim" />
             <path d="M254 40h16M254 110h16" class="ma-dim" />
-            <text x="276" y="72" class="ma-dim-t">30～40</text>
-            <text x="276" y="84" class="ma-dim-t">厘米</text>
+            <text x="276" y="72" class="ma-dim-t">{t('30～40')}</text>
+            <text x="276" y="84" class="ma-dim-t">{t('厘米')}</text>
           </g>
         </g>
         {/* 拍出来的照片：每袋的二维码都框上了 */}
@@ -282,14 +283,14 @@ export function ShootAnim() {
           ))}
           <rect x="196" y="4" width="70" height="16" rx="4" class="ma-tag-ok" />
           <text x="231" y="15" class="ma-tag-t">
-            认出 8 袋
+            {t('认出 {n} 袋', { n: 8 })}
           </text>
         </g>
       </svg>
       <ol class="ma-steps">
-        <li class="ma-cap1">平铺，标签朝上</li>
-        <li class="ma-cap2">离桌 30～40 厘米</li>
-        <li class="ma-cap3">自动认出每一袋</li>
+        <li class="ma-cap1">{t('平铺，标签朝上')}</li>
+        <li class="ma-cap2">{t('离桌 30～40 厘米')}</li>
+        <li class="ma-cap3">{t('自动认出每一袋')}</li>
       </ol>
     </div>
   );
@@ -299,7 +300,7 @@ export function ShootAnim() {
 export function ScanWaysAnim() {
   return (
     <div class="ma ma-ways">
-      <svg viewBox="0 0 320 150" role="img" aria-label="三种扫法：USB 扫码枪扫标签、手机拍标签、手动输入 C 编号，板子上都会亮出要焊的位置">
+      <svg viewBox="0 0 320 150" role="img" aria-label={t('三种扫法：USB 扫码枪扫标签、手机拍标签、手动输入 C 编号，板子上都会亮出要焊的位置')}>
         <Bag x={74} y={34} w={46} h={60} />
         <text x="97" y="86" class="ma-bag-c">
           C1525
@@ -339,9 +340,9 @@ export function ScanWaysAnim() {
         </g>
       </svg>
       <ol class="ma-steps">
-        <li class="sw-cap1">扫码枪</li>
-        <li class="sw-cap2">手机拍</li>
-        <li class="sw-cap3">输 C 编号</li>
+        <li class="sw-cap1">{t('扫码枪')}</li>
+        <li class="sw-cap2">{t('手机拍')}</li>
+        <li class="sw-cap3">{t('输 C 编号')}</li>
       </ol>
     </div>
   );
@@ -351,7 +352,7 @@ export function ScanWaysAnim() {
 export function PhoneLinkAnim() {
   return (
     <div class="ma ma-pair">
-      <svg viewBox="0 0 320 150" role="img" aria-label="手机和电脑连同一个 Wi-Fi，用手机扫电脑屏幕上的二维码，手机上就打开了 BagScan">
+      <svg viewBox="0 0 320 150" role="img" aria-label={t('手机和电脑连同一个 Wi-Fi，用手机扫电脑屏幕上的二维码，手机上就打开了 BagScan')}>
         {/* 笔记本 */}
         <rect x="28" y="20" width="136" height="88" rx="5" class="ma-laptop" />
         <path d="M14 114h164l-8 8H22z" class="ma-laptop-base" />
@@ -400,9 +401,9 @@ export function PhoneLinkAnim() {
         </g>
       </svg>
       <ol class="ma-steps">
-        <li class="ma-cap1">连同一个 Wi-Fi</li>
-        <li class="ma-cap2">扫电脑上的二维码</li>
-        <li class="ma-cap3">手机上就能用</li>
+        <li class="ma-cap1">{t('连同一个 Wi-Fi')}</li>
+        <li class="ma-cap2">{t('扫电脑上的二维码')}</li>
+        <li class="ma-cap3">{t('手机上就能用')}</li>
       </ol>
     </div>
   );
@@ -438,10 +439,10 @@ function Laptop({ x, y, w = 140, h = 90, children }: { x: number; y: number; w?:
 export function ReadPcbAnim() {
   return (
     <div class="ma ma-read">
-      <svg viewBox="0 0 320 150" role="img" aria-label="电脑上的 EDA 打开要焊的 PCB，手机上点读取，板子的位号就都读进来了">
+      <svg viewBox="0 0 320 150" role="img" aria-label={t('电脑上的 EDA 打开要焊的 PCB，手机上点读取，板子的位号就都读进来了')}>
         <Laptop x={22} y={18}>
           <rect x="27" y="23" width="130" height="9" rx="2" class="ma-ui-tile" />
-          <text x="32" y="30.5" class="ma-mini-t">PCB 编辑器</text>
+          <text x="32" y="30.5" class="ma-mini-t">{t('PCB 编辑器')}</text>
           {/* transform 放外层：CSS 动画的 transform 会盖掉 SVG 的 transform 属性 */}
           <g transform="translate(60 38) scale(.52)" class="ma-place">
             <g class="ma-in1">
@@ -453,20 +454,20 @@ export function ReadPcbAnim() {
         <path d="M174 64h44m-6-6 6 6-6 6" class="ma-arrow ma-in3" />
         <MiniPhone x={238} y={22}>
           <rect x="248" y="38" width="38" height="14" rx="4" class="ma-ui-main" />
-          <text x="267" y="48" class="ma-btn-t">读取</text>
+          <text x="267" y="48" class="ma-btn-t">{t('读取')}</text>
           <circle cx="267" cy="45" r="12" class="ma-tap" />
-          {['U1', 'C5 C6', 'R1 R2', 'C27'].map((t, i) => (
-            <g key={t} class="ma-in3" style={{ animationDelay: `${i * 0.18}s` }}>
+          {['U1', 'C5 C6', 'R1 R2', 'C27'].map((row, i) => (
+            <g key={row} class="ma-in3" style={{ animationDelay: `${i * 0.18}s` }}>
               <rect x="248" y={60 + i * 14} width="38" height="10" rx="2" class="ma-row" />
-              <text x="252" y={67.5 + i * 14} class="ma-row-t">{t}</text>
+              <text x="252" y={67.5 + i * 14} class="ma-row-t">{row}</text>
             </g>
           ))}
         </MiniPhone>
       </svg>
       <ol class="ma-steps">
-        <li class="ma-cap1">电脑打开 PCB</li>
-        <li class="ma-cap2">点“读取”</li>
-        <li class="ma-cap3">位号都读进来</li>
+        <li class="ma-cap1">{t('电脑打开 PCB')}</li>
+        <li class="ma-cap2">{t('点“读取”')}</li>
+        <li class="ma-cap3">{t('位号都读进来')}</li>
       </ol>
     </div>
   );
@@ -476,7 +477,7 @@ export function ReadPcbAnim() {
 export function MatchAnim() {
   return (
     <div class="ma ma-match">
-      <svg viewBox="0 0 320 150" role="img" aria-label="拍一袋料，电脑认出它的 C 编号，自动在板子上找到用这袋料的位号">
+      <svg viewBox="0 0 320 150" role="img" aria-label={t('拍一袋料，电脑认出它的 C 编号，自动在板子上找到用这袋料的位号')}>
         <Bag x={44} y={44} w={60} h={78} />
         {/* 第 1 步：取景框 */}
         <path d="M34 50V36h14M100 36h14v14M114 116v14h-14M48 130H34v-14" class="ma-vf ma-only1" />
@@ -492,9 +493,9 @@ export function MatchAnim() {
         </g>
       </svg>
       <ol class="ma-steps">
-        <li class="ma-cap1">拍料袋</li>
-        <li class="ma-cap2">认出 C 编号</li>
-        <li class="ma-cap3">对上板子位号</li>
+        <li class="ma-cap1">{t('拍料袋')}</li>
+        <li class="ma-cap2">{t('认出 C 编号')}</li>
+        <li class="ma-cap3">{t('对上板子位号')}</li>
       </ol>
     </div>
   );
@@ -504,7 +505,7 @@ export function MatchAnim() {
 export function CompanionAnim() {
   return (
     <div class="ma ma-comp">
-      <svg viewBox="0 0 320 150" role="img" aria-label="手机扫一袋料，结果发给旁边的电脑，电脑屏幕上标出这袋焊在哪">
+      <svg viewBox="0 0 320 150" role="img" aria-label={t('手机扫一袋料，结果发给旁边的电脑，电脑屏幕上标出这袋焊在哪')}>
         <MiniPhone x={14} y={26} w={58} h={100}>
           {/* 手机屏幕里拍到的标签 */}
           <rect x="24" y="44" width="38" height="50" rx="3" class="ma-bag-body" />
@@ -530,9 +531,9 @@ export function CompanionAnim() {
         </Laptop>
       </svg>
       <ol class="ma-steps">
-        <li class="ma-cap1">手机扫一袋</li>
-        <li class="ma-cap2">发给电脑</li>
-        <li class="ma-cap3">电脑上看焊哪</li>
+        <li class="ma-cap1">{t('手机扫一袋')}</li>
+        <li class="ma-cap2">{t('发给电脑')}</li>
+        <li class="ma-cap3">{t('电脑上看焊哪')}</li>
       </ol>
     </div>
   );
@@ -542,7 +543,7 @@ export function CompanionAnim() {
 export function RetakeAnim() {
   return (
     <div class="ma ma-retake">
-      <svg viewBox="0 0 320 150" role="img" aria-label="照片上红框标出的那袋没读出来，找到它，用手机对准标签近拍一张，就自动补进料袋库">
+      <svg viewBox="0 0 320 150" role="img" aria-label={t('照片上红框标出的那袋没读出来，找到它，用手机对准标签近拍一张，就自动补进料袋库')}>
         <rect x="10" y="20" width="200" height="124" rx="6" class="ma-table" />
         {TABLE.map(([x, y], i) => (
           <Bag key={i} x={x + 6} y={y - 4} w={32} h={44} />
@@ -552,7 +553,7 @@ export function RetakeAnim() {
         <g class="ma-in3">
           <rect x="98" y="80" width="40" height="52" rx="4" class="rt-green" />
           <rect x="88" y="60" width="60" height="16" rx="4" class="ma-tag-ok" />
-          <text x="118" y="71" class="ma-tag-t">补上了</text>
+          <text x="118" y="71" class="ma-tag-t">{t('补上了')}</text>
         </g>
         {/* 手机：从右边移过来对准那袋 */}
         <g class="rt-phone">
@@ -565,9 +566,9 @@ export function RetakeAnim() {
         </g>
       </svg>
       <ol class="ma-steps">
-        <li class="ma-cap1">找到红框那袋</li>
-        <li class="ma-cap2">对准标签拍</li>
-        <li class="ma-cap3">自动补进库</li>
+        <li class="ma-cap1">{t('找到红框那袋')}</li>
+        <li class="ma-cap2">{t('对准标签拍')}</li>
+        <li class="ma-cap3">{t('自动补进库')}</li>
       </ol>
     </div>
   );

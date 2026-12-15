@@ -2,6 +2,7 @@
 
 import type { Box, Inventory, Photo, QrMark } from '@schema/types';
 import { apply, transformBox, uprightTurns, type Mat3 } from './geometry';
+import { t } from './i18n';
 import { createWarpWorker } from './workers';
 import type { WarpMessage } from './warp.worker';
 
@@ -91,12 +92,12 @@ export function warp(
       const m = ev.data;
       if (m.type === 'progress') return onProgress?.(m.done, m.total);
       worker.terminate();
-      if (m.type === 'error') reject(new Error(m.message));
+      if (m.type === 'error') reject(new Error(t(m.message)));
       else resolve(m.blob);
     };
     worker.onerror = (e) => {
       worker.terminate();
-      reject(new Error(e.message || '处理线程出错（可能是内存不够）'));
+      reject(new Error(e.message || t('处理线程出错（可能是内存不够）')));
     };
     worker.postMessage({ id: 'warp', sources, width, height });
   });

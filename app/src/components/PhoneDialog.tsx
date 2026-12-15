@@ -3,6 +3,7 @@ import { renderSVG } from 'uqr';
 import { hostKind } from '../lib/host';
 import { HELPER_DOWNLOAD_URL, helperSupported, lanStatus, phoneUrl, type LanInfo } from '../lib/lan';
 import { canSaveHelper, saveHelperInstaller } from '../lib/saveFile';
+import { errText, t } from '../lib/i18n';
 import { Icon } from './Icon';
 import { Modal } from './Modal';
 import { PhoneLinkAnim } from './ModeAnim';
@@ -17,7 +18,8 @@ interface Props {
 }
 
 /** 下载助手安装程序：嘉立创里直接从插件包保存；网页版给下载链接或文件名 */
-export function HelperDownload({ label = '下载 BagScan 助手', onSaved }: { label?: string; /** 给了就由调用方显示“已保存”说明，按钮旁不再挤一行字 */ onSaved?: () => void }) {
+export function HelperDownload({ label: labelProp, onSaved }: { label?: string; /** 给了就由调用方显示“已保存”说明，按钮旁不再挤一行字 */ onSaved?: () => void }) {
+  const label = labelProp ?? t('下载 BagScan 助手');
   const [st, setSt] = useState<'idle' | 'saving' | 'saved' | { err: string }>('idle');
   if (canSaveHelper())
     return (
@@ -32,13 +34,13 @@ export function HelperDownload({ label = '下载 BagScan 助手', onSaved }: { l
               setSt('saved');
               onSaved?.();
             } catch (e) {
-              setSt({ err: e instanceof Error ? e.message : String(e) });
+              setSt({ err: errText(e) });
             }
           }}
         >
-          <Icon name="download" size={15} /> {st === 'saving' ? '正在保存…' : st === 'saved' && onSaved ? '重新保存' : label}
+          <Icon name="download" size={15} /> {st === 'saving' ? t('正在保存…') : st === 'saved' && onSaved ? t('重新保存') : label}
         </button>
-        {st === 'saved' && !onSaved && <span class="ok">已保存，到保存的位置双击“BagScan助手安装程序.exe”</span>}
+        {st === 'saved' && !onSaved && <span class="ok">{t('已保存，到保存的位置双击“BagScan助手安装程序.exe”')}</span>}
         {typeof st === 'object' && <span class="err">{st.err}</span>}
       </span>
     );
@@ -48,7 +50,7 @@ export function HelperDownload({ label = '下载 BagScan 助手', onSaved }: { l
     </a>
   ) : (
     <span class="muted">
-      在嘉立创 EDA 的 BagScan 面板里点这里可以直接下载；开发时在 app 目录运行 pnpm helper 生成（plugins/jlceda/helper/BagScanHelper.exe）。
+      {t('在嘉立创 EDA 的 BagScan 面板里点这里可以直接下载；开发时在 app 目录运行 pnpm helper 生成（plugins/jlceda/helper/BagScanHelper.exe）。')}
     </span>
   );
 }
@@ -81,10 +83,10 @@ export function PhoneDialog({ info, received, tasks, onRetry, onClose }: Props) 
       if (!stop) setNow(Date.now());
     };
     tick();
-    const t = setInterval(tick, 2500);
+    const tm = setInterval(tick, 2500);
     return () => {
       stop = true;
-      clearInterval(t);
+      clearInterval(tm);
     };
   }, [info]);
 
@@ -100,34 +102,38 @@ export function PhoneDialog({ info, received, tasks, onRetry, onClose }: Props) 
   const wifi = net && /wlan|wi-?fi|无线/i.test(net.alias) ? net.name : null;
 
   return (
-    <Modal title="连接手机" icon="phone" class="phone-dialog" onClose={onClose}>
+    <Modal title={t('连接手机')} icon="phone" class="phone-dialog" onClose={onClose}>
         {info === undefined ? (
-          <p>正在连接 BagScan 助手（没在运行的话会自动启动它，稍等几秒）…</p>
+          <p>{t('正在连接 BagScan 助手（没在运行的话会自动启动它，稍等几秒）…')}</p>
         ) : info === null && !helperSupported() ? (
           <div class="phone-setup">
             <p>
-              手机连电脑要用到 <b>BagScan 助手</b>，它<b>目前只有 Windows 版</b>，这台电脑上用不了手机扫码和手机拍照。macOS / Linux 版在计划中。
+              <b>{t('手机连电脑要用到 BagScan 助手，它目前只有 Windows 版')}</b>
+              {t('，这台电脑上用不了手机扫码和手机拍照。macOS / Linux 版在计划中。')}
             </p>
-            <p>其余功能都能正常用：</p>
+            <p>{t('其余功能都能正常用：')}</p>
             <ul>
-              <li>拍照建库：手机拍的照片用微信、QQ、隔空投送传到电脑，在“照片找料 → 拍照建库”里点“添加照片”；</li>
-              <li>扫码焊接：用 USB 扫码枪扫料袋，或者直接输入 C 编号；</li>
-              <li>核对匹配、取料焊接都和 Windows 上一样。</li>
+              <li>{t('拍照建库：手机拍的照片用微信、QQ、隔空投送传到电脑，在“照片找料 → 拍照建库”里点“添加照片”；')}</li>
+              <li>{t('扫码焊接：用 USB 扫码枪扫料袋，或者直接输入 C 编号；')}</li>
+              <li>{t('核对匹配、取料焊接都和 Windows 上一样。')}</li>
             </ul>
-            <button onClick={onClose}>知道了</button>
+            <button onClick={onClose}>{t('知道了')}</button>
           </div>
         ) : info === null ? (
           <div class="phone-setup">
             <p>
-              手机连电脑要用到 <b>BagScan 助手</b>
+              {t('手机连电脑要用到')} <b>{t('BagScan 助手')}</b>
               {hostKind() === 'jlceda' ? (
                 <>
-                  ：插件在嘉立创里不能直接接收手机的连接，需要这个小程序帮忙。
-                  <b>只需要装一次</b>，以后打开插件时它会自动在后台启动，关掉嘉立创后自动退出，不用管它。
+                  {t('：插件在嘉立创里不能直接接收手机的连接，需要这个小程序帮忙。')}
+                  <b>{t('只需要装一次')}</b>
+                  {t('，以后打开插件时它会自动在后台启动，关掉嘉立创后自动退出，不用管它。')}
                 </>
               ) : (
                 <>
-                  ：浏览器里的网页不能直接接收手机的连接，需要这个小程序帮忙。<b>只需要装一次</b>。
+                  {t('：浏览器里的网页不能直接接收手机的连接，需要这个小程序帮忙。')}
+                  <b>{t('只需要装一次')}</b>
+                  {t('。')}
                 </>
               )}
             </p>
@@ -135,19 +141,19 @@ export function PhoneDialog({ info, received, tasks, onRetry, onClose }: Props) 
               <li>
                 <HelperDownload />
               </li>
-              <li>{'双击保存下来的安装程序；Windows 问“是否允许此应用对你的设备进行更改”时点“是”（只是让手机能连进来）。如果弹出蓝色的“Windows 已保护你的电脑”，点“更多信息”→“仍要运行”（安装程序还没有数字签名）。'}</li>
-              <li>装好后点“已装好，重新连接”</li>
+              <li>{t('双击保存下来的安装程序；Windows 问“是否允许此应用对你的设备进行更改”时点“是”（只是让手机能连进来）。如果弹出蓝色的“Windows 已保护你的电脑”，点“更多信息”→“仍要运行”（安装程序还没有数字签名）。')}</li>
+              <li>{t('装好后点“已装好，重新连接”')}</li>
             </ol>
-            <button onClick={onRetry}>已装好，重新连接</button>
+            <button onClick={onRetry}>{t('已装好，重新连接')}</button>
             <p class="muted">
-              不想装也可以：手机拍的照片用微信、QQ 传到电脑，在“照片找料 → 拍照建库”里点“添加照片”，效果一样。装过了还连不上：再双击一次安装程序就会重新启动它。
+              {t('不想装也可以：手机拍的照片用微信、QQ 传到电脑，在“照片找料 → 拍照建库”里点“添加照片”，效果一样。装过了还连不上：再双击一次安装程序就会重新启动它。')}
             </p>
           </div>
         ) : !cur?.ips.length ? (
           <div class="phone-setup">
-            <p>电脑没有连上任何 Wi-Fi / 热点（找不到局域网地址）。让电脑和手机连同一个 Wi-Fi，或电脑连上手机开的热点，然后重试。</p>
+            <p>{t('电脑没有连上任何 Wi-Fi / 热点（找不到局域网地址）。让电脑和手机连同一个 Wi-Fi，或电脑连上手机开的热点，然后重试。')}</p>
             <button class="primary" onClick={onRetry}>
-              重试
+              {t('重试')}
             </button>
           </div>
         ) : (
@@ -157,13 +163,13 @@ export function PhoneDialog({ info, received, tasks, onRetry, onClose }: Props) 
               <div class={`phone-link ${phoneOn ? 'is-on' : ''}`}>
                 {phoneOn ? (
                   <>
-                    <Icon name="check" size={15} /> 手机已连上
+                    <Icon name="check" size={15} /> {t('手机已连上')}
                   </>
                 ) : everPhone ? (
-                  <>手机暂时没在线（页面在后台或锁屏了）</>
+                  <>{t('手机暂时没在线（页面在后台或锁屏了）')}</>
                 ) : (
                   <>
-                    <Icon name="refresh" size={14} class="spin" /> 等手机扫码…
+                    <Icon name="refresh" size={14} class="spin" /> {t('等手机扫码…')}
                   </>
                 )}
               </div>
@@ -171,15 +177,16 @@ export function PhoneDialog({ info, received, tasks, onRetry, onClose }: Props) 
               <p class="phone-wifi">
                 {wifi ? (
                   <>
-                    手机连 Wi-Fi <b>{wifi}</b>，再用相机扫左边的二维码
+                    {t('手机连 Wi-Fi')} <b>{wifi}</b>
+                    {t('，再用相机扫左边的二维码')}
                   </>
                 ) : (
-                  '手机和电脑连同一个 Wi-Fi（或电脑连手机热点），再用相机扫左边的二维码'
+                  t('手机和电脑连同一个 Wi-Fi（或电脑连手机热点），再用相机扫左边的二维码')
                 )}
               </p>
               {cur.ips.length > 1 && (
                 <label class="phone-ip">
-                  电脑地址
+                  {t('电脑地址')}
                   <select value={addr} onChange={(e) => setIp((e.target as HTMLSelectElement).value)}>
                     {cur.ips.map((x) => (
                       <option key={x.address} value={x.address}>
@@ -195,24 +202,24 @@ export function PhoneDialog({ info, received, tasks, onRetry, onClose }: Props) 
               {(received > 0 || tasks > 0) && (
                 <div class="phone-stat">
                   <Icon name="check" size={14} />
-                  {[received ? `已收到 ${received} 张` : '', tasks ? `${tasks} 袋没读出的标签已发到手机“补拍标签”` : ''].filter(Boolean).join(' · ')}
+                  {[received ? t('已收到 {n} 张', { n: received }) : '', tasks ? t('{n} 袋没读出的标签已发到手机“补拍标签”', { n: tasks }) : ''].filter(Boolean).join(' · ')}
                 </div>
               )}
               {showHelp && (
                 <div class="phone-help">
-                  <b>{keyIssue ? '手机连不上的原因' : '手机扫了打不开？'}</b>
+                  <b>{keyIssue ? t('手机连不上的原因') : t('手机扫了打不开？')}</b>
                   <ul>
                     {diag?.firewall === 'missing' && (
                       <li class="is-key">
-                        BagScan 助手的防火墙放行没加上：再运行一次安装程序，Windows 询问时点“是”。
+                        {t('BagScan 助手的防火墙放行没加上：再运行一次安装程序，Windows 询问时点“是”。')}
                         <div>
-                          <HelperDownload label="重新下载安装程序" />
+                          <HelperDownload label={t('重新下载安装程序')} />
                         </div>
                       </li>
                     )}
                     {oldHelper && (
                       <li class="is-key">
-                        电脑上运行的是旧版局域网助手（开发用的 pnpm lan）：关掉它的窗口，安装 BagScan 助手。
+                        {t('电脑上运行的是旧版局域网助手（开发用的 pnpm lan）：关掉它的窗口，安装 BagScan 助手。')}
                         <div>
                           <HelperDownload />
                         </div>
@@ -220,13 +227,14 @@ export function PhoneDialog({ info, received, tasks, onRetry, onClose }: Props) 
                     )}
                     {!keyIssue && (
                       <>
-                        <li>{wifi ? <>确认手机连的是「{wifi}」，不是别的 Wi-Fi 或流量</> : '确认手机和电脑连的是同一个 Wi-Fi'}。</li>
+                        <li>{wifi ? t('确认手机连的是「{wifi}」，不是别的 Wi-Fi 或流量。', { wifi }) : t('确认手机和电脑连的是同一个 Wi-Fi。')}</li>
                         <li>
-                          公司、学校、实验室和访客 Wi-Fi 常常不让设备互相访问。最省事的办法：
-                          <b>手机开热点，电脑连上手机热点</b>，再扫一次。
+                          {t('公司、学校、实验室和访客 Wi-Fi 常常不让设备互相访问。最省事的办法：')}
+                          <b>{t('手机开热点，电脑连上手机热点')}</b>
+                          {t('，再扫一次。')}
                         </li>
-                        {cur.ips.length > 1 && <li>换上面的“电脑地址”再扫。</li>}
-                        <li>微信里打不开时，点右上角“…”选“在浏览器打开”。</li>
+                        {cur.ips.length > 1 && <li>{t('换上面的“电脑地址”再扫。')}</li>}
+                        <li>{t('微信里打不开时，点右上角“…”选“在浏览器打开”。')}</li>
                       </>
                     )}
                   </ul>

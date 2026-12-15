@@ -1,4 +1,6 @@
 {
 	"About...": "About...",
-	"打开料袋助手": "Open BagScan"
+	"打开料袋助手": "Open BagScan",
+	"BagScan 料袋助手": "BagScan",
+	"随手拿一袋料，扫一下就知道焊在哪：扫码焊接（手机 / 扫码枪 / C 编号）、照片找料（拍照识别立创料袋建库、自动匹配位号、照片和板子对照取料焊接），真实板图 + 3D 器件，手机可当相机扫码或独立完成焊接": "Pick up a bag of parts, scan it, see where it goes: Scan & Solder (phone, barcode scanner or C number) and Photo Pick (photograph LCSC bags to build a library, auto-match references, pick and solder from the photo), with a realistic board image and 3D parts. Your phone can act as a camera or run the whole job on its own."
 }

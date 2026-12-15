@@ -3,6 +3,7 @@
 // 和 Board 里板框外接框对齐即可，不依赖两边原点是否一致。
 import { unzipSync, strFromU8 } from 'fflate';
 import { parseMtl, parseObj, prepareModel, type Model3d } from './board3d';
+import { t } from './i18n';
 
 export interface BoardArt {
   format: 'bagscan.boardart';
@@ -25,10 +26,10 @@ export function modelFromObjZip(zip: ArrayBuffer | Uint8Array): Model3d {
   const entries = unzipSync(zip instanceof Uint8Array ? zip : new Uint8Array(zip));
   const names = Object.keys(entries);
   const obj = names.find((n) => /\.obj$/i.test(n));
-  if (!obj) throw new Error('压缩包里没有 OBJ 模型');
+  if (!obj) throw new Error(t('压缩包里没有 OBJ 模型'));
   const mtl = names.find((n) => /\.mtl$/i.test(n));
   const mesh = parseObj(strFromU8(entries[obj]), parseMtl(mtl ? strFromU8(entries[mtl]) : ''));
-  if (!mesh.pos.length) throw new Error('3D 模型是空的');
+  if (!mesh.pos.length) throw new Error(t('3D 模型是空的'));
   return prepareModel(mesh);
 }
 
@@ -46,7 +47,7 @@ export async function artFromGerberZip(zip: ArrayBuffer | Uint8Array, opts: { bo
     .map(([name, data]) => [name, strFromU8(data)] as const)
     .filter(([, text]) => looksLikeGerber(text))
     .map(([name, text]) => new File([text], name.split('/').pop()!, { type: 'text/plain' }));
-  if (!files.length) throw new Error('压缩包里没有 Gerber 文件');
+  if (!files.length) throw new Error(t('压缩包里没有 Gerber 文件'));
   return artFromGerberFiles(files, opts);
 }
 
@@ -54,7 +55,7 @@ export async function artFromGerberFiles(files: File[], opts: { board?: string; 
   const { read, plot, renderLayers, renderBoard, stringifySvg } = await import('@tracespace/core');
   const readResult = await read(files);
   const types = new Set(readResult.layers.map((l) => l.type));
-  if (!types.has('outline') && !types.has('copper')) throw new Error('没认出板框或铜层，确认是 Gerber 文件');
+  if (!types.has('outline') && !types.has('copper')) throw new Error(t('没认出板框或铜层，确认是 Gerber 文件'));
   const layers = renderLayers(plot(readResult));
   const { top, bottom } = renderBoard(layers);
   const vb = layers.boardShapeRender.viewBox;
@@ -71,12 +72,13 @@ export async function artFromGerberFiles(files: File[], opts: { board?: string; 
 
 /** 板子颜色（阻焊）。tracespace 的配色写死在 SVG 里，显示时替换，换颜色不用重新导出 */
 export type MaskColor = 'blue' | 'green' | 'black' | 'red' | 'white';
+/** label 是中文原文，显示时用 t(label) */
 export const MASK_COLORS: Record<MaskColor, { label: string; mask: string; opacity: number; silk: string; swatch: string }> = {
-  blue: { label: '蓝', mask: '#1f63c6', opacity: 0.88, silk: '#ffffff', swatch: '#1f63c6' },
-  green: { label: '绿', mask: '#1d7d3c', opacity: 0.88, silk: '#ffffff', swatch: '#1d7d3c' },
-  black: { label: '黑', mask: '#1c1d20', opacity: 0.92, silk: '#ffffff', swatch: '#1c1d20' },
-  red: { label: '红', mask: '#b8262a', opacity: 0.88, silk: '#ffffff', swatch: '#b8262a' },
-  white: { label: '白', mask: '#f2f2ee', opacity: 0.94, silk: '#222222', swatch: '#f2f2ee' },
+  blue: { label: '蓝', mask: '#1f63c6', opacity: 0.88, silk: '#ffffff', swatch: '#1f63c6' }, // i18n-ignore
+  green: { label: '绿', mask: '#1d7d3c', opacity: 0.88, silk: '#ffffff', swatch: '#1d7d3c' }, // i18n-ignore
+  black: { label: '黑', mask: '#1c1d20', opacity: 0.92, silk: '#ffffff', swatch: '#1c1d20' }, // i18n-ignore
+  red: { label: '红', mask: '#b8262a', opacity: 0.88, silk: '#ffffff', swatch: '#b8262a' }, // i18n-ignore
+  white: { label: '白', mask: '#f2f2ee', opacity: 0.94, silk: '#222222', swatch: '#f2f2ee' }, // i18n-ignore
 };
 
 export function recolorArt(svg: string, color: MaskColor): string {

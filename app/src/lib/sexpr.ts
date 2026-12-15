@@ -1,4 +1,6 @@
 // 极简 S 表达式解析器，够读 KiCad 文件用。
+import { t } from './i18n';
+
 export type SNode = string | SNode[];
 
 export function parseSexpr(src: string): SNode {
@@ -47,7 +49,7 @@ export function parseSexpr(src: string): SNode {
       i = j;
     }
   }
-  if (root === undefined) throw new Error('不是有效的 S 表达式文件');
+  if (root === undefined) throw new Error(t('不是有效的 S 表达式文件'));
   return root;
 }
 

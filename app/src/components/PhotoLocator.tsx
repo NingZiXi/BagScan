@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { LanPreview } from '../lib/lan';
 import { Icon } from './Icon';
+import { t } from '../lib/i18n';
 
 type Box = [number, number, number, number];
 
@@ -92,9 +93,9 @@ export function PhotoViewer({ preview, box, title, onClose }: { preview: LanPrev
       <div class="pview-head">
         <div class="pview-t">
           <b>{title ?? preview.name}</b>
-          <span>{preview.name} · 红框就是这袋</span>
+          <span>{t('{name} · 红框就是这袋', { name: preview.name })}</span>
         </div>
-        <button class="icon-btn" aria-label="关闭" onClick={onClose}>
+        <button class="icon-btn" aria-label={t('关闭')} onClick={onClose}>
           <Icon name="x" size={20} />
         </button>
       </div>

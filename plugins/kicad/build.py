@@ -82,22 +82,28 @@ def main() -> int:
         return 1
     plugin = json.loads((HERE / "plugin.json").read_text(encoding="utf-8"))
 
+    # KiCad 官方插件库要求包的信息用英文（界面可以是别的语言，但要写明）
     meta = {
         "$schema": "https://go.kicad.org/pcm/schemas/v2",
-        "name": "BagScan 料袋助手",
-        "description": "扫一下立创料袋上的二维码，这袋要焊的位号在板子上全部亮出来",
+        "name": "BagScan",
+        "description": "Scan the QR code on an LCSC/JLCPCB parts bag and see every reference on the board where that part goes",
         "description_full": (
-            "手工焊板子时，随手拿一袋料扫一下，就知道它焊在哪些位号。\n\n"
-            "- 扫码焊接：手机、USB 扫码枪扫立创料袋标签，或者输入 C 编号，板子图上标出要焊的位置，KiCad 里同步选中\n"
-            "- 照片找料：整单料袋拍照，自动读出每一袋、按编号 / 型号 / 参数对上位号，焊的时候照片上圈出该拿哪袋\n"
-            "- 真实板图 + 3D 器件，直接从 KiCad 当前打开的板子生成（包括没保存的修改）\n"
-            "- 手机扫电脑上的二维码就能连上，不用装 App\n\n"
-            "点 PCB 编辑器工具栏上的 BagScan 按钮，在浏览器里打开。需要先安装 BagScan 助手（目前只有 Windows 版）。\n"
-            "KiCad 里要打开 API：设置 → 偏好设置 → 插件 → 勾选“启用 KiCad API”，没勾选时工具栏上不会出现 BagScan 按钮。"
+            "For hand-assembling boards: pick up any bag of parts, scan it, and BagScan highlights where it goes.\n\n"
+            "- Scan & solder: scan the label on an LCSC parts bag with your phone or a USB barcode scanner, "
+            "or type the C number. The matching references are marked on the board view and selected in KiCad.\n"
+            "- Find parts by photo: photograph all your bags at once. BagScan reads every label offline and matches "
+            "bags to references by part number, model and value, then circles which bag to pick while you solder.\n"
+            "- Real board render and 3D parts, generated from the board open in KiCad (including unsaved changes).\n"
+            "- Connect a phone by scanning a QR code on the PC. No app to install.\n\n"
+            "Click the BagScan button on the PCB Editor toolbar to open the BagScan window. "
+            "The user interface is available in English and Simplified Chinese.\n\n"
+            "Requirements: Windows; the free BagScan Helper (open source, same repository) must be installed; "
+            "enable the API in Preferences > Plugins > Enable KiCad API (otherwise the toolbar button does not appear). "
+            "Everything runs locally; nothing is uploaded."
         ),
         "identifier": plugin["identifier"],
         "type": "plugin",
-        "author": {"name": "宁子希", "contact": {"web": "https://github.com/NingZiXi/BagScan"}},
+        "author": {"name": "Ning Zixi", "contact": {"web": "https://github.com/NingZiXi/BagScan"}},
         "license": "Apache-2.0",
         "resources": {
             "homepage": "https://ningzixi.github.io/BagScan/",
@@ -128,7 +134,23 @@ def main() -> int:
             if f.is_file() and "__pycache__" not in f.parts:
                 z.write(f, "plugins/vendor/" + f.relative_to(vd).as_posix())
         z.write(HERE / "icons/bagscan-64.png", "resources/icon.png")
+        install_size = sum(i.file_size for i in z.infolist())
     print(f"已生成 {out}（{out.stat().st_size // 1024} KB，版本 {version}）")
+
+    # 提交到 KiCad 官方插件库（gitlab.com/kicad/addons/metadata）用的 metadata.json：
+    # 比包里的多下载地址、大小和 SHA256，只能对着发布出去的那个 zip 算，所以和 zip 一起由 CI 生成、一起发布
+    repo_meta = json.loads(json.dumps(meta))
+    repo_meta["versions"][0].update(
+        {
+            "download_url": f"https://github.com/NingZiXi/BagScan/releases/download/v{version}/{out.name}",
+            "download_sha256": hashlib.sha256(out.read_bytes()).hexdigest(),
+            "download_size": out.stat().st_size,
+            "install_size": install_size,
+        }
+    )
+    pcm = out_dir / f"bagscan-kicad_v{version}.pcm-metadata.json"
+    pcm.write_text(json.dumps(repo_meta, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    print(f"已生成 {pcm}（提交到 KiCad 官方插件库用）")
     return 0
 
 

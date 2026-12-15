@@ -5,6 +5,7 @@ import { filterPickSide, phoneLoop, phoneState, phoneUpload, PICK_DONE_TASK, PIC
 import { refsOnSide } from '../lib/solder';
 import { BoardView } from './BoardView';
 import { Icon } from './Icon';
+import { t } from '../lib/i18n';
 import { PhotoLocator, PhotoViewer } from './PhotoLocator';
 
 interface BoardPack {
@@ -184,14 +185,14 @@ export function PickSheet({ k, previews, onNeedPreviews, startKey, onClose }: Pr
       if (st?.focus) moveTo(filter, null);
       else setIdx(null);
       setUndo(null);
-      setSendErr(`电脑上换了板子：${name ?? '新板子'}，从第一袋没焊完的开始`);
+      setSendErr(t('电脑上换了板子：{name}，从第一袋没焊完的开始', { name: name ?? t('新板子') }));
     }
     boardName.current = name ?? '';
   }, [pack?.board.name]);
   useEffect(() => {
     if (!undo) return;
-    const t = setTimeout(() => setUndo(null), 5000);
-    return () => clearTimeout(t);
+    const timer = setTimeout(() => setUndo(null), 5000);
+    return () => clearTimeout(timer);
   }, [undo]);
 
   const cur = idx === null ? 0 : Math.min(idx, Math.max(0, groups.length - 1));
@@ -245,7 +246,7 @@ export function PickSheet({ k, previews, onNeedPreviews, startKey, onClose }: Pr
     }
     // 不在列表里：只看一面时另一面的位号
     const other = st?.groups.flatMap((x) => x.refs).find((r) => r.ref === ref);
-    setSendErr(other ? `${ref} 在${other.layer === 'bottom' ? '底面' : '顶面'}，上面切到“全部”或“${other.layer === 'bottom' ? '底面' : '顶面'}”才列出来` : `${ref} 不用焊`);
+    setSendErr(other ? t('{ref} 在{side}，上面切到“全部”或“{side}”才列出来', { ref, side: other.layer === 'bottom' ? t('底面') : t('顶面') }) : t('{ref} 不用焊', { ref }));
   };
   const shownSide = side ?? (filter !== 'all' ? filter : autoSide);
 
@@ -280,7 +281,7 @@ export function PickSheet({ k, previews, onNeedPreviews, startKey, onClose }: Pr
     const refs = refsOnSide(g.refs, shownSide);
     const body = { bags: g.bag && !bagPicked(g) ? [g.bag] : undefined, refs: refs.filter((r) => !refDone(r)).map((r) => r.ref) };
     send({ bags: g.bag ? [g.bag] : undefined, refs: refs.map((r) => r.ref), on: true }, cur);
-    setUndo({ text: `${g.title}：勾了 ${body.refs.length} 个位号`, body, back: cur });
+    setUndo({ text: t('{title}：勾了 {n} 个位号', { title: g.title, n: body.refs.length }), body, back: cur });
     navigator.vibrate?.(40);
     const n = nextTodo(cur, g.key);
     if (n >= 0) {
@@ -333,24 +334,25 @@ export function PickSheet({ k, previews, onNeedPreviews, startKey, onClose }: Pr
               setUndo(null);
             }}
           >
-            撤销
+            {t('撤销')}
           </button>
         </div>
       )}
       <header class="ts-head">
         <div class="ts-t">
           <span>
-            取料焊接{groups.length ? ` · 第 ${cur + 1} / ${groups.length} 组` : ''}
-            {st?.focus ? ' · 和电脑同步' : ''}
+            {t('取料焊接')}
+            {groups.length ? ' · ' + t('第 {i} / {total} 组', { i: cur + 1, total: groups.length }) : ''}
+            {st?.focus ? ' · ' + t('和电脑同步') : ''}
           </span>
-          <b>{g ? g.title : '取料单'}</b>
+          <b>{g ? g.title : t('取料单')}</b>
         </div>
         {groups.length > 0 && (
-          <button class="ts-x" onClick={() => setList(true)} aria-label="全部">
+          <button class="ts-x" onClick={() => setList(true)} aria-label={t('全部')}>
             <Icon name="columns" size={19} />
           </button>
         )}
-        <button class="ts-x" onClick={onClose} aria-label="关闭">
+        <button class="ts-x" onClick={onClose} aria-label={t('关闭')}>
           <Icon name="x" size={20} />
         </button>
         {totalRefs > 0 && (
@@ -359,15 +361,15 @@ export function PickSheet({ k, previews, onNeedPreviews, startKey, onClose }: Pr
               <i style={{ width: `${Math.round((doneRefs / totalRefs) * 100)}%` }} />
             </span>
             <span class="m-hb-num">
-              <b>{doneBags}</b>/{groups.length} 组 · <b>{doneRefs}</b>/{totalRefs} 位号
+              <b>{doneBags}</b>/{groups.length} {t('组')} · <b>{doneRefs}</b>/{totalRefs} {t('位号')}
             </span>
           </div>
         )}
         {twoSided && (
-          <div class="pk-sidef" role="group" aria-label="只看一面">
+          <div class="pk-sidef" role="group" aria-label={t('只看一面')}>
             {(['all', 'top', 'bottom'] as const).map((f) => (
               <button key={f} class={filter === f ? 'is-on' : ''} onClick={() => setSideF(f)}>
-                {f === 'all' ? '全部' : f === 'top' ? '顶面' : '底面'}
+                {f === 'all' ? t('全部') : f === 'top' ? t('顶面') : t('底面')}
                 {f !== 'all' && <small>{sideCount[f]}</small>}
               </button>
             ))}
@@ -379,13 +381,13 @@ export function PickSheet({ k, previews, onNeedPreviews, startKey, onClose }: Pr
         {!st ? (
           <div class="so-idle">
             <Icon name="refresh" size={32} class="spin" />
-            <span>正在从电脑取取料单…</span>
+            <span>{t('正在从电脑取取料单…')}</span>
           </div>
         ) : !groups.length ? (
           <div class="so-idle">
             <Icon name="photo" size={40} />
-            <b>还没有取料单</b>
-            <span>电脑上导入板子后，这里按袋列出要焊的位号；拍料袋建库、对上位号后还能看到每袋料在桌上哪里</span>
+            <b>{t('还没有取料单')}</b>
+            <span>{t('电脑上导入板子后，这里按袋列出要焊的位号；拍料袋建库、对上位号后还能看到每袋料在桌上哪里')}</span>
           </div>
         ) : (
           g && (
@@ -393,17 +395,17 @@ export function PickSheet({ k, previews, onNeedPreviews, startKey, onClose }: Pr
               <div class="pk-meta">
                 {g.lcsc && <code>{g.lcsc}</code>}
                 {g.qty != null && <span>×{g.qty}</span>}
-                {!g.bag && <span class={`pk-tag is-${g.status}`}>{g.status === 'review' ? '待确认' : '没对上料袋'}</span>}
+                {!g.bag && <span class={`pk-tag is-${g.status}`}>{g.status === 'review' ? t('待确认') : t('没对上料袋')}</span>}
                 {gDone && (
                   <span class="pk-tag is-done">
-                    <Icon name="check" size={13} /> 已焊
+                    <Icon name="check" size={13} /> {t('已焊')}
                   </span>
                 )}
                 <span class="grow" />
-                <span class="pk-n">焊 {g.refs.length} 个</span>
+                <span class="pk-n">{t('焊 {n} 个', { n: g.refs.length })}</span>
                 {!gDone && (
                   <button class={`pk-skip${isSkipped(g) ? ' is-on' : ''}`} onClick={toggleSkip}>
-                    {isSkipped(g) ? '取消跳过' : '先跳过'}
+                    {isSkipped(g) ? t('取消跳过') : t('先跳过')}
                   </button>
                 )}
               </div>
@@ -412,14 +414,14 @@ export function PickSheet({ k, previews, onNeedPreviews, startKey, onClose }: Pr
                 <p class="pk-note">
                   <Icon name="alert" size={15} />
                   {g.status === 'review'
-                    ? '库里有几袋都可能是它，还没确定用哪袋：料在手边就照着规格焊；想记清楚用哪袋，到“核对匹配”里确认。'
-                    : '料袋库里没有这个料：可能放在别处（散料、盘料、没拍的袋子），找到后照着规格焊。'}
+                    ? t('库里有几袋都可能是它，还没确定用哪袋：料在手边就照着规格焊；想记清楚用哪袋，到“核对匹配”里确认。')
+                    : t('料袋库里没有这个料：可能放在别处（散料、盘料、没拍的袋子），找到后照着规格焊。')}
                 </p>
               ) : (
               <div class="m-task-map">
-                {pv ? <PhotoLocator preview={pv} box={g.box} onClick={() => setZoom(true)} /> : <div class="pk-wait">正在取照片…</div>}
+                {pv ? <PhotoLocator preview={pv} box={g.box} onClick={() => setZoom(true)} /> : <div class="pk-wait">{t('正在取照片…')}</div>}
                 {pv && (
-                  <button class="m-task-zoom" onClick={() => setZoom(true)} aria-label="放大看">
+                  <button class="m-task-zoom" onClick={() => setZoom(true)} aria-label={t('放大看')}>
                     <Icon name="search" size={15} />
                   </button>
                 )}
@@ -431,15 +433,15 @@ export function PickSheet({ k, previews, onNeedPreviews, startKey, onClose }: Pr
                   <BoardView board={pack.board} art={pack.art} side={shownSide} highlight={highlight} done={done} onPick={pickRef} />
                   <div class="so-side">
                     <button class={shownSide === 'top' ? 'is-on' : ''} onClick={() => viewSide('top')}>
-                      顶面
+                      {t('顶面')}
                     </button>
                     <button class={shownSide === 'bottom' ? 'is-on' : ''} onClick={() => viewSide('bottom')}>
-                      底面
+                      {t('底面')}
                     </button>
                   </div>
                 </div>
               )}
-              {pack && <p class="so-tip">点板子上标红的器件勾焊好，点别的器件跳到它用的那袋</p>}
+              {pack && <p class="so-tip">{t('点板子上标红的器件勾焊好，点别的器件跳到它用的那袋')}</p>}
 
               <ul class="so-refs">
                 {g.refs.map((r) => {
@@ -449,7 +451,7 @@ export function PickSheet({ k, previews, onNeedPreviews, startKey, onClose }: Pr
                       <span class="so-check">{d && <Icon name="check" size={16} />}</span>
                       <b>{r.ref}</b>
                       <span class="so-why">
-                        {r.layer === 'bottom' ? '底面' : '顶面'}
+                        {r.layer === 'bottom' ? t('底面') : t('顶面')}
                         {r.value ? ` · ${r.value}` : ''}
                       </span>
                     </li>
@@ -463,12 +465,12 @@ export function PickSheet({ k, previews, onNeedPreviews, startKey, onClose }: Pr
 
       {g && (
         <footer class="ts-foot pk-foot">
-          <button class="pk-nav" disabled={cur <= 0} onClick={() => setIdx(cur - 1)} aria-label="上一组">
+          <button class="pk-nav" disabled={cur <= 0} onClick={() => setIdx(cur - 1)} aria-label={t('上一组')}>
             <Icon name="next" size={18} class="flip" />
           </button>
           {allDone ? (
             <button class="primary" onClick={onClose}>
-              <Icon name="check" size={18} /> 全部焊完了
+              <Icon name="check" size={18} /> {t('全部焊完了')}
             </button>
           ) : gDone ? (
             <button
@@ -479,14 +481,14 @@ export function PickSheet({ k, previews, onNeedPreviews, startKey, onClose }: Pr
                 setIdx(Math.max(0, nextTodo(cur)));
               }}
             >
-              下一组没焊的 <Icon name="next" size={18} />
+              {t('下一组没焊的')} <Icon name="next" size={18} />
             </button>
           ) : (
             <button class="primary" onClick={finish}>
-              <Icon name="check" size={18} /> {bagPicked(g) ? '焊好了' : '取好了，焊好了'}
+              <Icon name="check" size={18} /> {bagPicked(g) ? t('焊好了') : t('取好了，焊好了')}
             </button>
           )}
-          <button class="pk-nav" disabled={cur >= groups.length - 1} onClick={() => setIdx(cur + 1)} aria-label="下一组">
+          <button class="pk-nav" disabled={cur >= groups.length - 1} onClick={() => setIdx(cur + 1)} aria-label={t('下一组')}>
             <Icon name="next" size={18} />
           </button>
         </footer>
@@ -496,12 +498,12 @@ export function PickSheet({ k, previews, onNeedPreviews, startKey, onClose }: Pr
         <div class="ts pk-list">
           <header class="ts-head">
             <div class="ts-t">
-              <span>取料单</span>
+              <span>{t('取料单')}</span>
               <b>
-                {doneBags}/{groups.length} 组已焊
+                {t('{done}/{total} 组已焊', { done: doneBags, total: groups.length })}
               </b>
             </div>
-            <button class="ts-x" onClick={() => setList(false)} aria-label="关闭">
+            <button class="ts-x" onClick={() => setList(false)} aria-label={t('关闭')}>
               <Icon name="x" size={20} />
             </button>
           </header>
@@ -509,7 +511,7 @@ export function PickSheet({ k, previews, onNeedPreviews, startKey, onClose }: Pr
             {noBag > 0 && (
               <p class="pk-note">
                 <Icon name="alert" size={15} />
-                最后 {noBag} 组没对上料袋（待确认 / 库里没有），料可能放在别处，照着规格找来焊；待确认的也可以到“核对匹配”里确认用哪袋
+                {t('最后 {n} 组没对上料袋（待确认 / 库里没有），料可能放在别处，照着规格找来焊；待确认的也可以到“核对匹配”里确认用哪袋', { n: noBag })}
               </p>
             )}
             <ul class="pk-rows">
@@ -528,10 +530,10 @@ export function PickSheet({ k, previews, onNeedPreviews, startKey, onClose }: Pr
                       <span class="pk-rt">
                         <b>{x.title}</b>
                         <small>
-                          {isSkipped(x) && !d ? '已跳过 · ' : ''}
-                          {!x.bag ? (x.status === 'review' ? '待确认 · ' : '没对上料袋 · ') : ''}
+                          {isSkipped(x) && !d ? t('已跳过') + ' · ' : ''}
+                          {!x.bag ? (x.status === 'review' ? t('待确认') : t('没对上料袋')) + ' · ' : ''}
                           {x.lcsc ? `${x.lcsc} · ` : ''}{x.refs.map((r) => r.ref).slice(0, 6).join(' ')}
-                          {x.refs.length > 6 ? ` 等 ${x.refs.length} 个` : ''}
+                          {x.refs.length > 6 ? ' ' + t('等 {n} 个', { n: x.refs.length }) : ''}
                         </small>
                       </span>
                     </button>

@@ -18,7 +18,8 @@ export async function openPanel(): Promise<void> {
 		return;
 	}
 	await eda.sys_IFrame.openIFrame('/iframe/index.html', 1200, 760, PANEL_ID, {
-		title: 'BagScan 料袋助手',
+		// 跟着嘉立创的界面语言（locales/*.json）
+		title: eda.sys_I18n.text('BagScan 料袋助手'),
 		maximizeButton: true,
 		minimizeButton: true,
 		grayscaleMask: false,

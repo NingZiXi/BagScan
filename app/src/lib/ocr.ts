@@ -2,6 +2,7 @@
 // 嘉立创扩展构建里本模块换成 ocr.stub.ts（面板暂不带文字识别）。
 import type { Box } from '@schema/types';
 import type { OcrMessage } from './ocr.worker';
+import { t } from './i18n';
 
 export const ocrAvailable = true;
 
@@ -27,15 +28,19 @@ export function readCnum(blob: Blob, region: Box, onStage?: (s: string) => void)
     const onMsg = (ev: MessageEvent<OcrMessage>) => {
       const m = ev.data;
       if (m.id !== id) return;
-      if (m.type === 'progress') return onStage?.(m.stage);
+      // Worker 看不到界面语言：它发中文原文，这里翻译（variant：原图 / 锐化 / 放大倍数）
+      if (m.type === 'progress') {
+        const v = m.variant === undefined ? undefined : typeof m.variant === 'number' ? t('{f} 倍', { f: m.variant }) : t(m.variant);
+        return onStage?.(v === undefined ? t(m.stage) : t(m.stage, { name: v }));
+      }
       w.removeEventListener('message', onMsg);
-      if (m.type === 'error') reject(new Error(m.message));
+      if (m.type === 'error') reject(new Error(t(m.message)));
       else resolve(m);
     };
     w.addEventListener('message', onMsg);
     w.onerror = (e) => {
       worker = null;
-      reject(new Error(e.message || '文字识别线程出错'));
+      reject(new Error(e.message || t('文字识别线程出错')));
     };
     w.postMessage({ id, base, blob, region });
   });

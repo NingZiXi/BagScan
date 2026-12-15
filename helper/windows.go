@@ -34,6 +34,22 @@ const (
 
 var procMessageBox = syscall.NewLazyDLL("user32.dll").NewProc("MessageBoxW")
 
+// 对话框文字跟着 Windows 显示语言：中文系统用中文，其他用英文。BAGSCAN_LANG=zh/en 可以强制（测试用）
+var systemZh = func() bool {
+	if v := os.Getenv("BAGSCAN_LANG"); v == "zh" || v == "en" {
+		return v == "zh"
+	}
+	r, _, _ := syscall.NewLazyDLL("kernel32.dll").NewProc("GetUserDefaultUILanguage").Call()
+	return r&0x3ff == 0x04 // LANG_CHINESE
+}()
+
+func tr(zh, en string) string {
+	if systemZh {
+		return zh
+	}
+	return en
+}
+
 func msgBoxFlags(text string, flags uintptr) int {
 	t, _ := syscall.UTF16PtrFromString(text)
 	c, _ := syscall.UTF16PtrFromString(appName)
@@ -162,18 +178,19 @@ func copyFile(src, dst string) error {
 }
 
 func install(self string) {
-	if !askYesNo(fmt.Sprintf("安装 %s %s？\n\n它让手机连到电脑：手机拍照、补标签都靠它。\n装好后不用管它：打开嘉立创里的 BagScan 插件时自动在后台启动（没有窗口），关掉嘉立创后自动退出，不会开机自启。可以在“设置 → 应用”里卸载。", appName, version)) {
+	if !askYesNo(fmt.Sprintf(tr("安装 %s %s？\n\n它让手机连到电脑：手机拍照、补标签都靠它。\n装好后不用管它：打开嘉立创里的 BagScan 插件时自动在后台启动（没有窗口），关掉嘉立创后自动退出，不会开机自启。可以在“设置 → 应用”里卸载。",
+		"Install %s %s?\n\nIt lets your phone connect to this PC, and runs the BagScan window for KiCad.\nNothing to manage after installing: it starts in the background (no window) when you open BagScan in JLCEDA or KiCad, quits when the EDA closes, and does not start with Windows. Uninstall it in Settings > Apps."), appName, version)) {
 		return
 	}
 	openLog(false, 0)
 	if err := os.MkdirAll(appDir, 0o755); err != nil {
-		msgBox("安装失败："+err.Error(), mbIconError)
+		msgBox(tr("安装失败：", "Install failed: ")+err.Error(), mbIconError)
 		return
 	}
 	stopOthers()
 	if err := copySelf(self); err != nil {
 		log.Printf("install copy failed: %v", err)
-		msgBox("安装失败："+err.Error(), mbIconError)
+		msgBox(tr("安装失败：", "Install failed: ")+err.Error(), mbIconError)
 		return
 	}
 	reg("delete", runKey, "/v", "BagScanHelper", "/f") // 旧版的开机自启
@@ -197,7 +214,8 @@ func install(self string) {
 
 	fw := firewallOk()
 	if !fw {
-		msgBox("接下来 Windows 会问“是否允许此应用对你的设备进行更改”，请点“是”。\n\n这一步只是让手机能连到这台电脑上的 BagScan 助手（只放行局域网），不改别的设置。", mbIconInfo)
+		msgBox(tr("接下来 Windows 会问“是否允许此应用对你的设备进行更改”，请点“是”。\n\n这一步只是让手机能连到这台电脑上的 BagScan 助手（只放行局域网），不改别的设置。",
+			"Windows will now ask \"Do you want to allow this app to make changes to your device?\". Click Yes.\n\nThis only lets your phone reach BagScan Helper on this PC (local network only). Nothing else is changed."), mbIconInfo)
 		fw = addFirewall()
 	}
 	c := exec.Command(exe, "--run")
@@ -207,14 +225,17 @@ func install(self string) {
 	}
 	log.Printf("installed %s firewall=%v", version, fw)
 	if fw {
-		msgBox(appName+" 已装好，正在后台运行。以后打开 BagScan 插件时会自动启动它，关掉嘉立创后它自动退出。\n\n回到嘉立创 EDA，在 BagScan 面板右上角点“连接手机”，用手机扫二维码就行。", mbIconInfo)
+		msgBox(appName+tr(" 已装好，正在后台运行。以后打开 BagScan 插件时会自动启动它，关掉嘉立创后它自动退出。\n\n回到嘉立创 EDA，在 BagScan 面板右上角点“连接手机”，用手机扫二维码就行。",
+			" is installed and running in the background. It starts automatically when you open BagScan and quits when the EDA closes.\n\nGo back to BagScan, click Connect phone at the top right and scan the QR code with your phone."), mbIconInfo)
 	} else {
-		msgBox(appName+" 已装好并在后台运行，但防火墙放行没有加上（刚才可能点了“否”）。\n\n手机可能连不上这台电脑。再双击一次安装程序，Windows 询问时点“是”即可。", mbIconWarning)
+		msgBox(appName+tr(" 已装好并在后台运行，但防火墙放行没有加上（刚才可能点了“否”）。\n\n手机可能连不上这台电脑。再双击一次安装程序，Windows 询问时点“是”即可。",
+			" is installed and running, but the firewall rule was not added (No may have been clicked).\n\nYour phone may not be able to connect. Run the installer again and click Yes when Windows asks."), mbIconWarning)
 	}
 }
 
 func uninstall() {
-	if !askYesNo("卸载 " + appName + "？\n\n卸载后手机就连不上电脑了，BagScan 插件的其他功能不受影响。") {
+	if !askYesNo(fmt.Sprintf(tr("卸载 %s？\n\n卸载后手机就连不上电脑了，KiCad 里的 BagScan 也用不了；嘉立创里的 BagScan 其他功能不受影响。",
+		"Uninstall %s?\n\nYour phone will no longer be able to connect, and BagScan in KiCad will stop working. BagScan in JLCEDA keeps working without the phone."), appName)) {
 		return
 	}
 	stopOthers()
@@ -227,9 +248,10 @@ func uninstall() {
 	c.SysProcAttr.CreationFlags |= detached
 	_ = c.Start()
 	if fw {
-		msgBox(appName+" 已卸载。", mbIconInfo)
+		msgBox(appName+tr(" 已卸载。", " has been uninstalled."), mbIconInfo)
 	} else {
-		msgBox(appName+" 已卸载。防火墙里的“"+ruleName+"”规则没删掉（刚才可能点了“否”），留着也没有影响。", mbIconInfo)
+		msgBox(appName+tr(" 已卸载。防火墙里的“"+ruleName+"”规则没删掉（刚才可能点了“否”），留着也没有影响。",
+			" has been uninstalled. The firewall rule \""+ruleName+"\" was not removed (No may have been clicked); leaving it is harmless."), mbIconInfo)
 	}
 }
 

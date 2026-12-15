@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import type { Photo } from '@schema/types';
+import { t } from '../lib/i18n';
 import { Icon } from './Icon';
 import { Modal, topModal } from './Modal';
 
@@ -84,7 +85,7 @@ export function PhotoManager({ photos, urls, current, bagCount, busy, onOpen, on
 
   return (
     <Modal
-      title={`全部照片（${photos.length} 张）`}
+      title={t('全部照片（{n} 张）', { n: photos.length })}
       icon="grid"
       class="photo-mgr"
       onClose={onClose}
@@ -93,14 +94,15 @@ export function PhotoManager({ photos, urls, current, bagCount, busy, onOpen, on
           <span class="pm-foot">
             {chosen.length ? (
               <>
-                选中 <b>{chosen.length}</b> 张{bags ? `，上面认出 ${bags} 袋料` : ''}
+                {t('选中 {n} 张', { n: chosen.length })}
+                {bags ? t('，上面认出 {n} 袋料', { n: bags }) : ''}
               </>
             ) : (
-              '点照片选中，按住 Shift 连选；双击打开'
+              t('点照片选中，按住 Shift 连选；双击打开')
             )}
           </span>
-          <button class="danger" onClick={del} disabled={!chosen.length || !!busy} title="删除选中的照片，连同从它们认出的料袋（Delete 键）">
-            <Icon name="trash" /> 删除{chosen.length ? ` ${chosen.length} 张` : ''}
+          <button class="danger" onClick={del} disabled={!chosen.length || !!busy} title={t('删除选中的照片，连同从它们认出的料袋（Delete 键）')}>
+            <Icon name="trash" /> {chosen.length ? t('删除 {n} 张', { n: chosen.length }) : t('删除')}
           </button>
         </>
       }
@@ -112,16 +114,16 @@ export function PhotoManager({ photos, urls, current, bagCount, busy, onOpen, on
               <input type="checkbox" checked={allOn} ref={(el) => {
                   if (el) el.indeterminate = sel.size > 0 && !allOn;
                 }} onChange={() => setSel(allOn ? new Set() : new Set(order))} />
-              全选
+              {t('全选')}
             </label>
             {empty.length > 0 && empty.length < photos.length && (
-              <button class="ghost sm" onClick={() => setSel(new Set(empty))} title="一袋都没认出来的照片，多半是拍错了或者重复的">
-                选中没认出料袋的（{empty.length}）
+              <button class="ghost sm" onClick={() => setSel(new Set(empty))} title={t('一袋都没认出来的照片，多半是拍错了或者重复的')}>
+                {t('选中没认出料袋的（{n}）', { n: empty.length })}
               </button>
             )}
             {sel.size > 0 && (
               <button class="ghost sm" onClick={() => setSel(new Set())}>
-                取消选择
+                {t('取消选择')}
               </button>
             )}
             {busy && (
@@ -143,17 +145,17 @@ export function PhotoManager({ photos, urls, current, bagCount, busy, onOpen, on
                     anchor.current = p.id;
                   }}
                   onDblClick={() => onOpen(p.id)}
-                  title={`${name(p)}（双击打开）`}
+                  title={t('{name}（双击打开）', { name: name(p) })}
                 >
                   <div class="pm-thumb">
                     {urls[p.id] ? <img src={urls[p.id]} alt="" loading="lazy" decoding="async" draggable={false} /> : <Icon name="photo" size={28} />}
                     <span class="pm-check" aria-hidden="true">
                       {on && <Icon name="check" size={14} />}
                     </span>
-                    {p.id === current && <span class="pm-tag">正在看</span>}
+                    {p.id === current && <span class="pm-tag">{t('正在看')}</span>}
                     <button
                       class="pm-open"
-                      title="打开这张照片"
+                      title={t('打开这张照片')}
                       onClick={(e) => {
                         e.stopPropagation();
                         onOpen(p.id);
@@ -166,7 +168,7 @@ export function PhotoManager({ photos, urls, current, bagCount, busy, onOpen, on
                     <b>{name(p)}</b>
                     <button
                       class="ghost icon-btn sm"
-                      title="改名"
+                      title={t('改名')}
                       onClick={(e) => {
                         e.stopPropagation();
                         onRename(p);
@@ -176,8 +178,8 @@ export function PhotoManager({ photos, urls, current, bagCount, busy, onOpen, on
                     </button>
                   </div>
                   <div class={`pm-sub${n ? '' : ' is-none'}`}>
-                    {n ? `认出 ${n} 袋` : '没认出料袋'}
-                    {!!p.unread?.length && <span class="warn"> · {p.unread.length} 个没读出</span>}
+                    {n ? t('认出 {n} 袋', { n }) : t('没认出料袋')}
+                    {!!p.unread?.length && <span class="warn"> · {t('{n} 个没读出', { n: p.unread.length })}</span>}
                   </div>
                 </li>
               );
@@ -185,7 +187,7 @@ export function PhotoManager({ photos, urls, current, bagCount, busy, onOpen, on
           </ul>
         </>
       ) : (
-        <p class="hint">照片都删掉了。点“添加照片”或用手机拍，重新建库。</p>
+        <p class="hint">{t('照片都删掉了。点“添加照片”或用手机拍，重新建库。')}</p>
       )}
     </Modal>
   );

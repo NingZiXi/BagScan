@@ -3,6 +3,7 @@ import { useEffect, useState } from 'preact/hooks';
 import { CodeEntry } from './CodeEntry';
 import { Icon } from './Icon';
 import { PhotoLocator } from './PhotoLocator';
+import { t } from '../lib/i18n';
 
 export type SheetState = { kind: 'idle' } | { kind: 'decoding' } | { kind: 'ok'; label: string } | { kind: 'fail'; other: boolean; error?: string };
 
@@ -38,12 +39,10 @@ export function TaskSheet({ task, index, total, preview, state, note, hasNext, o
     <div class="ts">
       <header class="ts-head">
         <div class="ts-t">
-          <span>
-            补标签 · 第 {index + 1} / {total} 袋
-          </span>
+          <span>{t('补标签 · 第 {i} / {total} 袋', { i: index + 1, total })}</span>
           <b>{task.title}</b>
         </div>
-        <button class="ts-x" aria-label="返回清单" onClick={onClose}>
+        <button class="ts-x" aria-label={t('返回清单')} onClick={onClose}>
           <Icon name="x" size={20} />
         </button>
       </header>
@@ -53,7 +52,7 @@ export function TaskSheet({ task, index, total, preview, state, note, hasNext, o
           {preview ? <PhotoLocator preview={preview} box={task.box} onClick={onView} /> : task.thumb && <img class="ts-solo" src={task.thumb} alt="" />}
           {preview && task.thumb && <img class="ts-thumb" src={task.thumb} alt="" onClick={onView} />}
           {preview && (
-            <button class="ts-zoom" onClick={onView} aria-label="放大看">
+            <button class="ts-zoom" onClick={onView} aria-label={t('放大看')}>
               <Icon name="search" size={15} />
             </button>
           )}
@@ -61,7 +60,7 @@ export function TaskSheet({ task, index, total, preview, state, note, hasNext, o
 
         {typing && onCode ? (
           <CodeEntry
-            title="输入这袋标签上的 C 编号"
+            title={t('输入这袋标签上的 C 编号')}
             onSubmit={(code) => {
               setTyping(false);
               onCode(code);
@@ -74,15 +73,15 @@ export function TaskSheet({ task, index, total, preview, state, note, hasNext, o
             <>
               <Icon name="camera" size={18} />
               <div>
-                <span>照着红框找到这袋，对准标签拍一张：二维码占画面一半左右最好，拍清楚就行。</span>
+                <span>{t('照着红框找到这袋，对准标签拍一张：二维码占画面一半左右最好，拍清楚就行。')}</span>
                 {onCode && (
                   <button class="ts-link" onClick={() => setTyping(true)}>
-                    二维码糊了？手动输入 C 编号
+                    {t('二维码糊了？手动输入 C 编号')}
                   </button>
                 )}
                 {onNoLabel && (
                   <button class="ts-link is-quiet" onClick={onNoLabel}>
-                    这袋没有立创标签（淘宝等）
+                    {t('这袋没有立创标签（淘宝等）')}
                   </button>
                 )}
               </div>
@@ -91,7 +90,7 @@ export function TaskSheet({ task, index, total, preview, state, note, hasNext, o
           {state.kind === 'decoding' && (
             <>
               <Icon name="refresh" size={18} class="spin" />
-              <span>正在识别…</span>
+              <span>{t('正在识别…')}</span>
             </>
           )}
           {state.kind === 'ok' && (
@@ -99,7 +98,7 @@ export function TaskSheet({ task, index, total, preview, state, note, hasNext, o
               <Icon name="check" size={18} />
               <div>
                 <b>{state.label}</b>
-                <div class={`ts-note ${note?.tone ? `is-${note.tone}` : ''}`}>{note?.text ?? '已发给电脑…'}</div>
+                <div class={`ts-note ${note?.tone ? `is-${note.tone}` : ''}`}>{note?.text ?? t('已发给电脑…')}</div>
               </div>
             </>
           )}
@@ -107,21 +106,21 @@ export function TaskSheet({ task, index, total, preview, state, note, hasNext, o
             <>
               <Icon name="alert" size={18} />
               <div>
-                <b>{state.error ? '识别出错' : state.other ? '拍到的不是立创料袋标签' : '没读出二维码'}</b>
+                <b>{state.error ? t('识别出错') : state.other ? t('拍到的不是立创料袋标签') : t('没读出二维码')}</b>
                 <div class="ts-note">
                   {state.error ??
                     (state.other
-                      ? '对准料袋标签上立创的那个二维码（标签左边、带 C 编号的那个）再拍一张。'
-                      : '靠近一点、拿稳，避开反光再拍一张。实在读不出，可以把这张照片发给电脑识别。')}
+                      ? t('对准料袋标签上立创的那个二维码（标签左边、带 C 编号的那个）再拍一张。')
+                      : t('靠近一点、拿稳，避开反光再拍一张。实在读不出，可以把这张照片发给电脑识别。'))}
                 </div>
                 {onCode && (
                   <button class="ts-link" onClick={() => setTyping(true)}>
-                    二维码糊了？手动输入 C 编号
+                    {t('二维码糊了？手动输入 C 编号')}
                   </button>
                 )}
                 {onNoLabel && (
                   <button class="ts-link is-quiet" onClick={onNoLabel}>
-                    这袋没有立创标签（淘宝等）
+                    {t('这袋没有立创标签（淘宝等）')}
                   </button>
                 )}
               </div>
@@ -136,31 +135,31 @@ export function TaskSheet({ task, index, total, preview, state, note, hasNext, o
           <>
             {hasNext ? (
               <button class="primary" onClick={() => onNext(false)}>
-                下一袋 <Icon name="next" size={18} />
+                {t('下一袋')} <Icon name="next" size={18} />
               </button>
             ) : (
               <button class="primary" onClick={onClose}>
-                <Icon name="check" size={18} /> 回到清单
+                <Icon name="check" size={18} /> {t('回到清单')}
               </button>
             )}
             {onRetry ? (
               <button onClick={onRetry}>
-                <Icon name="refresh" size={16} /> 重发
+                <Icon name="refresh" size={16} /> {t('重发')}
               </button>
             ) : (
-              <button onClick={onShoot}>重拍这袋</button>
+              <button onClick={onShoot}>{t('重拍这袋')}</button>
             )}
           </>
         ) : (
           <>
             <button class="primary" disabled={state.kind === 'decoding'} onClick={onShoot}>
-              <Icon name="camera" size={18} /> {state.kind === 'fail' ? '再拍一张' : '拍照识别'}
+              <Icon name="camera" size={18} /> {state.kind === 'fail' ? t('再拍一张') : t('拍照识别')}
             </button>
             {state.kind === 'fail' && onSendPhoto ? (
-              <button onClick={onSendPhoto}>发照片给电脑</button>
+              <button onClick={onSendPhoto}>{t('发照片给电脑')}</button>
             ) : (
               <button disabled={!hasNext || state.kind === 'decoding'} onClick={() => onNext(false)}>
-                跳过 <Icon name="next" size={16} />
+                {t('跳过')} <Icon name="next" size={16} />
               </button>
             )}
           </>

@@ -1,6 +1,7 @@
 // 取料顺序：按照片走，同一张照片里按“行”从上到下、行内从左到右，
 // 这样拿料时视线和手按顺序扫过去，不用来回找。
 import type { Bag, Photo } from '@schema/types';
+import { t } from './i18n';
 import { refKey } from './kicadPcb';
 import type { PickLine } from './match';
 
@@ -47,7 +48,7 @@ export function pickCsv(lines: PickLine[], photos: Photo[]): string {
     const s = v === undefined || v === null ? '' : String(v);
     return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
   };
-  const rows = [['序号', '照片', 'C 编号', '型号', '规格', '取数', '袋内数量', '够不够', '位号']];
+  const rows = [[t('序号'), t('照片'), t('C 编号'), t('型号'), t('规格'), t('取数'), t('袋内数量'), t('够不够'), t('位号')]];
   lines.forEach((l, i) =>
     rows.push([
       String(i + 1),
@@ -57,7 +58,7 @@ export function pickCsv(lines: PickLine[], photos: Photo[]): string {
       [l.bag.value, l.bag.package].filter(Boolean).join(' '),
       String(l.need),
       l.bag.qty === undefined ? '' : String(l.bag.qty),
-      l.short ? '不够' : '',
+      l.short ? t('不够') : '',
       l.refs.map((r) => r.ref).join(' '),
     ]),
   );

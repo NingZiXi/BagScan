@@ -10,8 +10,10 @@ import { CompanionHome, LibTab, MatchTab, ModeChooser, MODES, PickTab, ScanTab, 
 import { BagSheet, GroupSheet, PhotoSheet, type MatchGroup } from './MSheets';
 import { HeroArt } from './HomePage';
 import { RetakeAnim } from './ModeAnim';
-import { phoneLoop, phoneNotes, phonePing, phonePreviews, phoneState, phoneTasks, phoneUpload, QR_TYPE, READ_PCB_TASK, retry as lanRetry, sendFailText, sendOp, opClock, type FocusState, type LanNote, type LanPreview, type LanTask, type LibState, type PickState, type SolderState } from '../lib/lan';
+import { isKeyError, phoneLoop, phoneNotes, phonePing, phonePreviews, phoneState, phoneTasks, phoneUpload, QR_TYPE, READ_PCB_TASK, retry as lanRetry, sendFailText, sendOp, opClock, type FocusState, type LanNote, type LanPreview, type LanTask, type LibState, type PickState, type SolderState } from '../lib/lan';
 import { decodePhotoQr, qrLabel, warmUpPhotoQr } from '../lib/photoQr';
+import { LangSwitch } from './LangSwitch';
+import { errText, t } from '../lib/i18n';
 
 interface Upload {
   id: number;
@@ -257,7 +259,7 @@ export function MobilePage({ k }: { k: string }) {
         } catch (e) {
           patch(next.id, {
             state: 'error',
-            error: e instanceof Error ? e.message : String(e),
+            error: errText(e),
           });
         }
       }
@@ -355,7 +357,7 @@ export function MobilePage({ k }: { k: string }) {
   else if (!sheetId || sheetSnap.current?.id !== sheetId) sheetSnap.current = null;
   const sheetTask = sheetSnap.current;
   const sheetUp = sheetTask ? uploads.find((u) => u.task === sheetTask.id && u.qr) : undefined;
-  const sheetNote = sheetUp && (sheetUp.state === 'error' ? { text: `没发出去：${sheetUp.error}`, tone: 'err' as const } : noteOf(sheetUp.seq));
+  const sheetNote = sheetUp && (sheetUp.state === 'error' ? { text: t('没发出去：{err}', { err: sheetUp.error ?? '' }), tone: 'err' as const } : noteOf(sheetUp.seq));
 
   /** 下一袋还没补的（从 id 之后往后找，绕一圈） */
   const nextPending = (id: string) => {
@@ -400,52 +402,58 @@ export function MobilePage({ k }: { k: string }) {
       setSheet({
         kind: 'fail',
         other: false,
-        error: e instanceof Error ? e.message : String(e),
+        error: errText(e),
       });
     }
   };
 
   const status = linkErr
-    ? linkErr.includes('口令')
-      ? { tone: 'err', short: '要重新扫码', long: `${linkErr}。` }
+    ? isKeyError(linkErr)
+      ? { tone: 'err', short: t('要重新扫码'), long: t('{err}。', { err: t(linkErr) }) }
       : {
           tone: 'err',
-          short: '连不上电脑',
-          long: `连不上电脑：${linkErr}。确认手机还连着和电脑同一个 Wi-Fi，电脑开着。`,
+          short: t('连不上电脑'),
+          long: t('连不上电脑：{err}。确认手机还连着和电脑同一个 Wi-Fi，电脑开着。', { err: t(linkErr) }),
         }
     : online === null
-      ? { tone: 'warn', short: '正在连接…', long: '' }
+      ? { tone: 'warn', short: t('正在连接…'), long: '' }
       : online
-        ? { tone: 'ok', short: '已连上电脑', long: '' }
+        ? { tone: 'ok', short: t('已连上电脑'), long: '' }
         : {
             tone: 'warn',
-            short: '电脑页面没开',
-            long: '已连上助手，但电脑上的 BagScan 页面没开着。照片会先存着，打开后自动取走。',
+            short: t('电脑页面没开'),
+            long: t('已连上助手，但电脑上的 BagScan 页面没开着。照片会先存着，打开后自动取走。'),
           };
 
   const total = solder?.progress.total ?? 0;
   const doneN = solder?.progress.done ?? 0;
   const hasBoard = !!solder?.boardRev;
   const pc = solder?.pc;
-  const en = pc?.edaName || '嘉立创';
+  const en = pc?.edaName || t('嘉立创');
   /** 已经发出去、电脑还没开始读（电脑页面在后台时要等它下一次取消息） */
   const readWaiting = readAt > 0 && !pc?.busy && Date.now() - readAt < 6000;
-  const readBusy = pc?.busy ?? (readWaiting ? '已发给电脑，等它开始读…' : null);
+  const readBusy = pc?.busy ?? (readWaiting ? t('已发给电脑，等它开始读…') : null);
   const readErr = readAt > 0 && !readBusy ? pc?.error : null;
   const readPcb = () => {
     if (readBusy) return;
     const doc = pc?.doc;
     if (doc && !doc.isPcb) {
-      alert(`电脑上 ${en} 当前打开的不是 PCB。先在电脑上切到要焊的那块板的 PCB 页面，再点读取。`);
+      alert(t('电脑上 {eda} 当前打开的不是 PCB。先在电脑上切到要焊的那块板的 PCB 页面，再点读取。', { eda: en }));
       return;
     }
-    const target = doc?.board ? `“${doc.board}”` : '当前打开的 PCB';
-    const other = hasBoard && doc?.board && solder?.boardName && doc.board !== solder.boardName;
+    const board = doc?.board;
+    const other = hasBoard && board && solder?.boardName && board !== solder.boardName;
     const msg = !hasBoard
-      ? `读取电脑上 ${en} 当前打开的板子${target}？`
+      ? board
+        ? t('读取电脑上 {eda} 当前打开的板子“{board}”？', { eda: en, board })
+        : t('读取电脑上 {eda} 当前打开的 PCB？', { eda: en })
       : other
-        ? `电脑上 ${en} 当前打开的是${target}，和手机上的“${solder?.boardName}”不是同一块。\n读取后换成它；原来那块的焊接进度会保存，换回来时恢复。`
-        : `重新读取电脑上 ${en} 当前打开的${target}？\n焊接进度和人工确认会保留，只去掉板子上已经没有的位号。`;
+        ? t('电脑上 {eda} 当前打开的是“{board}”，和手机上的“{cur}”不是同一块。', { eda: en, board, cur: solder?.boardName ?? '' }) +
+          '\n' +
+          t('读取后换成它；原来那块的焊接进度会保存，换回来时恢复。')
+        : (board ? t('重新读取电脑上 {eda} 当前打开的“{board}”？', { eda: en, board }) : t('重新读取电脑上 {eda} 当前打开的 PCB？', { eda: en })) +
+          '\n' +
+          t('焊接进度和人工确认会保留，只去掉板子上已经没有的位号。');
     if (!confirm(msg)) return;
     readAtRef.current = Date.now();
     setReadAt(Date.now());
@@ -484,22 +492,27 @@ export function MobilePage({ k }: { k: string }) {
   const adoptAll = () => {
     const rs = pick?.reviews ?? [];
     const subs = rs.filter((g) => g.cands[0]?.substitute).length;
-    if (!rs.length || !confirm(`${rs.length} 组都用推荐的料袋？${subs ? `\n其中 ${subs} 组是替代料（参数相近但不完全一样），建议先点开看一眼。` : ''}\n之后可以逐组撤销。`)) return;
+    const msg =
+      t('{n} 组都用推荐的料袋？', { n: rs.length }) +
+      (subs ? '\n' + t('其中 {n} 组是替代料（参数相近但不完全一样），建议先点开看一眼。', { n: subs }) : '') +
+      '\n' +
+      t('之后可以逐组撤销。');
+    if (!rs.length || !confirm(msg)) return;
     sendOp(k, {
       op: 'match',
       items: rs.filter((g) => g.cands[0]).map((g) => ({ refs: g.refs.map((r) => r.ref), bag: g.cands[0].bag, substitute: g.cands[0].substitute, note: g.cands[0].reason })),
-    }).catch(() => alert('没发出去，确认手机还连着电脑再试一次'));
+    }).catch(() => alert(t('没发出去，确认手机还连着电脑再试一次')));
   };
   const resetSolder = () => {
-    if (!confirm('清空这块板子的焊接进度（已取、已焊的勾选全部去掉）？\n料袋库和匹配不受影响。')) return;
-    sendOp(k, { op: 'resetSolder' }).catch(() => alert('没发出去，确认手机还连着电脑再试一次'));
+    if (!confirm(t('清空这块板子的焊接进度（已取、已焊的勾选全部去掉）？') + '\n' + t('料袋库和匹配不受影响。'))) return;
+    sendOp(k, { op: 'resetSolder' }).catch(() => alert(t('没发出去，确认手机还连着电脑再试一次')));
   };
 
   const feed = (uploads.length > 0 || general.length > 0) && (
     <section class="m-card m-feed">
       <h3>
-        发给电脑的
-        {uploads.length > 0 && <span class={`m-count${upErr ? ' is-err' : ''}`}>{upErr ? '有失败的' : upBusy ? '发送中…' : `${sentN} 张`}</span>}
+        {t('发给电脑的')}
+        {uploads.length > 0 && <span class={`m-count${upErr ? ' is-err' : ''}`}>{upErr ? t('有失败的') : upBusy ? t('发送中…') : t('{n} 张', { n: sentN })}</span>}
       </h3>
       {general.map((n) => (
         <div key={n.n} class={`m-note ${n.tone ? `is-${n.tone}` : ''}`}>
@@ -520,17 +533,17 @@ export function MobilePage({ k }: { k: string }) {
                   </span>
                 )}
                 <div>
-                  <div class="m-sub">{u.qr ? `扫码：${u.taskTitle}` : u.taskTitle ? `补拍：${u.taskTitle}` : u.name}</div>
+                  <div class="m-sub">{u.qr ? t('扫码：{title}', { title: u.taskTitle ?? '' }) : u.taskTitle ? t('补拍：{title}', { title: u.taskTitle }) : u.name}</div>
                   {u.state === 'uploading' || u.state === 'queued' ? (
                     <progress max={1} value={u.progress} />
                   ) : u.state === 'error' ? (
                     <div class="m-note is-err">
-                      发送失败：{u.error} <button onClick={() => retry(u)}>重试</button>
+                      {t('发送失败：{err}', { err: u.error ?? '' })} <button onClick={() => retry(u)}>{t('重试')}</button>
                     </div>
                   ) : n ? (
                     <div class={`m-note ${n.tone ? `is-${n.tone}` : ''}`}>{n.text}</div>
                   ) : (
-                    <div class="m-note">已发送，电脑正在处理…</div>
+                    <div class="m-note">{t('已发送，电脑正在处理…')}</div>
                   )}
                 </div>
               </li>
@@ -580,15 +593,16 @@ export function MobilePage({ k }: { k: string }) {
           <Logo size={32} />
           <div class="m-hero-t">
             <b>BagScan</b>
-            <span>{mode ? MODES[mode].name : '手机端'}</span>
+            <span>{mode ? t(MODES[mode].name) : t('手机端')}</span>
           </div>
           {pill}
+          <LangSwitch class="on-dark" />
         </div>
         {mode && (
-          <div class="m-mode" role="tablist" aria-label="手机怎么用">
+          <div class="m-mode" role="tablist" aria-label={t('手机怎么用')}>
             {(['pc', 'solo'] as const).map((m) => (
               <button key={m} role="tab" aria-selected={mode === m} class={mode === m ? 'is-on' : ''} onClick={() => setMode(m)}>
-                <Icon name={MODES[m].icon} size={14} /> {MODES[m].name}
+                <Icon name={MODES[m].icon} size={14} /> {t(MODES[m].name)}
               </button>
             ))}
           </div>
@@ -598,10 +612,10 @@ export function MobilePage({ k }: { k: string }) {
             <>
               <div class="m-hb-name">
                 <Icon name="board" size={15} />
-                <b>{solder?.boardName ?? '电脑上的板子'}</b>
+                <b>{solder?.boardName ?? t('电脑上的板子')}</b>
                 {pc?.eda && !readBusy && (
-                  <button class="m-hb-read" onClick={readPcb} title={`读取电脑上 ${en} 当前打开的 PCB`}>
-                    <Icon name="refresh" size={13} /> 读取
+                  <button class="m-hb-read" onClick={readPcb} title={t('读取电脑上 {eda} 当前打开的 PCB', { eda: en })}>
+                    <Icon name="refresh" size={13} /> {t('读取')}
                   </button>
                 )}
               </div>
@@ -617,7 +631,7 @@ export function MobilePage({ k }: { k: string }) {
                     <i style={{ width: `${Math.round((doneN / total) * 100)}%` }} />
                   </span>
                   <span class="m-hb-num">
-                    <b>{doneN}</b>/{total} 已焊
+                    <b>{doneN}</b>/{total} {t('已焊')}
                   </span>
                 </div>
               )}
@@ -626,7 +640,7 @@ export function MobilePage({ k }: { k: string }) {
             <>
               <div class="m-hb-name is-empty">
                 <Icon name="board" size={15} />
-                <span>{pc?.eda ? '电脑上还没导入板子' : '电脑上还没导入板子，请在电脑上导入'}</span>
+                <span>{pc?.eda ? t('电脑上还没导入板子') : t('电脑上还没导入板子，请在电脑上导入')}</span>
               </div>
               {pc?.eda &&
                 (readBusy ? (
@@ -635,7 +649,7 @@ export function MobilePage({ k }: { k: string }) {
                   </div>
                 ) : (
                   <button class="m-hb-load" onClick={readPcb}>
-                    <Icon name="board" size={16} /> 读取电脑上 {en} 打开的 PCB
+                    <Icon name="board" size={16} /> {t('读取电脑上 {eda} 打开的 PCB', { eda: en })}
                   </button>
                 ))}
               {readErr && <div class="m-hb-err">{readErr}</div>}
@@ -665,12 +679,12 @@ export function MobilePage({ k }: { k: string }) {
       ) : (
         <>
           {/* 和电脑上一样的两个工具：料在料盒里 → 扫码焊接；新到一整单 → 照片找料 */}
-          <nav class="m-tool" role="tablist" aria-label="工具">
+          <nav class="m-tool" role="tablist" aria-label={t('工具')}>
             <button role="tab" aria-selected={tool === 'scan'} class={tool === 'scan' ? 'is-on' : ''} onClick={() => pickTool('scan')}>
-              <Icon name="scan" size={16} /> 扫码焊接
+              <Icon name="scan" size={16} /> {t('扫码焊接')}
             </button>
             <button role="tab" aria-selected={tool === 'photo'} class={tool === 'photo' ? 'is-on' : ''} onClick={() => pickTool('photo')}>
-              <Icon name="photo" size={16} /> 照片找料
+              <Icon name="photo" size={16} /> {t('照片找料')}
             </button>
           </nav>
           {tool === 'scan' ? (
@@ -705,25 +719,28 @@ export function MobilePage({ k }: { k: string }) {
       )}
 
       {steps && (
-        <nav class="m-tabs" aria-label="照片找料的三步">
+        <nav class="m-tabs" aria-label={t('照片找料的三步')}>
           <button class={tab === 'lib' ? 'is-on' : ''} onClick={() => pickTab('lib')}>
             <Icon name="photo" size={21} />
             <span>
-              <i class="m-tab-n">1</i>拍照建库
+              <i class="m-tab-n">1</i>
+              {t('拍照建库')}
             </span>
             {pending.length > 0 && <i class="m-badge is-warn">{pending.length}</i>}
           </button>
           <button class={tab === 'match' ? 'is-on' : ''} onClick={() => pickTab('match')}>
             <Icon name="columns" size={21} />
             <span>
-              <i class="m-tab-n">2</i>核对匹配
+              <i class="m-tab-n">2</i>
+              {t('核对匹配')}
             </span>
             {reviewN > 0 ? <i class="m-badge is-warn">{reviewN}</i> : missN > 0 ? <i class="m-badge is-dot" /> : null}
           </button>
           <button class={tab === 'pick' ? 'is-on' : ''} onClick={() => pickTab('pick')}>
             <Icon name="target" size={21} />
             <span>
-              <i class="m-tab-n">3</i>取料焊接
+              <i class="m-tab-n">3</i>
+              {t('取料焊接')}
             </span>
             {pickLeft > 0 && <i class="m-badge">{pickLeft}</i>}
           </button>
@@ -734,43 +751,43 @@ export function MobilePage({ k }: { k: string }) {
         <div class="ts tl">
           <header class="ts-head">
             <div class="ts-t">
-              <span>补拍标签</span>
-              <b>{pending.length ? `还有 ${pending.length} 袋没补` : '都补好了'}</b>
+              <span>{t('补拍标签')}</span>
+              <b>{pending.length ? t('还有 {n} 袋没补', { n: pending.length }) : t('都补好了')}</b>
             </div>
-            <button class="ts-x" aria-label="关闭" onClick={() => setListOpen(false)}>
+            <button class="ts-x" aria-label={t('关闭')} onClick={() => setListOpen(false)}>
               <Icon name="x" size={20} />
             </button>
           </header>
           <div class="ts-body">
             <RetakeAnim />
             <ul class="m-tasks">
-              {[...pending, ...tasks.filter((t) => sentTasks.has(t.id))].map((t) => {
-                const pv = t.photo ? previews[t.photo] : undefined;
-                const done = sentTasks.has(t.id);
+              {[...pending, ...tasks.filter((x) => sentTasks.has(x.id))].map((task) => {
+                const pv = task.photo ? previews[task.photo] : undefined;
+                const done = sentTasks.has(task.id);
                 return (
-                  <li key={t.id} class={done ? 'is-sent' : ''}>
+                  <li key={task.id} class={done ? 'is-sent' : ''}>
                     <div class="m-task-map">
                       {pv ? (
-                        <PhotoLocator preview={pv} box={t.box} onClick={() => setView(t)} />
-                      ) : t.thumb ? (
-                        <img class="m-task-solo" src={t.thumb} alt="" />
+                        <PhotoLocator preview={pv} box={task.box} onClick={() => setView(task)} />
+                      ) : task.thumb ? (
+                        <img class="m-task-solo" src={task.thumb} alt="" />
                       ) : null}
-                      {pv && t.thumb && <img class="m-task-thumb" src={t.thumb} alt="" onClick={() => setView(t)} />}
+                      {pv && task.thumb && <img class="m-task-thumb" src={task.thumb} alt="" onClick={() => setView(task)} />}
                       {pv && (
-                        <button class="m-task-zoom" onClick={() => setView(t)} aria-label="放大看">
+                        <button class="m-task-zoom" onClick={() => setView(task)} aria-label={t('放大看')}>
                           <Icon name="search" size={15} />
                         </button>
                       )}
                     </div>
                     <div class="m-task-body">
-                      <b>{t.title}</b>
+                      <b>{task.title}</b>
                       {done ? (
-                        <button class="m-task-btn" onClick={() => openSheet(t)}>
-                          <Icon name="check" size={15} /> 已补 · 重拍
+                        <button class="m-task-btn" onClick={() => openSheet(task)}>
+                          <Icon name="check" size={15} /> {t('已补 · 重拍')}
                         </button>
                       ) : (
-                        <button class="m-task-btn primary" onClick={() => openSheet(t)}>
-                          <Icon name="camera" size={15} /> {rejectedTasks.has(t.id) ? '没补上 · 再拍' : '补拍'}
+                        <button class="m-task-btn primary" onClick={() => openSheet(task)}>
+                          <Icon name="camera" size={15} /> {rejectedTasks.has(task.id) ? t('没补上 · 再拍') : t('补拍')}
                         </button>
                       )}
                     </div>
@@ -814,7 +831,7 @@ export function MobilePage({ k }: { k: string }) {
                     [f],
                   );
                   lastShot.current = null;
-                  setSheet({ kind: 'ok', label: '照片已发给电脑识别' });
+                  setSheet({ kind: 'ok', label: t('照片已发给电脑识别') });
                 }
               : undefined
           }
@@ -824,10 +841,10 @@ export function MobilePage({ k }: { k: string }) {
             setSheet({ kind: 'ok', label: code });
           }}
           onNoLabel={() => {
-            const t = sheetTask;
+            const task = sheetTask;
             setSheet({ kind: 'decoding' });
-            lanRetry(() => sendOp(k, { op: 'noLabel', task: t.id }))
-              .then(() => setSheet({ kind: 'ok', label: '没有立创标签：电脑上已加成手动料袋，记得在电脑上填规格和封装' }))
+            lanRetry(() => sendOp(k, { op: 'noLabel', task: task.id }))
+              .then(() => setSheet({ kind: 'ok', label: t('没有立创标签：电脑上已加成手动料袋，记得在电脑上填规格和封装') }))
               .catch((e) => setSheet({ kind: 'fail', other: false, error: sendFailText(e) }));
           }}
           onView={() => setView(sheetTask)}
@@ -872,14 +889,14 @@ export function MobilePage({ k }: { k: string }) {
         <div class={`m-burst${steps ? ' over-tabs' : ''}`} role="status">
           <img src={burst.thumb} alt="" />
           <span class="m-burst-t">
-            <b>已拍 {burst.n} 张</b>
-            <small>{upErr ? '有张没发出去' : upBusy ? '正在发给电脑…' : '都发给电脑了'}</small>
+            <b>{t('已拍 {n} 张', { n: burst.n })}</b>
+            <small>{upErr ? t('有张没发出去') : upBusy ? t('正在发给电脑…') : t('都发给电脑了')}</small>
           </span>
           <button class="m-burst-done" onClick={endBurst}>
-            拍完了
+            {t('拍完了')}
           </button>
           <button class="m-burst-go" onClick={shootBags}>
-            <Icon name="camera" size={18} /> 再拍一张
+            <Icon name="camera" size={18} /> {t('再拍一张')}
           </button>
         </div>
       )}

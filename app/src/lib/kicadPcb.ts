@@ -5,6 +5,7 @@
 import type { Board, Box, Component, Pad } from '@schema/types';
 import { child, children, head, num, parseSexpr, str, type SNode } from './sexpr';
 import { uniqueRefs } from './refs';
+import { t } from './i18n';
 
 const LCSC_KEYS = ['lcsc', 'lcsc part', 'lcsc part #', 'lcsc#', 'jlcpcb part #', 'jlc', 'supplier part', 'c-number'];
 const MPN_KEYS = ['mpn', 'manufacturer_part_number', 'manufacturer part number', 'mfr part', 'mfr. part #', 'part number', 'pn'];
@@ -12,13 +13,13 @@ const CORE_PROPS = new Set(['Reference', 'Value', 'Footprint', 'Datasheet', 'Des
 
 export function kicadPcbToBoard(text: string, fileName?: string): Board {
   const root = parseSexpr(text);
-  if (head(root) !== 'kicad_pcb') throw new Error('不是 KiCad PCB 文件（.kicad_pcb）');
+  if (head(root) !== 'kicad_pcb') throw new Error(t('不是 KiCad PCB 文件（.kicad_pcb）'));
   const gen = str(child(root, 'generator_version')?.[1]);
 
   // 板框
   const segs = edgeSegments(root as SNode[]);
   const pts = segs.flat();
-  if (!pts.length) throw new Error('板子没有 Edge.Cuts 板框');
+  if (!pts.length) throw new Error(t('板子没有 Edge.Cuts 板框'));
   const ox = Math.min(...pts.map((p) => p[0]));
   const oy = Math.min(...pts.map((p) => p[1]));
   const w = Math.max(...pts.map((p) => p[0])) - ox;

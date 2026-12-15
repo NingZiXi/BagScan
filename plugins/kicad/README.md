@@ -7,11 +7,13 @@
 1. 在 [GitHub Releases](https://github.com/NingZiXi/BagScan/releases/latest) 下载 `bagscan-kicad_v版本号.zip`，再下载 [BagScanHelper.exe](https://github.com/NingZiXi/BagScan/releases/latest/download/BagScanHelper.exe) 双击安装助手。
 2. KiCad 里点“工具 → 扩展内容管理器 → 从文件安装…”，选下载的 zip。
 3. “设置 → 偏好设置 → 插件”里勾选“启用 KiCad API”。**没勾选时工具栏上不会出现 BagScan 按钮。**
-4. 打开 PCB 编辑器，工具栏上多一个 BagScan 按钮（第一次 KiCad 要先建 Python 环境，按钮可能过十几秒才出来；没出来就重开一次 PCB 编辑器）。点它，浏览器里打开料袋助手。
+4. 打开 PCB 编辑器，工具栏上多一个 BagScan 按钮（第一次 KiCad 要先建 Python 环境，按钮可能过十几秒才出来；没出来就重开一次 PCB 编辑器）。点它，弹出“BagScan 料袋助手”窗口。
 
 安装包里已经带了 kicad-python 和它的依赖，装的时候不用联网下载。
 
 **工具栏上没有 BagScan 按钮？** 先看“设置 → 偏好设置 → 插件”里有没有勾选“启用 KiCad API”（没勾选时 KiCad 不显示任何这类插件的按钮），勾上后重开 PCB 编辑器。刚装完也可能要等十几秒。
+
+**点了按钮提示“连不上 KiCad”？** 多半是同时开过两个 KiCad（比如单独开了一个 PCB 编辑器，又开了 KiCad 主程序）：Windows 上只有最先打开的那个 KiCad 有插件接口，后打开的连不上，先打开的关掉后也不会恢复。把 KiCad 全部关掉，只打开一个再点。
 
 点了按钮会提示的情况：没装 BagScan 助手（点“确定”打开下载页）、助手版本太旧（会写出现在装的版本）、连不上 KiCad。
 
@@ -21,10 +23,12 @@
 
 基于 IPC API 和 [kicad-python](https://pypi.org/project/kicad-python/)（kipy ≥ 0.7），不使用将在 KiCad 11 移除的 SWIG `pcbnew`。
 
-KiCad 的插件不能嵌网页面板，所以 BagScan 页面在浏览器里打开，由 BagScan 助手（`helper/`，端口 5190）提供，地址是 `http://127.0.0.1:5190/?host=kicad`。插件只做一件事：在 KiCad 里常驻一个小进程（“桥”），替页面在 KiCad 里做事。
+KiCad 的新式插件没法往编辑器里加面板，所以 BagScan 页面在插件自己的窗口里打开：KiCad 10 的 Windows 版自带 wxPython，用它的 WebView2（Edge 内核，Windows 10/11 自带）显示网页，不用往安装包里加东西。页面由 BagScan 助手（`helper/`，端口 5190）提供，地址是 `http://127.0.0.1:5190/?host=kicad`。用不了窗口时（别的系统、KiCad 换了 Python、没有 WebView2）退回浏览器打开。
+
+窗口里的页面数据（料袋库、照片、进度）存在 `%LOCALAPPDATA%\BagScan\kicad-webview`，和浏览器里的不通：1.0.4 在浏览器里用过 KiCad 版的，在浏览器里“备份”，再到窗口里“恢复”。窗口开着时再点按钮，把窗口提到前面；KiCad 关掉后窗口跟着关（看 KiCad 的接口管道还在不在，几秒内发现）；页面里的外部链接用浏览器打开。插件只做一件事：在 KiCad 里常驻一个小进程（“桥”），替页面在 KiCad 里做事。
 
 ```
-浏览器里的 BagScan 页面 ──POST /api/kicad/call──▶ BagScan 助手 ◀──长轮询 /api/kicad/next── 桥（本目录）──IPC API──▶ KiCad
+BagScan 窗口里的页面 ──POST /api/kicad/call──▶ BagScan 助手 ◀──长轮询 /api/kicad/next── 桥（本目录）──IPC API──▶ KiCad
 ```
 
 协议见 [helper/kicad.go](../../helper/kicad.go)；页面这边见 [app/src/lib/host.ts](../../app/src/lib/host.ts)。
@@ -34,7 +38,7 @@ KiCad 的插件不能嵌网页面板，所以 BagScan 页面在浏览器里打�
 | 文件 | 作用 |
 |---|---|
 | `plugin.json` | KiCad IPC 插件描述：PCB 编辑器工具栏上一个 BagScan 按钮 |
-| `bagscan_bridge.py` | 按钮运行的脚本：拉起助手 → 登记成桥 → 打开浏览器 → 常驻处理请求 |
+| `bagscan_bridge.py` | 按钮运行的脚本：拉起助手 → 登记成桥 → 打开窗口（不行就用浏览器） → 常驻处理请求 |
 | `glb2obj.py` | 把 `kicad-cli` 导出的 GLB 转成页面认的 OBJ + MTL（只用标准库） |
 | `requirements.txt` | 开发时用：KiCad 建虚拟环境时装这些。发布包里换成一个不用下载的版本（见 `build.py`） |
 | `icons/` | 工具栏图标；`bagscan-64.png` 是扩展内容管理器里显示的图标 |

@@ -1,4 +1,5 @@
 // 保存文件：嘉立创面板里用 EDA 的保存接口（iframe 里 <a download> 常常没反应），网页里用 <a download>
+import { t } from './i18n';
 import { inEda } from './jlceda';
 
 declare const eda: any; // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -24,6 +25,6 @@ export const canSaveHelper = () => inEda();
 /** 把助手安装程序存到电脑上（弹 EDA 的保存对话框） */
 export async function saveHelperInstaller(): Promise<void> {
   const f: File | undefined = await eda.sys_FileSystem.getExtensionFile(HELPER_IN_PLUGIN);
-  if (!f) throw new Error('插件包里没有找到助手安装程序，请重新安装插件');
-  await eda.sys_FileSystem.saveFile(f, 'BagScan助手安装程序.exe');
+  if (!f) throw new Error(t('插件包里没有找到助手安装程序，请重新安装插件'));
+  await eda.sys_FileSystem.saveFile(f, t('BagScan助手安装程序.exe'));
 }

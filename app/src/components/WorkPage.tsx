@@ -12,6 +12,7 @@ import { Icon } from './Icon';
 import { saveBlob } from '../lib/saveFile';
 import { PhotoView } from './PhotoView';
 import { ask, toast } from './Dialogs';
+import { t } from '../lib/i18n';
 
 interface Props {
   inv: Inventory;
@@ -32,7 +33,7 @@ interface Props {
 type Mode = 'pick' | 'solder';
 type Layout = 'both' | 'photo' | 'board';
 
-const STATUS_TEXT = { review: '待确认', missing: '缺料' } as const;
+const STATUS_TEXT = { review: '待确认', missing: '缺料' } as const; // i18n-ignore
 const pref = <T extends string>(k: string, def: T): T => (localStorage.getItem(`bagscan.${k}`) as T) || def;
 
 /**
@@ -161,12 +162,12 @@ export function WorkPage({ inv, board, art, session, urls, onSession, onGoMatch,
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      const t = e.target as HTMLElement;
-      if (t.tagName === 'INPUT' || t.tagName === 'SELECT' || t.tagName === 'TEXTAREA') return;
+      const el = e.target as HTMLElement;
+      if (el.tagName === 'INPUT' || el.tagName === 'SELECT' || el.tagName === 'TEXTAREA') return;
       // 有弹窗（清除确认、连接手机……）时快捷键不能在背后生效
       if (document.querySelector('.modal-back')) return;
       // 焦点在按钮 / 链接上时，回车和空格留给它自己（键盘用户要能按按钮）
-      if ((e.key === ' ' || e.key === 'Enter') && t.closest('button, a, [role=dialog]')) return;
+      if ((e.key === ' ' || e.key === 'Enter') && el.closest('button, a, [role=dialog]')) return;
       if (e.key === ' ' || e.key === 'Enter') {
         e.preventDefault();
         doneAndNext();
@@ -183,14 +184,15 @@ export function WorkPage({ inv, board, art, session, urls, onSession, onGoMatch,
     return () => window.removeEventListener('keydown', onKey);
   });
 
-  if (!board) return <div class="placeholder">先回首页导入要焊的板子</div>;
-  if (!allGroups.length) return <div class="placeholder">这块板没有需要焊的位号</div>;
+  if (!board) return <div class="placeholder">{t('先回首页导入要焊的板子')}</div>;
+  if (!allGroups.length) return <div class="placeholder">{t('这块板没有需要焊的位号')}</div>;
 
   const bagGroups = groups.filter((x) => x.bag);
   const pickDone = bagGroups.filter((x) => picked.has(x.bag!.id)).length;
   const refTotal = groups.reduce((n, x) => n + x.comps.length, 0);
   const refDone = groups.reduce((n, x) => n + x.comps.filter((c) => soldered.has(c.ref)).length, 0);
-  const pending = matches.filter((m) => m.status === 'review' || m.status === 'missing');
+  const nReview = matches.filter((m) => m.status === 'review').length;
+  const nMissing = matches.filter((m) => m.status === 'missing').length;
   const allDone = mode === 'pick' ? groups.every((x) => isDone(x)) : refDone === refTotal;
 
   const labels = Object.fromEntries(lines.map((l) => [l.bag.id, shortRefs(l.refs.map((r) => r.ref))]));
@@ -206,53 +208,50 @@ export function WorkPage({ inv, board, art, session, urls, onSession, onGoMatch,
         <div class="pick-head">
           <div class="seg">
             <button class={mode === 'pick' ? 'is-on' : ''} onClick={() => setMode('pick')}>
-              取料 <span class="n">{pickDone}/{bagGroups.length}</span>
+              {t('取料')} <span class="n">{pickDone}/{bagGroups.length}</span>
             </button>
             <button class={mode === 'solder' ? 'is-on' : ''} onClick={() => setMode('solder')}>
-              焊接 <span class="n">{refDone}/{refTotal}</span>
+              {t('焊接')} <span class="n">{refDone}/{refTotal}</span>
             </button>
           </div>
           {twoSided && (
-            <div class="seg seg-sm side-filter" title="先焊完一面再翻板：只列这一面的位号，“焊好了”也只勾这一面">
+            <div class="seg seg-sm side-filter" title={t('先焊完一面再翻板：只列这一面的位号，“焊好了”也只勾这一面')}>
               <button class={sideFilter === 'all' ? 'is-on' : ''} onClick={() => setSideFilter('all')}>
-                全部
+                {t('全部')}
               </button>
               <button class={sideFilter === 'top' ? 'is-on' : ''} onClick={() => setSideFilter('top')}>
-                顶面 <span class="n">{sideCount.top}</span>
+                {t('顶面')} <span class="n">{sideCount.top}</span>
               </button>
               <button class={sideFilter === 'bottom' ? 'is-on' : ''} onClick={() => setSideFilter('bottom')}>
-                底面 <span class="n">{sideCount.bottom}</span>
+                {t('底面')} <span class="n">{sideCount.bottom}</span>
               </button>
             </div>
           )}
           <progress max={mode === 'pick' ? bagGroups.length : refTotal} value={mode === 'pick' ? pickDone : refDone} />
-          {pending.length > 0 && (
+          {nReview + nMissing > 0 && (
             <div class="pick-warn">
               <Icon name="alert" size={14} />
               <span class="grow">
-                {[
-                  [pending.filter((m) => m.status === 'review').length, '个位号待确认'],
-                  [pending.filter((m) => m.status === 'missing').length, '个缺料'],
-                ]
-                  .filter(([n]) => n)
-                  .map(([n, t]) => `${n} ${t}`)
-                  .join('、')}
-                （列在最后）
+                {[nReview ? t('{n} 个位号待确认', { n: nReview }) : '', nMissing ? t('{n} 个缺料', { n: nMissing }) : ''].filter(Boolean).join(t('、'))}
+                {t('（列在最后）')}
               </span>
-              <button onClick={onGoMatch}>去处理</button>
+              <button onClick={onGoMatch}>{t('去处理')}</button>
             </div>
           )}
           {mode === 'pick' && !bagGroups.length ? (
             <div class="pick-empty">
-              还没有位号对上料袋。先去<b>拍照建库</b>、<b>核对匹配</b>
-              ；不拍照也可以切到“焊接”按位号焊。
+              {t('还没有位号对上料袋。先去')}
+              <b>{t('拍照建库')}</b>
+              {t('、')}
+              <b>{t('核对匹配')}</b>
+              {t('；不拍照也可以切到“焊接”按位号焊。')}
             </div>
           ) : (
             <div class="btns">
               {allDone ? (
                 <div class="pick-done">
                   <Icon name="check" size={14} />
-                  <span class="grow">{mode === 'pick' ? `${bagGroups.length} 袋全部取完` : `${refTotal} 个位号全部焊完`}</span>
+                  <span class="grow">{mode === 'pick' ? t('{n} 袋全部取完', { n: bagGroups.length }) : t('{n} 个位号全部焊完', { n: refTotal })}</span>
                   {mode === 'pick' && refDone < refTotal && (
                     <button
                       class="primary sm"
@@ -262,13 +261,13 @@ export function WorkPage({ inv, board, art, session, urls, onSession, onGoMatch,
                         if (i >= 0) setCur(i);
                       }}
                     >
-                      开始焊接 <Icon name="next" size={14} />
+                      {t('开始焊接')} <Icon name="next" size={14} />
                     </button>
                   )}
                 </div>
               ) : (
                 <button class="primary" onClick={doneAndNext} disabled={!g}>
-                  {mode === 'pick' ? (g && !g.bag ? '焊好了' : '取好了，焊好了') : g && groupDone(g, soldered) ? '下一组' : '这组焊好了，下一组'}
+                  {mode === 'pick' ? (g && !g.bag ? t('焊好了') : t('取好了，焊好了')) : g && groupDone(g, soldered) ? t('下一组') : t('这组焊好了，下一组')}
                   <Icon name="next" size={14} />
                 </button>
               )}
@@ -276,16 +275,22 @@ export function WorkPage({ inv, board, art, session, urls, onSession, onGoMatch,
                 <button
                   class={`sm${skipped.has(g.key) ? ' is-on' : ''}`}
                   onClick={toggleSkip}
-                  title={skipped.has(g.key) ? '这组已经排到最后了，点一下放回原来的位置' : '这组先不焊，排到最后去（快捷键 S）'}
+                  title={skipped.has(g.key) ? t('这组已经排到最后了，点一下放回原来的位置') : t('这组先不焊，排到最后去（快捷键 S）')}
                 >
-                  {skipped.has(g.key) ? '取消跳过' : '跳过'}
+                  {skipped.has(g.key) ? t('取消跳过') : t('跳过')}
                 </button>
               )}
               <button
                 class="icon-btn"
-                title={mode === 'pick' ? '清除所有“已取”勾选' : '清除所有“已焊”勾选'}
+                title={mode === 'pick' ? t('清除所有“已取”勾选') : t('清除所有“已焊”勾选')}
                 onClick={async () => {
-                  if (!(await ask({ title: mode === 'pick' ? '清除所有“已取”勾选？' : '清除所有“已焊”勾选？', body: mode === 'pick' ? '“已取”勾选会全部去掉，不能撤销。' : '“已焊”进度和“扫码焊接”共用，会一起清空，不能撤销。', ok: '清除', danger: true }))) return;
+                  const ok = await ask({
+                    title: mode === 'pick' ? t('清除所有“已取”勾选？') : t('清除所有“已焊”勾选？'),
+                    body: mode === 'pick' ? t('“已取”勾选会全部去掉，不能撤销。') : t('“已焊”进度和“扫码焊接”共用，会一起清空，不能撤销。'),
+                    ok: t('清除'),
+                    danger: true,
+                  });
+                  if (!ok) return;
                   onSession(mode === 'pick' ? { ...session, picked: [] } : { ...session, soldered: [], skipped: [] });
                 }}
                 disabled={mode === 'pick' ? !pickDone : !refDone}
@@ -295,14 +300,14 @@ export function WorkPage({ inv, board, art, session, urls, onSession, onGoMatch,
               {mode === 'pick' && (
                 <button
                   class="icon-btn"
-                  title="导出取料单（CSV，Excel 可直接打开、打印）"
+                  title={t('导出取料单（CSV，Excel 可直接打开、打印）')}
                   onClick={() =>
                     saveBlob(
                       new Blob([pickCsv(lines, inv.photos)], {
                         type: 'text/csv',
                       }),
-                      `取料单-${board.name ?? 'board'}.csv`,
-                    ).catch((e) => toast(`导出失败：${e}`, 'err'))
+                      t('取料单-{name}.csv', { name: board.name ?? 'board' }),
+                    ).catch((e) => toast(t('导出失败：{err}', { err: String(e) }), 'err'))
                   }
                 >
                   <Icon name="download" />
@@ -311,12 +316,12 @@ export function WorkPage({ inv, board, art, session, urls, onSession, onGoMatch,
             </div>
           )}
           <span class="kbd">
-            <kbd>空格</kbd> {mode === 'pick' ? '取好了' : '焊好了'} <kbd>↑</kbd>
-            <kbd>↓</kbd> 切换 <kbd>S</kbd> 跳过 <kbd>F</kbd> 翻面 · 点位号单个勾选
+            <kbd>{t('空格')}</kbd> {mode === 'pick' ? t('取好了') : t('焊好了')} <kbd>↑</kbd>
+            <kbd>↓</kbd> {t('切换')} <kbd>S</kbd> {t('跳过')} <kbd>F</kbd> {t('翻面')} · {t('点位号单个勾选')}
           </span>
           {phoneOn && (
-            <span class="sync-note" title="在手机上换组、勾焊好，这里跟着变；这里换组，手机也跟着翻过去">
-              <Icon name="phone" size={13} /> 和手机同步：正在焊哪组、勾了哪些
+            <span class="sync-note" title={t('在手机上换组、勾焊好，这里跟着变；这里换组，手机也跟着翻过去')}>
+              <Icon name="phone" size={13} /> {t('和手机同步：正在焊哪组、勾了哪些')}
             </span>
           )}
         </div>
@@ -330,7 +335,7 @@ export function WorkPage({ inv, board, art, session, urls, onSession, onGoMatch,
             return [
               ph && (
                 <li key={`ph-${ph.id}`} class="p-photo">
-                  照片 {ph.name ?? ph.id}
+                  {t('照片 {name}', { name: ph.name ?? ph.id })}
                 </li>
               ),
               <li
@@ -354,7 +359,7 @@ export function WorkPage({ inv, board, art, session, urls, onSession, onGoMatch,
                       if (mode === 'pick' && x.bag) save(setPicked([x.bag.id], on), new Set(session.soldered));
                       else save(new Set(session.picked), setRefs(x.comps.map((c) => c.ref), on));
                     }}
-                    title={mode === 'pick' && x.bag ? '已取' : '这组全部已焊'}
+                    title={mode === 'pick' && x.bag ? t('已取') : t('这组全部已焊')}
                   />
                 }
                 <span class="p-name">
@@ -364,21 +369,21 @@ export function WorkPage({ inv, board, art, session, urls, onSession, onGoMatch,
                     </>
                   ) : (
                     <>
-                      {x.title} {x.part && <span class="muted">{x.part}</span>} <span class={`badge st-${x.status}`}>{STATUS_TEXT[x.status as 'review' | 'missing']}</span>
+                      {x.title} {x.part && <span class="muted">{x.part}</span>} <span class={`badge st-${x.status}`}>{t(STATUS_TEXT[x.status as 'review' | 'missing'])}</span>
                     </>
                   )}
-                  {skipped.has(x.key) && !done && <span class="badge st-skip">已跳过</span>}
+                  {skipped.has(x.key) && !done && <span class="badge st-skip">{t('已跳过')}</span>}
                 </span>
                 <span class={`p-need ${l?.short ? 'warn' : ''}`}>
-                  {mode === 'pick' ? (l ? `取 ${x.comps.length}${l.short ? `（袋内仅 ${x.bag!.qty}）` : ''}` : '') : `${nDone}/${x.comps.length}`}
-                  {mode === 'pick' && x.bag && picked.has(x.bag.id) && nDone > 0 ? ` · 焊 ${nDone}/${x.comps.length}` : ''}
+                  {mode === 'pick' ? (l ? t('取 {n}', { n: x.comps.length }) + (l.short ? t('（袋内仅 {qty}）', { qty: x.bag!.qty ?? 0 }) : '') : '') : `${nDone}/${x.comps.length}`}
+                  {mode === 'pick' && x.bag && picked.has(x.bag.id) && nDone > 0 ? ' · ' + t('焊 {done}/{total}', { done: nDone, total: x.comps.length }) : ''}
                 </span>
                 <span class="p-refs refs">
                   {x.comps.map((c) => (
                     <button
                       key={c.ref}
                       class={`ref-chip${soldered.has(c.ref) ? ' is-done' : ''}${c.layer === 'bottom' ? ' is-bottom' : ''}`}
-                      title={(c.layer === 'bottom' ? '底面 · ' : '') + (soldered.has(c.ref) ? '已焊，点击取消' : '点击标记已焊')}
+                      title={(c.layer === 'bottom' ? t('底面') + ' · ' : '') + (soldered.has(c.ref) ? t('已焊，点击取消') : t('点击标记已焊'))}
                       onClick={(e) => {
                         e.stopPropagation();
                         if (i !== cur) setCur(i);
@@ -402,30 +407,31 @@ export function WorkPage({ inv, board, art, session, urls, onSession, onGoMatch,
               <b>{g.bag ? g.bag.lcsc ?? g.bag.mpn : g.title}</b> {spec ? formatValue(spec) : g.part}
               {line && (
                 <>
-                  {' · 取 '}
-                  <b>{g.comps.length}</b> 颗{line.short && <span class="warn">（袋内仅 {g.bag!.qty}）</span>}
+                  {' · '}
+                  {t('取')} <b>{g.comps.length}</b> {t('颗')}
+                  {line.short && <span class="warn">{t('（袋内仅 {qty}）', { qty: g.bag!.qty ?? 0 })}</span>}
                 </>
               )}
-              {' · 焊 '}
-              {gDone}/{g.comps.length}
-              {g.comps.some((c) => c.layer === 'bottom') && g.comps.some((c) => c.layer === 'top') && <span class="muted">（两面都有）</span>}
+              {' · '}
+              {t('焊 {done}/{total}', { done: gDone, total: g.comps.length })}
+              {g.comps.some((c) => c.layer === 'bottom') && g.comps.some((c) => c.layer === 'top') && <span class="muted">{t('（两面都有）')}</span>}
             </span>
             <span class="work-refs">{g.comps.map((c) => c.ref).join(', ')}</span>
             {line?.refs.some((r) => r.substitute) && (
               <span class="warn">
                 <Icon name="alert" size={14} />
-                替代料：{line.refs.find((r) => r.substitute)?.reason}
+                {t('替代料：{reason}', { reason: line.refs.find((r) => r.substitute)?.reason ?? '' })}
               </span>
             )}
             <span class="seg seg-sm">
-              <button class={layout === 'photo' ? 'is-on' : ''} onClick={() => setLayout('photo')} title="只看照片">
-                <Icon name="photo" size={14} /> 照片
+              <button class={layout === 'photo' ? 'is-on' : ''} onClick={() => setLayout('photo')} title={t('只看照片')}>
+                <Icon name="photo" size={14} /> {t('照片')}
               </button>
-              <button class={layout === 'both' ? 'is-on' : ''} onClick={() => setLayout('both')} title="照片和板子并排">
-                <Icon name="columns" size={14} /> 对照
+              <button class={layout === 'both' ? 'is-on' : ''} onClick={() => setLayout('both')} title={t('照片和板子并排')}>
+                <Icon name="columns" size={14} /> {t('对照')}
               </button>
-              <button class={layout === 'board' ? 'is-on' : ''} onClick={() => setLayout('board')} title="只看板子">
-                <Icon name="board" size={14} /> 板子
+              <button class={layout === 'board' ? 'is-on' : ''} onClick={() => setLayout('board')} title={t('只看板子')}>
+                <Icon name="board" size={14} /> {t('板子')}
               </button>
             </span>
           </div>
@@ -447,7 +453,7 @@ export function WorkPage({ inv, board, art, session, urls, onSession, onGoMatch,
                   }}
                 />
               ) : (
-                <div class="placeholder">{g?.bag ? '找不到这袋所在的照片' : '这组没有对应的料袋（待确认/缺料）'}</div>
+                <div class="placeholder">{g?.bag ? t('找不到这袋所在的照片') : t('这组没有对应的料袋（待确认/缺料）')}</div>
               )}
             </section>
           )}
@@ -456,14 +462,14 @@ export function WorkPage({ inv, board, art, session, urls, onSession, onGoMatch,
               <BoardView board={board} art={art} side={side} highlight={highlight} done={soldered} onPick={pickRef} />
               <div class="pane-tools">
                 <button class={side === 'top' ? 'is-on' : ''} onClick={() => viewSide('top')}>
-                  顶面
+                  {t('顶面')}
                 </button>
                 <button class={side === 'bottom' ? 'is-on' : ''} onClick={() => viewSide('bottom')}>
-                  底面
+                  {t('底面')}
                 </button>
                 {eda && g && (
-                  <button onClick={() => eda.select(g.comps.map((c) => c.uid!).filter(Boolean), true)} title={locateTitle(eda, '这组位号')}>
-                    <Icon name="target" size={13} /> 画布定位
+                  <button onClick={() => eda.select(g.comps.map((c) => c.uid!).filter(Boolean), true)} title={locateTitle(eda, t('这组位号'))}>
+                    <Icon name="target" size={13} /> {t('画布定位')}
                   </button>
                 )}
               </div>
@@ -477,5 +483,5 @@ export function WorkPage({ inv, board, art, session, urls, onSession, onGoMatch,
 
 /** 框上标签：位号太多时只列前几个 */
 function shortRefs(refs: string[]): string {
-  return refs.length <= 4 ? refs.join(',') : `${refs.slice(0, 3).join(',')}…等${refs.length}个`;
+  return refs.length <= 4 ? refs.join(',') : t('{refs}…等{n}个', { refs: refs.slice(0, 3).join(','), n: refs.length });
 }

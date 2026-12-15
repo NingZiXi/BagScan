@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { phoneState, retry, sendFailText, sendOp, type LanPreview, type PickState, type ReviewGroup } from '../lib/lan';
+import { t } from '../lib/i18n';
 import { Icon } from './Icon';
 import { PhotoLocator, PhotoViewer } from './PhotoLocator';
 
@@ -78,8 +79,8 @@ export function ReviewSheet({ k, previews, onNeedPreviews, startKey, onClose }: 
   }, [g?.key]);
   useEffect(() => {
     if (!undo) return;
-    const t = setTimeout(() => setUndo(null), 5000);
-    return () => clearTimeout(t);
+    const tm = setTimeout(() => setUndo(null), 5000);
+    return () => clearTimeout(tm);
   }, [undo]);
   const undoLast = () => {
     if (!undo) return;
@@ -116,7 +117,7 @@ export function ReviewSheet({ k, previews, onNeedPreviews, startKey, onClose }: 
       setSendErr(sendFailText(e));
     });
     navigator.vibrate?.(40);
-    setUndo({ text: bag ? `${refs.join(' ')} 用 ${c?.lcsc ?? '这袋'}` : `${refs.join(' ')} 标成缺料`, refs, key });
+    setUndo({ text: bag ? t('{refs} 用 {bag}', { refs: refs.join(' '), bag: c?.lcsc ?? t('这袋') }) : t('{refs} 标成缺料', { refs: refs.join(' ') }), refs, key });
     setDecided((d) => new Set(d).add(g.key));
     setCount((n) => n + 1);
     // 当前这组从列表里拿掉，后面的顶上来；最后一组就退回前一组
@@ -131,7 +132,7 @@ export function ReviewSheet({ k, previews, onNeedPreviews, startKey, onClose }: 
       {undo && !sendErr && (
         <div class="m-undo" role="status">
           <span>{undo.text}</span>
-          <button onClick={undoLast}>撤销</button>
+          <button onClick={undoLast}>{t('撤销')}</button>
         </div>
       )}
       {sendErr && (
@@ -141,10 +142,10 @@ export function ReviewSheet({ k, previews, onNeedPreviews, startKey, onClose }: 
       )}
       <header class="ts-head">
         <div class="ts-t">
-          <span>待确认{groups.length ? ` · 第 ${cur + 1} / ${groups.length} 组` : ''}</span>
-          <b>{g ? g.title : st ? '都处理完了' : '正在读取'}</b>
+          <span>{t('待确认')}{groups.length ? ' · ' + t('第 {i} / {total} 组', { i: cur + 1, total: groups.length }) : ''}</span>
+          <b>{g ? g.title : st ? t('都处理完了') : t('正在读取')}</b>
         </div>
-        <button class="ts-x" onClick={onClose} aria-label="关闭">
+        <button class="ts-x" onClick={onClose} aria-label={t('关闭')}>
           <Icon name="x" size={20} />
         </button>
       </header>
@@ -153,27 +154,27 @@ export function ReviewSheet({ k, previews, onNeedPreviews, startKey, onClose }: 
         {!st ? (
           <div class="so-idle">
             <Icon name="refresh" size={32} class="spin" />
-            <span>正在从电脑取待确认的位号…</span>
+            <span>{t('正在从电脑取待确认的位号…')}</span>
           </div>
         ) : !g ? (
           <div class="so-idle">
             <Icon name="check" size={40} />
-            <b>待确认都处理完了</b>
-            <span>{count ? `这次确认了 ${count} 组，已经记到电脑的“核对匹配”里，取料单也跟着更新了` : '自动匹配拿不准的位号会列在这里'}</span>
+            <b>{t('待确认都处理完了')}</b>
+            <span>{count ? t('这次确认了 {n} 组，已经记到电脑的“核对匹配”里，取料单也跟着更新了', { n: count }) : t('自动匹配拿不准的位号会列在这里')}</span>
           </div>
         ) : (
           <>
             <section class="rv-need">
-              <span class="rv-lab">板子要的</span>
+              <span class="rv-lab">{t('板子要的')}</span>
               <b>{g.title}</b>
               {g.part && <code>{g.part}</code>}
               <div class="rv-refs">
                 {g.refs.map((r) => (
-                  <span key={r.ref} class={r.layer === 'bottom' ? 'is-bottom' : ''} title={r.layer === 'bottom' ? '底面' : '顶面'}>
+                  <span key={r.ref} class={r.layer === 'bottom' ? 'is-bottom' : ''} title={r.layer === 'bottom' ? t('底面') : t('顶面')}>
                     {r.ref}
                   </span>
                 ))}
-                <small>共 {need} 个{g.refs.some((r) => r.layer === 'bottom') ? '，虚线框在底面' : ''}</small>
+                <small>{t('共 {n} 个', { n: need })}{g.refs.some((r) => r.layer === 'bottom') ? t('，虚线框在底面') : ''}</small>
               </div>
             </section>
 
@@ -182,19 +183,19 @@ export function ReviewSheet({ k, previews, onNeedPreviews, startKey, onClose }: 
                 pv ? (
                   <PhotoLocator preview={pv} box={c.box} onClick={() => setZoom(true)} />
                 ) : (
-                  <div class="pk-wait">正在取照片…</div>
+                  <div class="pk-wait">{t('正在取照片…')}</div>
                 )
               ) : (
-                <div class="pk-wait">这袋没有照片（手动添加的）</div>
+                <div class="pk-wait">{t('这袋没有照片（手动添加的）')}</div>
               )}
               {pv && (
-                <button class="m-task-zoom" onClick={() => setZoom(true)} aria-label="放大看">
+                <button class="m-task-zoom" onClick={() => setZoom(true)} aria-label={t('放大看')}>
                   <Icon name="search" size={15} />
                 </button>
               )}
             </div>
 
-            <span class="rv-lab">{g.cands.length > 1 ? `候选料袋（${g.cands.length}），点一袋看它在哪` : '候选料袋'}</span>
+            <span class="rv-lab">{g.cands.length > 1 ? t('候选料袋（{n}），点一袋看它在哪', { n: g.cands.length }) : t('候选料袋')}</span>
             <ul class="rv-cands">
               {g.cands.map((x, i) => (
                 <li key={x.bag}>
@@ -203,20 +204,20 @@ export function ReviewSheet({ k, previews, onNeedPreviews, startKey, onClose }: 
                     <span class="rv-ct">
                       <b>
                         {x.lcsc && <code>{x.lcsc}</code>}
-                        {x.spec ?? x.mpn ?? '料袋'}
+                        {x.spec ?? x.mpn ?? t('料袋')}
                       </b>
                       <small>
-                        {x.substitute && <em>替代</em>}
+                        {x.substitute && <em>{t('替代')}</em>}
                         {x.reason}
                       </small>
-                      {x.qty !== undefined && <small class={x.qty < need ? 'is-short' : ''}>袋内 {x.qty}，要 {need}{x.qty < need ? '，不够' : ''}</small>}
+                      {x.qty !== undefined && <small class={x.qty < need ? 'is-short' : ''}>{t('袋内 {qty}，要 {need}', { qty: x.qty, need })}{x.qty < need ? t('，不够') : ''}</small>}
                     </span>
                   </button>
                 </li>
               ))}
             </ul>
             <button class="ghost rv-miss" onClick={() => decide('')}>
-              都不对，标成缺料
+              {t('都不对，标成缺料')}
             </button>
           </>
         )}
@@ -224,14 +225,14 @@ export function ReviewSheet({ k, previews, onNeedPreviews, startKey, onClose }: 
 
       {g && c && (
         <footer class="ts-foot pk-foot">
-          <button class="pk-nav" disabled={cur <= 0} onClick={() => setIdx(cur - 1)} aria-label="上一组">
+          <button class="pk-nav" disabled={cur <= 0} onClick={() => setIdx(cur - 1)} aria-label={t('上一组')}>
             <Icon name="next" size={18} class="flip" />
           </button>
           <button class="primary" onClick={() => decide(c.bag)}>
-            <Icon name="check" size={18} /> 用这袋{c.lcsc ? ` ${c.lcsc}` : ''}
-            {short ? '（不够）' : ''}
+            <Icon name="check" size={18} /> {t('用这袋')}{c.lcsc ? ` ${c.lcsc}` : ''}
+            {short ? t('（不够）') : ''}
           </button>
-          <button class="pk-nav" disabled={cur >= groups.length - 1} onClick={() => setIdx(cur + 1)} aria-label="下一组">
+          <button class="pk-nav" disabled={cur >= groups.length - 1} onClick={() => setIdx(cur + 1)} aria-label={t('下一组')}>
             <Icon name="next" size={18} />
           </button>
         </footer>
@@ -239,7 +240,7 @@ export function ReviewSheet({ k, previews, onNeedPreviews, startKey, onClose }: 
       {!g && st && (
         <footer class="ts-foot rv-foot">
           <button class="primary" onClick={onClose}>
-            回到首页
+            {t('回到首页')}
           </button>
         </footer>
       )}

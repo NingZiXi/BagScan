@@ -58,6 +58,10 @@ jobs:
         working-directory: app
         run: pnpm test
 
+      - name: 检查中英文翻译
+        working-directory: app
+        run: node scripts/i18n-check.mjs
+
       - name: 构建手机页面并编译 BagScan 助手
         working-directory: app
         run: pnpm helper
@@ -90,5 +94,6 @@ jobs:
             plugins/jlceda/build/dist/*.eext
             plugins/jlceda/helper/BagScanHelper.exe
             plugins/kicad/build/*.zip
+            plugins/kicad/build/*.pcm-metadata.json
           if-no-files-found: error
           retention-days: 14

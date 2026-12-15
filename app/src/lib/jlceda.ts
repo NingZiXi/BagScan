@@ -6,6 +6,7 @@
 // - 层：1 = 顶层，2 = 底层
 // - 焊盘 getState_Pad()：["RECT", w, h, 圆角], ["OVAL", w, h], ["ELLIPSE", w, h]；坐标、角度是绝对值
 // - 板框：BOARD_OUTLINE(11) 层上的折线，getState_Polygon().polygon = [x0, y0, "L", x, y, …, "ARC", 角度, x, y, …]
+import { t } from './i18n';
 import { uniqueRefs } from './refs';
 import type { Board, Box, Component, Pad } from '@schema/types';
 
@@ -247,11 +248,11 @@ export async function currentEdaDoc(): Promise<EdaDoc | null> {
 /** 读取当前打开的 PCB */
 export async function readEdaBoard(): Promise<Board> {
   const eda = edaGlobal();
-  if (!eda) throw new Error('不在嘉立创EDA 里');
+  if (!eda) throw new Error(t('不在嘉立创EDA 里'));
   const doc = await currentEdaDoc();
-  if (doc && !doc.isPcb) throw new Error('嘉立创里当前打开的不是 PCB：先切到要焊的那块板的 PCB 页面，再点读取');
+  if (doc && !doc.isPcb) throw new Error(t('嘉立创里当前打开的不是 PCB：先切到要焊的那块板的 PCB 页面，再点读取'));
   const comps: any[] = await eda.pcb_PrimitiveComponent.getAll();
-  if (!comps?.length) throw new Error('当前 PCB 没有器件，请先打开要焊的 PCB');
+  if (!comps?.length) throw new Error(t('当前 PCB 没有器件，请先打开要焊的 PCB'));
   const ids = comps.map((c) => c.getState_PrimitiveId());
   const [bboxes, pins, polys, info] = await Promise.all([
     Promise.all(ids.map((id) => eda.pcb_Primitive.getPrimitivesBBox([id]).catch(() => null))),
@@ -306,17 +307,17 @@ export async function selectInEda(uids: string[], zoom = false): Promise<void> {
 /** 导出当前 PCB 的 Gerber（zip，单位 mm），给真实板图用；不弹窗，大板要几秒 */
 export async function fetchEdaGerberZip(): Promise<ArrayBuffer> {
   const eda = edaGlobal();
-  if (!eda) throw new Error('不在嘉立创EDA 里');
+  if (!eda) throw new Error(t('不在嘉立创EDA 里'));
   const f: File | undefined = await eda.pcb_ManufactureData.getGerberFile('bagscan-board', false, 'mm');
-  if (!f) throw new Error('导出 Gerber 失败');
+  if (!f) throw new Error(t('导出 Gerber 失败'));
   return f.arrayBuffer();
 }
 
 /** 导出当前 PCB 的 3D 模型（OBJ 装配体，只含器件模型；没绑模型的按高度自动生成），十几秒 */
 export async function fetchEda3dZip(): Promise<ArrayBuffer> {
   const eda = edaGlobal();
-  if (!eda) throw new Error('不在嘉立创EDA 里');
+  if (!eda) throw new Error(t('不在嘉立创EDA 里'));
   const f: File | undefined = await eda.pcb_ManufactureData.get3DFile('bagscan-3d', 'obj', ['Component Model'], 'Outfit', true);
-  if (!f) throw new Error('导出 3D 模型失败');
+  if (!f) throw new Error(t('导出 3D 模型失败'));
   return f.arrayBuffer();
 }

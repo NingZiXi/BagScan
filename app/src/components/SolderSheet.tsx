@@ -6,6 +6,7 @@ import { decodePhotoQr, qrLabel, warmUpPhotoQr } from '../lib/photoQr';
 import { BoardView } from './BoardView';
 import { CodeEntry } from './CodeEntry';
 import { Icon } from './Icon';
+import { errText, t } from '../lib/i18n';
 
 interface BoardPack {
   rev: string;
@@ -23,7 +24,21 @@ type Phase =
   /** canSend：可以把照片发给电脑识别；resend：可以把刚才的内容再发一次；hint：怎么拍好的提示 */
   | { kind: 'fail'; text: string; canSend: boolean; resend?: boolean; hint?: string };
 
-const SHOOT_HINT = '对准标签上的二维码，离近一点、避开反光再拍一次。';
+/** 中文原文，用时再 t() */
+const SHOOT_HINT = '对准标签上的二维码，离近一点、避开反光再拍一次。'; // i18n-ignore
+
+/** 译文里的 {num}（传 NUM）换成加粗的数字 n */
+const NUM = '\u0001';
+const boldNum = (s: string, n: number) => {
+  const [a, b = ''] = s.split(NUM);
+  return (
+    <>
+      {a}
+      <b>{n}</b>
+      {b}
+    </>
+  );
+};
 
 /**
  * 手机上的“扫码焊接”：拍一袋料的标签 → 手机读出二维码发给电脑 → 电脑查出它焊在板子哪里 →
@@ -100,11 +115,11 @@ export function SolderSheet({ k, shot, manual, onClose }: { k: string; shot?: Fi
   // 电脑一分钟都没回（电脑页面关了、睡眠了）：别一直转圈
   useEffect(() => {
     if (phase.kind !== 'waiting') return;
-    const t = setTimeout(
-      () => setPhase({ kind: 'fail', text: '电脑一直没回应：看看电脑上的 BagScan 还开着没有', canSend: !lastSend.current && !!lastShot.current, resend: !!lastSend.current }),
+    const timer = setTimeout(
+      () => setPhase({ kind: 'fail', text: t('电脑一直没回应：看看电脑上的 BagScan 还开着没有'), canSend: !lastSend.current && !!lastShot.current, resend: !!lastSend.current }),
       60000,
     );
-    return () => clearTimeout(t);
+    return () => clearTimeout(timer);
   }, [phase]);
 
   // 电脑那边已经是这个状态了的勾选，就不用再本地记着
@@ -124,13 +139,13 @@ export function SolderSheet({ k, shot, manual, onClose }: { k: string; shot?: Fi
     try {
       const r = await decodePhotoQr(f);
       if (!r.hit) {
-        setPhase({ kind: 'fail', text: r.other ? '拍到的二维码不是立创料袋标签' : '没读出标签上的二维码', canSend: !r.other, hint: SHOOT_HINT });
+        setPhase({ kind: 'fail', text: r.other ? t('拍到的二维码不是立创料袋标签') : t('没读出标签上的二维码'), canSend: !r.other, hint: t(SHOOT_HINT) });
         return;
       }
       navigator.vibrate?.(40);
       await sendText(r.hit.text, qrLabel(r.hit.qr));
     } catch (e) {
-      setPhase({ kind: 'fail', text: e instanceof Error ? e.message : String(e), canSend: true, hint: SHOOT_HINT });
+      setPhase({ kind: 'fail', text: errText(e), canSend: true, hint: t(SHOOT_HINT) });
     }
   };
 
@@ -142,7 +157,7 @@ export function SolderSheet({ k, shot, manual, onClose }: { k: string; shot?: Fi
       const res = await phoneUpload(k, new Blob([text], { type: QR_TYPE }), SOLDER_TASK);
       setPhase({ kind: 'waiting', seq: res.seq, label, offline: !res.pcOnline });
     } catch (e) {
-      setPhase({ kind: 'fail', text: e instanceof Error ? e.message : String(e), canSend: false, resend: true });
+      setPhase({ kind: 'fail', text: errText(e), canSend: false, resend: true });
     }
   };
 
@@ -169,10 +184,10 @@ export function SolderSheet({ k, shot, manual, onClose }: { k: string; shot?: Fi
     lastSend.current = null;
     keepSide.current = side;
     setSendErr(null);
-    setPhase({ kind: 'waiting', seq: -1, label: `${ref} 用的那袋` });
+    setPhase({ kind: 'waiting', seq: -1, label: t('{ref} 用的那袋', { ref }) });
     navigator.vibrate?.(20);
     retry(() => sendOp(k, { op: 'scanRef', ref }))
-      .then((res) => setPhase({ kind: 'waiting', seq: res.seq, label: `${ref} 用的那袋` }))
+      .then((res) => setPhase({ kind: 'waiting', seq: res.seq, label: t('{ref} 用的那袋', { ref }) }))
       .catch((e) => {
         keepSide.current = null;
         setPhase({ kind: 'idle' });
@@ -184,11 +199,11 @@ export function SolderSheet({ k, shot, manual, onClose }: { k: string; shot?: Fi
     if (!f) return;
     try {
       lastSend.current = null;
-      setPhase({ kind: 'sending', label: '正在把照片发给电脑…' });
+      setPhase({ kind: 'sending', label: t('正在把照片发给电脑…') });
       const res = await phoneUpload(k, f, SOLDER_TASK);
-      setPhase({ kind: 'waiting', seq: res.seq, label: '照片已发给电脑识别', offline: !res.pcOnline });
+      setPhase({ kind: 'waiting', seq: res.seq, label: t('照片已发给电脑识别'), offline: !res.pcOnline });
     } catch (e) {
-      setPhase({ kind: 'fail', text: e instanceof Error ? e.message : String(e), canSend: true });
+      setPhase({ kind: 'fail', text: errText(e), canSend: true });
     }
   };
 
@@ -230,10 +245,10 @@ export function SolderSheet({ k, shot, manual, onClose }: { k: string; shot?: Fi
       )}
       <header class="ts-head">
         <div class="ts-t">
-          <span>扫码焊接</span>
-          <b>{cur ? `${cur.lcsc ?? ''} ${cur.spec ?? ''}`.trim() || '这袋料' : st?.boardName ?? '拍一袋料的标签'}</b>
+          <span>{t('扫码焊接')}</span>
+          <b>{cur ? `${cur.lcsc ?? ''} ${cur.spec ?? ''}`.trim() || t('这袋料') : st?.boardName ?? t('拍一袋料的标签')}</b>
         </div>
-        <button class="ts-x ghost" onClick={onClose} aria-label="关闭">
+        <button class="ts-x ghost" onClick={onClose} aria-label={t('关闭')}>
           <Icon name="x" size={20} />
         </button>
         {!!st?.progress.total && (
@@ -242,7 +257,7 @@ export function SolderSheet({ k, shot, manual, onClose }: { k: string; shot?: Fi
               <i style={{ width: `${Math.round((st.progress.done / st.progress.total) * 100)}%` }} />
             </span>
             <span class="m-hb-num">
-              <b>{st.progress.done}</b>/{st.progress.total} 已焊
+              <b>{st.progress.done}</b>/{st.progress.total} {t('已焊')}
             </span>
           </div>
         )}
@@ -253,8 +268,8 @@ export function SolderSheet({ k, shot, manual, onClose }: { k: string; shot?: Fi
           <div class="ts-status is-fail">
             <Icon name="wifi" size={20} />
             <div>
-              <b>{isKeyError(linkErr) ? '要重新扫码' : '和电脑断开了'}</b>
-              <div class="ts-note">{isKeyError(linkErr) ? KEY_FAIL : '确认手机和电脑还在同一个 Wi-Fi、电脑上的 BagScan 开着，连上后会自动恢复。'}</div>
+              <b>{isKeyError(linkErr) ? t('要重新扫码') : t('和电脑断开了')}</b>
+              <div class="ts-note">{isKeyError(linkErr) ? t(KEY_FAIL) : t('确认手机和电脑还在同一个 Wi-Fi、电脑上的 BagScan 开着，连上后会自动恢复。')}</div>
             </div>
           </div>
         )}
@@ -263,15 +278,15 @@ export function SolderSheet({ k, shot, manual, onClose }: { k: string; shot?: Fi
             <div class="ts-status">
               <Icon name="refresh" size={20} class="spin" />
               <div>
-                <b>正在连接电脑…</b>
+                <b>{t('正在连接电脑…')}</b>
               </div>
             </div>
           ) : !isKeyError(linkErr) ? (
             <div class="ts-status is-fail">
               <Icon name="wifi" size={20} />
               <div>
-                <b>连不上电脑</b>
-                <div class="ts-note">确认手机和电脑在同一个 Wi-Fi（或电脑连着手机热点），电脑上的 BagScan 开着。</div>
+                <b>{t('连不上电脑')}</b>
+                <div class="ts-note">{t('确认手机和电脑在同一个 Wi-Fi（或电脑连着手机热点），电脑上的 BagScan 开着。')}</div>
               </div>
             </div>
           ) : null
@@ -279,8 +294,8 @@ export function SolderSheet({ k, shot, manual, onClose }: { k: string; shot?: Fi
           <div class="ts-status is-fail">
             <Icon name="alert" size={20} />
             <div>
-              <b>电脑上还没导入板子</b>
-              <div class="ts-note">在电脑 BagScan 首页的第 1 步导入要焊的板子（嘉立创、KiCad 里点“读取当前打开的 PCB”）。</div>
+              <b>{t('电脑上还没导入板子')}</b>
+              <div class="ts-note">{t('在电脑 BagScan 首页的第 1 步导入要焊的板子（嘉立创、KiCad 里点“读取当前打开的 PCB”）。')}</div>
             </div>
           </div>
         ) : typing ? (
@@ -289,8 +304,8 @@ export function SolderSheet({ k, shot, manual, onClose }: { k: string; shot?: Fi
           <div class="ts-status">
             <Icon name="refresh" size={20} class="spin" />
             <div>
-              <b>{phase.kind === 'sending' ? phase.label : '正在读二维码…'}</b>
-              {phase.kind === 'sending' && <div class="ts-note">正在发给电脑…</div>}
+              <b>{phase.kind === 'sending' ? phase.label : t('正在读二维码…')}</b>
+              {phase.kind === 'sending' && <div class="ts-note">{t('正在发给电脑…')}</div>}
             </div>
           </div>
         ) : phase.kind === 'waiting' ? (
@@ -298,7 +313,7 @@ export function SolderSheet({ k, shot, manual, onClose }: { k: string; shot?: Fi
             <Icon name="refresh" size={20} class="spin" />
             <div>
               <b>{phase.label}</b>
-              <div class="ts-note">{phase.offline ? '电脑上的 BagScan 页面没开着：打开后会自动查这袋' : '电脑正在查它焊在哪…'}</div>
+              <div class="ts-note">{phase.offline ? t('电脑上的 BagScan 页面没开着：打开后会自动查这袋') : t('电脑正在查它焊在哪…')}</div>
             </div>
           </div>
         ) : phase.kind === 'fail' ? (
@@ -308,7 +323,7 @@ export function SolderSheet({ k, shot, manual, onClose }: { k: string; shot?: Fi
               <b>{phase.text}</b>
               {phase.hint && <div class="ts-note">{phase.hint}</div>}
               <button class="ts-link" onClick={() => setTyping('lcsc')}>
-                二维码糊了？手动输入 C 编号
+                {t('二维码糊了？手动输入 C 编号')}
               </button>
             </div>
           </div>
@@ -318,22 +333,25 @@ export function SolderSheet({ k, shot, manual, onClose }: { k: string; shot?: Fi
           <div class={`so-verdict${cur.refs.length ? (todo.length ? '' : ' is-done') : cur.maybe.length ? ' is-maybe' : ' is-none'}`}>
             {cur.refs.length ? (
               todo.length ? (
-                <>
-                  焊到 <b>{cur.refs.length}</b> 个位置{cur.refs.length - todo.length > 0 && `，还剩 ${todo.length} 个`}
-                </>
+                boldNum(
+                  cur.refs.length - todo.length > 0
+                    ? t('焊到 {num} 个位置，还剩 {left} 个', { n: cur.refs.length, num: NUM, left: todo.length })
+                    : t('焊到 {num} 个位置', { n: cur.refs.length, num: NUM }),
+                  cur.refs.length,
+                )
               ) : (
                 <>
-                  <Icon name="check" /> 这袋都焊好了
+                  <Icon name="check" /> {t('这袋都焊好了')}
                 </>
               )
             ) : cur.maybe.length ? (
               <>
-                <Icon name="alert" /> 没有完全对上的，{cur.maybe.length} 个位号参数相近，确认能代用再焊
+                <Icon name="alert" /> {t('没有完全对上的，{n} 个位号参数相近，确认能代用再焊', { n: cur.maybe.length })}
               </>
             ) : (
               <>
-                <Icon name="x" /> 这块板子用不到这袋料
-                {typedCode.current && typedCode.current === cur.lcsc && <small>编号是手输的：核对一下有没有输错</small>}
+                <Icon name="x" /> {t('这块板子用不到这袋料')}
+                {typedCode.current && typedCode.current === cur.lcsc && <small>{t('编号是手输的：核对一下有没有输错')}</small>}
               </>
             )}
             {cur.note ? <small>{cur.note}</small> : cur.mpn && <small>{cur.mpn}{cur.qty != null ? ` · ×${cur.qty}` : ''}</small>}
@@ -343,8 +361,8 @@ export function SolderSheet({ k, shot, manual, onClose }: { k: string; shot?: Fi
         {!cur && !busy && !typing && phase.kind !== 'fail' && st?.boardRev && (
           <div class={`so-idle${pack ? ' is-compact' : ''}`}>
             {!pack && <Icon name="scan" size={40} />}
-            <b>拿一袋，拍它的标签</b>
-            <span>{pack ? '或者点板子上的器件，查它用哪袋' : '板子图上标出焊哪，焊完点位号勾上'}</span>
+            <b>{t('拿一袋，拍它的标签')}</b>
+            <span>{pack ? t('或者点板子上的器件，查它用哪袋') : t('板子图上标出焊哪，焊完点位号勾上')}</span>
           </div>
         )}
 
@@ -353,16 +371,16 @@ export function SolderSheet({ k, shot, manual, onClose }: { k: string; shot?: Fi
             <BoardView board={pack.board} art={pack.art} side={side} highlight={highlight} done={done} onPick={pickRef} />
             <div class="so-side">
               <button class={side === 'top' ? 'is-on' : ''} onClick={() => setSideOverride('top')}>
-                顶面
+                {t('顶面')}
               </button>
               <button class={side === 'bottom' ? 'is-on' : ''} onClick={() => setSideOverride('bottom')}>
-                底面
+                {t('底面')}
               </button>
             </div>
           </div>
         )}
 
-        {pack && cur && shown.length > 0 && !busy && !typing && <p class="so-tip">点板子上标红的器件勾焊好，点别的器件换成它用的那袋</p>}
+        {pack && cur && shown.length > 0 && !busy && !typing && <p class="so-tip">{t('点板子上标红的器件勾焊好，点别的器件换成它用的那袋')}</p>}
         {cur && shown.length > 0 && !busy && !typing && (
           <ul class="so-refs">
             {shown.map((r) => {
@@ -372,7 +390,7 @@ export function SolderSheet({ k, shot, manual, onClose }: { k: string; shot?: Fi
                   <span class="so-check">{d && <Icon name="check" size={16} />}</span>
                   <b>{r.ref}</b>
                   <span class="so-why">
-                    {r.layer === 'bottom' ? '底面' : '顶面'}
+                    {r.layer === 'bottom' ? t('底面') : t('顶面')}
                     {r.value ? ` · ${r.value}` : ''}
                   </span>
                 </li>
@@ -384,10 +402,10 @@ export function SolderSheet({ k, shot, manual, onClose }: { k: string; shot?: Fi
         {st?.boardRev && !busy && !typing && (
           <div class="so-alt">
             <button class="ts-link" onClick={() => setTyping('lcsc')}>
-              二维码糊了？输入 C 编号
+              {t('二维码糊了？输入 C 编号')}
             </button>
             <button class="ts-link" onClick={() => setTyping('ref')}>
-              知道位号？输入位号查
+              {t('知道位号？输入位号查')}
             </button>
           </div>
         )}
@@ -397,31 +415,31 @@ export function SolderSheet({ k, shot, manual, onClose }: { k: string; shot?: Fi
         {phase.kind === 'fail' && phase.resend && lastSend.current ? (
           <>
             <button class="primary" onClick={() => lastSend.current?.()}>
-              <Icon name="refresh" size={18} /> 再发一次
+              <Icon name="refresh" size={18} /> {t('再发一次')}
             </button>
             <button onClick={shoot}>
-              <Icon name="camera" size={18} /> 重拍
+              <Icon name="camera" size={18} /> {t('重拍')}
             </button>
           </>
         ) : phase.kind === 'fail' && phase.canSend ? (
           <>
             <button class="primary" onClick={shoot}>
-              <Icon name="camera" size={18} /> 重拍
+              <Icon name="camera" size={18} /> {t('重拍')}
             </button>
-            <button onClick={sendPhoto}>发照片给电脑</button>
+            <button onClick={sendPhoto}>{t('发照片给电脑')}</button>
           </>
         ) : cur && todo.length > 0 && cur.refs.length > 0 && !busy ? (
           <>
             <button class="primary" onClick={() => mark(todo.map((r) => r.ref), true)}>
-              <Icon name="check" size={18} /> 焊好了
+              <Icon name="check" size={18} /> {t('焊好了')}
             </button>
             <button onClick={shoot} disabled={!st?.boardRev}>
-              <Icon name="camera" size={18} /> 扫下一袋
+              <Icon name="camera" size={18} /> {t('扫下一袋')}
             </button>
           </>
         ) : (
           <button class="primary so-one" onClick={shoot} disabled={busy || !st?.boardRev}>
-            <Icon name="camera" size={18} /> {cur ? '扫下一袋' : '扫一袋'}
+            <Icon name="camera" size={18} /> {cur ? t('扫下一袋') : t('扫一袋')}
           </button>
         )}
       </footer>

@@ -1,6 +1,7 @@
 import type { Board } from '@schema/types';
 import type { BoardArt } from '../lib/boardArt';
 import { KICAD_OFFLINE_MSG } from '../lib/host';
+import { getLang, t } from '../lib/i18n';
 import { Icon } from './Icon';
 import { Logo } from './Logo';
 import { PhotoAnim, ScanAnim } from './ModeAnim';
@@ -109,23 +110,24 @@ export function EdaDocLine({ bi, board }: { bi: BoardImport; board?: Board | nul
     return (
       <span class="eda-doc is-warn">
         <Icon name="alert" size={13} />
-        {KICAD_OFFLINE_MSG}，这里就能读取它打开的板子。
+        {t('{msg}，这里就能读取它打开的板子。', { msg: t(KICAD_OFFLINE_MSG) })}
       </span>
     );
   if (!d.isPcb)
     return (
       <span class="eda-doc is-warn">
         <Icon name="alert" size={13} />
-        {n}里当前打开的不是 PCB。先在{n}切到要焊的那块板的 PCB 页面，再点读取。
+        {t('{app}里当前打开的不是 PCB。先在{app}切到要焊的那块板的 PCB 页面，再点读取。', { app: n })}
       </span>
     );
   return (
     <span class={`eda-doc${bi.edaOther ? ' is-warn' : ''}`}>
       <Icon name={bi.edaOther ? 'alert' : 'board'} size={13} />
       <span>
-        {board ? `${n} 当前打开` : `将读取 ${n} 当前打开的`}：<b>{d.board ?? '未命名板子'}</b>
-        {d.pcb && <small>（{d.pcb}）</small>}
-        {bi.edaOther && board && <>{'，和这里的“'}{board.name}{'”不是同一块。读取后换成它，原来那块的焊接进度会保存，换回来时恢复。'}</>}
+        {board ? t('{app} 当前打开：', { app: n }) : t('将读取 {app} 当前打开的：', { app: n })}
+        <b>{d.board ?? t('未命名板子')}</b>
+        {d.pcb && <small>{t('（{pcb}）', { pcb: d.pcb })}</small>}
+        {bi.edaOther && board && t('，和这里的“{name}”不是同一块。读取后换成它，原来那块的焊接进度会保存，换回来时恢复。', { name: board.name ?? t('未命名板子') })}
       </span>
     </span>
   );
@@ -144,15 +146,23 @@ export function BoardImportButtons({ bi, again }: { bi: BoardImport; again?: boo
           class={again && !bi.edaOther ? '' : 'primary'}
           onClick={bi.readCurrentPcb}
           disabled={bi.loading || notPcb}
-          title={offline ? KICAD_OFFLINE_MSG : notPcb ? `${n}里当前打开的不是 PCB，先切到要焊的 PCB 页面` : `读取 ${n} 里当前打开的 PCB${name ? `“${name}”` : ''}：器件、焊盘、板框，并生成板图`}
+          title={
+            offline
+              ? t(KICAD_OFFLINE_MSG)
+              : notPcb
+                ? t('{app}里当前打开的不是 PCB，先切到要焊的 PCB 页面', { app: n })
+                : name
+                  ? t('读取 {app} 里当前打开的 PCB“{name}”：器件、焊盘、板框，并生成板图', { app: n, name })
+                  : t('读取 {app} 里当前打开的 PCB：器件、焊盘、板框，并生成板图', { app: n })
+          }
         >
           <Icon name={again && !bi.edaOther ? 'refresh' : 'board'} />
-          {bi.loading ? '读取中…' : bi.edaOther ? '换成当前打开的板' : again ? '重新读取这块板' : '读取当前打开的 PCB'}
+          {bi.loading ? t('读取中…') : bi.edaOther ? t('换成当前打开的板') : again ? t('重新读取这块板') : t('读取当前打开的 PCB')}
         </button>
       )}
-      <button class={again || bi.eda ? (bi.eda ? 'ghost' : '') : 'primary'} onClick={bi.pickFile} title="导入 KiCad 的 .kicad_pcb，或 BagScan 导出的 board.json">
+      <button class={again || bi.eda ? (bi.eda ? 'ghost' : '') : 'primary'} onClick={bi.pickFile} title={t('导入 KiCad 的 .kicad_pcb，或 BagScan 导出的 board.json')}>
         <Icon name="file" />
-        {bi.eda ? '从文件导入' : again ? '换一块板子' : '导入 KiCad 板子文件'}
+        {bi.eda ? t('从文件导入') : again ? t('换一块板子') : t('导入 KiCad 板子文件')}
       </button>
     </span>
   );
@@ -168,34 +178,38 @@ export function HomePage({ board, art, bags, photos, progress, bi, onMode, phone
           <div class="hh-brand">
             <Logo size={52} />
             <h1>
-              BagScan<span>料袋助手</span>
+              BagScan
+              {/* 英文里副标题就是 BagScan 本身，不重复显示 i18n-ignore */}
+              {getLang() === 'zh' && <span>料袋助手</span>/* i18n-ignore */}
             </h1>
           </div>
           <p class="hh-slogan">
-            随手拿一袋料，<em>扫一下</em>就知道焊在哪。
+            {t('随手拿一袋料，')}
+            <em>{t('扫一下')}</em>
+            {t('就知道焊在哪。')}
           </p>
           <div class="hh-stats">
             <span class="hh-stat">
               <b>{board ? board.components.length : '—'}</b>
-              <small>板子位号</small>
+              <small>{t('板子位号')}</small>
             </span>
             <span class="hh-stat">
               <b>
                 {progress.done}
                 <i>/{progress.total || '—'}</i>
               </b>
-              <small>已焊</small>
+              <small>{t('已焊')}</small>
             </span>
             <span class="hh-stat">
               <b>{bags}</b>
-              <small>料袋库（袋）</small>
+              <small>{t('料袋库（袋）')}</small>
             </span>
             <button class={`hh-stat hh-phone${phoneOn ? ' is-on' : ''}`} onClick={onPhone}>
               <b>
                 <i class="dot" />
-                {phoneOn ? '已连接' : '未连接'}
+                {phoneOn ? t('已连接') : t('未连接')}
               </b>
-              <small>手机 · 点这里连接</small>
+              <small>{t('手机 · 点这里连接')}</small>
             </button>
           </div>
         </header>
@@ -203,7 +217,7 @@ export function HomePage({ board, art, bags, photos, progress, bi, onMode, phone
         <section class="home-step">
           <h2>
             <i class={`step-n${board ? ' is-done' : ''}`}>{board ? <Icon name="check" size={13} /> : 1}</i>
-            {board ? '要焊的板子' : '导入要焊的板子'}
+            {board ? t('要焊的板子') : t('导入要焊的板子')}
           </h2>
           <div class={`home-card board-card${board ? '' : ' is-todo'}`}>
             <span class="bc-icon">
@@ -212,17 +226,18 @@ export function HomePage({ board, art, bags, photos, progress, bi, onMode, phone
             <div class="bc-text">
               {board ? (
                 <>
-                  <b>{board.name ?? '未命名板子'}</b>
+                  <b>{board.name ?? t('未命名板子')}</b>
                   <span>
-                    {board.components.length} 个位号
+                    {t('{n} 个位号', { n: board.components.length })}
                     {board.size ? ` · ${board.size.w.toFixed(1)}×${board.size.h.toFixed(1)} mm` : ''}
-                    {bi.artBusy ? ` · ${bi.artBusy}` : art ? (art.model ? ' · 真实板图 + 3D 器件' : ' · 真实板图') : ' · 还没有真实板图'}
+                    {' · '}
+                    {bi.artBusy ? bi.artBusy : art ? (art.model ? t('真实板图 + 3D 器件') : t('真实板图')) : t('还没有真实板图')}
                   </span>
                 </>
               ) : (
                 <>
-                  <b>两种用法都要先有板子</b>
-                  <span>{bi.eda ? `直接读取 ${bi.edaName} 里当前打开的 PCB，器件位置、板图自动生成。` : '导入 KiCad 的 .kicad_pcb 文件（直接读，不用装插件），或 BagScan 导出的 board.json。'}</span>
+                  <b>{t('两种用法都要先有板子')}</b>
+                  <span>{bi.eda ? t('直接读取 {app} 里当前打开的 PCB，器件位置、板图自动生成。', { app: bi.edaName }) : t('导入 KiCad 的 .kicad_pcb 文件（直接读，不用装插件），或 BagScan 导出的 board.json。')}</span>
                 </>
               )}
             </div>
@@ -241,20 +256,21 @@ export function HomePage({ board, art, bags, photos, progress, bi, onMode, phone
 
         <section class="home-step">
           <h2>
-            <i class="step-n">2</i>选一种取料方式
+            <i class="step-n">2</i>
+            {t('选一种取料方式')}
           </h2>
           <div class="mode-cards">
             <button class="home-card mode-card" onClick={() => onMode('scan')}>
               <ScanAnim />
               <span class="mc-body">
                 <span class="mc-title">
-                  <b>扫码焊接</b>
-                  <span class="mc-tag">料已经收进料盒</span>
+                  <b>{t('扫码焊接')}</b>
+                  <span class="mc-tag">{t('料已经收进料盒')}</span>
                 </span>
                 <span class="mc-foot">
-                  <span>{board ? (progress.done ? `已焊 ${progress.done}/${progress.total}` : '手机 · 扫码枪 · 输入 C 编号') : '先完成第 1 步'}</span>
+                  <span>{board ? (progress.done ? t('已焊 {done}/{total}', { done: progress.done, total: progress.total }) : t('手机 · 扫码枪 · 输入 C 编号')) : t('先完成第 1 步')}</span>
                   <span class="mc-go">
-                    开始 <Icon name="next" size={14} />
+                    {t('开始')} <Icon name="next" size={14} />
                   </span>
                 </span>
               </span>
@@ -263,13 +279,21 @@ export function HomePage({ board, art, bags, photos, progress, bi, onMode, phone
               <PhotoAnim />
               <span class="mc-body">
                 <span class="mc-title">
-                  <b>照片找料</b>
-                  <span class="mc-tag">新到一整单料</span>
+                  <b>{t('照片找料')}</b>
+                  <span class="mc-tag">{t('新到一整单料')}</span>
                 </span>
                 <span class="mc-foot">
-                  <span>{bags ? `已建库 ${bags} 袋 · ${photos} 张照片` : '拍照建库 → 核对匹配 → 取料焊接'}</span>
+                  <span>
+                    {bags ? (
+                      <>
+                        {t('已建库 {n} 袋', { n: bags })} · {t('{n} 张照片', { n: photos })}
+                      </>
+                    ) : (
+                      t('拍照建库 → 核对匹配 → 取料焊接')
+                    )}
+                  </span>
                   <span class="mc-go">
-                    {bags ? '继续' : '开始'} <Icon name="next" size={14} />
+                    {bags ? t('继续') : t('开始')} <Icon name="next" size={14} />
                   </span>
                 </span>
               </span>
@@ -280,31 +304,32 @@ export function HomePage({ board, art, bags, photos, progress, bi, onMode, phone
         <section class="home-tips">
           <div class="tip">
             <Icon name="scan" size={18} />
-            <b>有 USB 扫码枪？</b>
-            <span>扫码焊接页直接扫，不用先点输入框。</span>
+            <b>{t('有 USB 扫码枪？')}</b>
+            <span>{t('扫码焊接页直接扫，不用先点输入框。')}</span>
           </div>
           <button class="tip" onClick={onPhone}>
             <Icon name="phone" size={18} />
-            <b>手机当扫码器和相机</b>
-            <span>和电脑连同一个 Wi-Fi，扫一下就连上。</span>
+            <b>{t('手机当扫码器和相机')}</b>
+            <span>{t('和电脑连同一个 Wi-Fi，扫一下就连上。')}</span>
           </button>
           <div class="tip">
             <Icon name="check" size={18} />
-            <b>数据只在这台电脑</b>
-            <span>照片、料袋、板子和进度都存在本机，不上传。换电脑或重装插件前先备份。</span>
+            <b>{t('数据只在这台电脑')}</b>
+            <span>{t('照片、料袋、板子和进度都存在本机，不上传。换电脑或重装插件前先备份。')}</span>
             <span class="tip-btns">
-              <button class="ghost" onClick={onBackup} disabled={!!backupBusy || (!board && !photos)} title="把照片、料袋、板子和焊接进度全部存成一个 zip">
-                <Icon name="download" size={14} /> {backupBusy === 'backup' ? '备份中…' : '备份'}
+              <button class="ghost" onClick={onBackup} disabled={!!backupBusy || (!board && !photos)} title={t('把照片、料袋、板子和焊接进度全部存成一个 zip')}>
+                <Icon name="download" size={14} /> {backupBusy === 'backup' ? t('备份中…') : t('备份')}
               </button>
-              <button class="ghost" onClick={onRestore} disabled={!!backupBusy} title="从备份 zip 恢复（会替换当前所有数据）">
-                <Icon name="upload" size={14} /> {backupBusy === 'restore' ? '恢复中…' : '恢复'}
+              <button class="ghost" onClick={onRestore} disabled={!!backupBusy} title={t('从备份 zip 恢复（会替换当前所有数据）')}>
+                <Icon name="upload" size={14} /> {backupBusy === 'restore' ? t('恢复中…') : t('恢复')}
               </button>
             </span>
           </div>
         </section>
 
         <footer class="home-foot">
-          <Logo size={16} /> BagScan 料袋助手 · Apache-2.0 · 宁子希
+          <Logo size={16} /> {t('BagScan 料袋助手')} · Apache-2.0 ·{' '}
+          {'宁子希' /* 作者名字，不翻译 i18n-ignore */}
         </footer>
       </div>
     </div>

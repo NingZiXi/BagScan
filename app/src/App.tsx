@@ -67,6 +67,8 @@ import {
 import { planStitch, suggestStitch } from './lib/stitch';
 import { saveBlob } from './lib/saveFile';
 import { buildBackup, describeBackup, parseBackup } from './lib/backup';
+import { LangSwitch } from './components/LangSwitch';
+import { errText, getLang, t } from './lib/i18n';
 import {
   allEntries,
   replaceAll,
@@ -91,6 +93,12 @@ type Tab = 'home' | 'inventory' | 'board' | 'work' | 'scan';
 /** 照片找料的三步 */
 const PHOTO_TABS: Tab[] = ['inventory', 'board', 'work'];
 const TAB_KEY = 'bagscan.tab';
+/** 助手安装程序存下来的文件名（和 lib/saveFile.ts 里存的一致） */
+const HELPER_FILE = 'BagScan助手安装程序.exe'; // i18n-ignore：显示时 t(HELPER_FILE)，和 lib/saveFile.ts 存的文件名一致
+/** 列举时的分隔符：中文用顿号 / 逗号，英文用逗号 */
+const listSep = (cn = '，', en = ', ') => (getLang() === 'zh' ? cn : en);
+/** 一袋料的简短说明：C 编号 型号 ×数量 */
+const bagLine = (b: Bag) => `${b.lcsc ?? ''} ${b.mpn ?? ''}${b.qty ? ` ×${b.qty}` : ''}`.trim();
 const savedTab = (): Tab => {
   const t = localStorage.getItem(TAB_KEY) as Tab | null;
   return t && ['home', 'scan', ...PHOTO_TABS].includes(t) ? t : 'home';
@@ -189,8 +197,8 @@ export function App() {
   /** 扫一袋：成功返回 null，失败返回给人看的原因 */
   const runLookup = (input: string | Bag, from: ScanEntry['from'], phoneSeq?: number): string | null => {
     const bag = typeof input === 'string' ? bagFromInput(input, inv?.bags ?? []) : input;
-    if (!bag) return typeof input === 'string' && input.trim().startsWith('{') ? '这不是立创料袋标签的二维码' : '没认出来：扫立创料袋标签，或输入 C 编号（如 C25744）';
-    if (!board) return '电脑上还没导入板子：先在首页第 1 步导入板子';
+    if (!bag) return typeof input === 'string' && input.trim().startsWith('{') ? t('这不是立创料袋标签的二维码') : t('没认出来：扫立创料袋标签，或输入 C 编号（如 C25744）');
+    if (!board) return t('电脑上还没导入板子：先在首页第 1 步导入板子');
     return pushScan(lookupBag(bag, board, inv?.bags ?? [], session.matches), from, phoneSeq);
   };
   /** 把一次查找结果记成“当前这袋”（电脑扫码页和手机都显示它） */
@@ -205,19 +213,19 @@ export function App() {
 
   /** 板子图上点了一个位号：找它用的那袋料，当作扫了这一袋。成功返回 null，否则返回给人看的原因 */
   const lookupRef = (ref: string, from: ScanEntry['from'], phoneSeq?: number): string | null => {
-    if (!board) return '电脑上还没导入板子：先在首页第 1 步导入板子';
+    if (!board) return t('电脑上还没导入板子：先在首页第 1 步导入板子');
     const m = matchBoard(board, inv?.bags ?? [], session.matches).find((x) => x.ref === ref);
-    if (!m) return `板子上没有 ${ref}`;
+    if (!m) return t('板子上没有 {ref}', { ref });
     const bag = m.bag ? inv?.bags.find((b) => b.id === m.bag) : undefined;
     if (bag) return runLookup(bag, from, phoneSeq);
-    if (m.status === 'dnp') return `${ref} 标了不贴`;
+    if (m.status === 'dnp') return t('{ref} 标了不贴', { ref });
     // 缺料 / 还没确定用哪袋：照样把同规格的这一组位号列出来，手头有料（比如淘宝买的、没立创标签）就能照着焊、勾焊好
     const c = m.comp;
     const pkg = packageFromFootprint(c.footprint) ?? c.footprint;
     const same = matchBoard(board, inv?.bags ?? [], session.matches).filter(
       (x) => x.status === m.status && x.comp.value === c.value && (packageFromFootprint(x.comp.footprint) ?? x.comp.footprint) === pkg && x.comp.mpn === c.mpn && x.comp.lcsc === c.lcsc,
     );
-    const reason = m.status === 'review' ? '还没确定用哪袋（核对匹配里确认）' : '料袋库里没有这料：手头有就照样焊';
+    const reason = m.status === 'review' ? t('还没确定用哪袋（核对匹配里确认）') : t('料袋库里没有这料：手头有就照样焊');
     return pushScan(
       {
         bag: { id: `ref-${ref}`, photo: '', box: [0, 0, 0, 0], source: 'manual', lcsc: c.lcsc, mpn: c.mpn, value: c.value, package: pkg },
@@ -247,6 +255,7 @@ export function App() {
   const lanHandle = useRef<(info: LanInfo, item: InboxItem, file: File) => Promise<void>>(async () => {});
   const thumbs = useRef(new Map<string, string>());
   const oldHelper = helperOutdated(lan);
+  const oldHelperLegacy = oldHelper === '旧版'; // i18n-ignore：helperOutdated() 返回的标记值（最早的助手没有版本号）
   const [oldHelperHidden, setOldHelperHidden] = useState(false);
   const [helperSaved, setHelperSaved] = useState(false);
   const connectLan = async () => {
@@ -402,7 +411,7 @@ export function App() {
           }
         : null,
       error: scanErr,
-      pc: { eda: bi.eda, edaName: bi.edaName, busy: bi.loading ? '正在读取 PCB…' : bi.artBusy, error: bi.error, doc: bi.edaDoc && { isPcb: bi.edaDoc.isPcb, board: bi.edaDoc.board } },
+      pc: { eda: bi.eda, edaName: bi.edaName, busy: bi.loading ? t('正在读取 PCB…') : bi.artBusy, error: bi.error, doc: bi.edaDoc && { isPcb: bi.edaDoc.isPcb, board: bi.edaDoc.board } },
     };
     lanPutState(lan, 'solder', st).catch(() => undefined);
   }, [lan, scans, scanCur, session.soldered, boardRev, scanErr, bi.loading, bi.artBusy, bi.error]);
@@ -507,7 +516,7 @@ export function App() {
           key: g.key,
           bag: b?.id,
           status: g.status,
-          title: b ? [spec && formatValue(spec), spec?.package].filter(Boolean).join(' · ') || b.mpn || b.lcsc || '料袋' : g.title ?? '',
+          title: b ? [spec && formatValue(spec), spec?.package].filter(Boolean).join(' · ') || b.mpn || b.lcsc || t('料袋') : g.title ?? '',
           lcsc: b ? b.lcsc : g.part,
           qty: b?.qty,
           ...where(b),
@@ -579,9 +588,9 @@ export function App() {
   /** 照片顺时针转 turns×90°：重新生成图片，料袋框和二维码角点跟着转 */
   const rotatePhoto = async (p: Photo, turns: number) => {
     const blob = await loadPhotoBlob(p.id);
-    if (!blob) return setOpMsg({ text: '找不到照片原图', tone: 'err' });
+    if (!blob) return setOpMsg({ text: t('找不到照片原图'), tone: 'err' });
     const r = rotation(turns, p.width, p.height);
-    setPhotoOp('正在旋转照片…');
+    setPhotoOp(t('正在旋转照片…'));
     try {
       const out = await warp([{ blob, M: r.M }], r.width, r.height);
       await savePhotoBlob(p.id, out);
@@ -592,7 +601,7 @@ export function App() {
       setPhotoUrl(p.id, out);
       setOpMsg(null);
     } catch (e) {
-      setOpMsg({ text: `旋转失败：${e instanceof Error ? e.message : e}`, tone: 'err' });
+      setOpMsg({ text: t('旋转失败：{err}', { err: errText(e) }), tone: 'err' });
     } finally {
       setPhotoOp(null);
     }
@@ -604,7 +613,7 @@ export function App() {
       const p = invRef.current?.photos.find((x) => x.id === ids[k]);
       const blob = p && (await loadPhotoBlob(p.id));
       if (!p || !blob) continue;
-      const label = `识别定位点 ${k + 1}/${ids.length}：${p.name ?? p.id}`;
+      const label = t('识别定位点 {i}/{total}：{name}', { i: k + 1, total: ids.length, name: p.name ?? p.id });
       setPhotoOp(label);
       try {
         const res = await scanPhoto(p.id, blob, (done, total) => setPhotoOp(`${label} ${Math.round((done / total) * 100)}%`));
@@ -615,7 +624,7 @@ export function App() {
           bags: mergeBags(i.bags, res.bags).bags,
         }));
       } catch (e) {
-        setOpMsg({ text: `${p.name ?? p.id} 识别失败：${e instanceof Error ? e.message : e}`, tone: 'err' });
+        setOpMsg({ text: t('{name} 识别失败：{err}', { name: p.name ?? p.id, err: errText(e) }), tone: 'err' });
       }
     }
     setPhotoOp(null);
@@ -629,10 +638,13 @@ export function App() {
     let added = 0;
     let failed = 0;
     for (const [k, p] of panos.entries()) {
-      const label = `补扫全景${panos.length > 1 ? ` ${k + 1}/${panos.length}` : ''}，找原照片边缘漏掉的料袋`;
+      const label =
+        panos.length > 1
+          ? t('补扫全景 {i}/{total}，找原照片边缘漏掉的料袋', { i: k + 1, total: panos.length })
+          : t('补扫全景，找原照片边缘漏掉的料袋');
       setPhotoOp(label);
       try {
-        const res = await scanPhoto(p.id, p.blob, (d, t) => setPhotoOp(`${label} ${Math.round((d / t) * 100)}%`));
+        const res = await scanPhoto(p.id, p.blob, (d, total) => setPhotoOp(`${label} ${Math.round((d / total) * 100)}%`));
         added += mergeBags(invRef.current?.bags ?? [], res.bags).added;
         update((i) => {
           return {
@@ -650,8 +662,8 @@ export function App() {
       }
     }
     setPhotoOp(null);
-    const fail = failed ? `（${failed} 张全景补扫失败，不影响已有料袋）` : '';
-    return (added ? `补扫全景又找到 ${added} 袋` : '补扫全景没有发现漏掉的料袋') + fail;
+    const fail = failed ? t('（{n} 张全景补扫失败，不影响已有料袋）', { n: failed }) : '';
+    return (added ? t('补扫全景又找到 {n} 袋', { n: added }) : t('补扫全景没有发现漏掉的料袋')) + fail;
   };
 
   /** 按组拼接：每组拼成一张全景，原照片换成全景，料袋框换算过去 */
@@ -661,29 +673,29 @@ export function App() {
     let last: string | null = null;
     let failed: string | null = null;
     for (const [gi, ids] of groups.entries()) {
-      const tag = groups.length > 1 ? `第 ${gi + 1} 组：` : '';
+      const tag = groups.length > 1 ? t('第 {n} 组：', { n: gi + 1 }) : '';
       try {
         const inv0 = invRef.current;
         if (!inv0) break;
         const chosen = inv0.photos.filter((p) => ids.includes(p.id) && p.codes) as (Photo & { codes: NonNullable<Photo['codes']> })[];
         const plan = planStitch(chosen);
-        setPhotoOp(`${tag}读取照片…`);
+        setPhotoOp(t('{tag}读取照片…', { tag }));
         const sources = [];
         for (const p of chosen) {
           const blob = await loadPhotoBlob(p.id);
-          if (!blob) throw new Error(`找不到照片 ${p.name ?? p.id} 的原图`);
+          if (!blob) throw new Error(t('找不到照片 {name} 的原图', { name: p.name ?? p.id }));
           sources.push({ blob, M: plan.transforms[p.id] });
         }
-        const out = await warp(sources, plan.width, plan.height, (d, t) => setPhotoOp(`${tag}生成全景 ${Math.round((d / t) * 100)}%`));
+        const out = await warp(sources, plan.width, plan.height, (d, total) => setPhotoOp(t('{tag}生成全景 {pct}%', { tag, pct: Math.round((d / total) * 100) })));
         const id = newPhotoId();
         await savePhotoBlob(id, out);
-        const name = `全景（${chosen.length} 张）`;
+        const name = t('全景（{n} 张）', { n: chosen.length });
         update((i) => replacePhotos(i, plan.transforms, { id, name, width: plan.width, height: plan.height }));
         setPhotoUrl(id, out);
         // 全景已经进库：先记下来，后面删原图出错也算这组拼好了
         last = id;
         panos.push({ id, blob: out, name });
-        done.push(`“${name}” ${plan.width}×${plan.height}`);
+        done.push(t('“{name}” {w}×{h}', { name, w: plan.width, h: plan.height }));
         for (const p of chosen) {
           // 原图已经不在照片列表里了，删不掉只是多占点空间，不影响结果
           await deletePhoto(p.id).catch(() => undefined);
@@ -694,7 +706,7 @@ export function App() {
           });
         }
       } catch (e) {
-        failed = `${tag}拼接失败：${e instanceof Error ? e.message : e}`;
+        failed = t('{tag}拼接失败：{err}', { tag, err: errText(e) });
         break;
       }
     }
@@ -703,8 +715,8 @@ export function App() {
     if (last) setCurrent(last);
     const found = panos.length ? await rescanPanoramas(panos) : '';
     setPhotoOp(null);
-    const ok = done.length ? `已拼好 ${done.length} 张全景：${done.join('，')}。${found}` : '';
-    if (failed) setOpMsg({ text: [ok, failed, done.length && groups.length > done.length ? `剩下 ${groups.length - done.length} 组没拼，可以再打开拼接重试` : ''].filter(Boolean).join(' '), tone: 'err' });
+    const ok = done.length ? t('已拼好 {n} 张全景：{list}。{found}', { n: done.length, list: done.join(listSep()), found }) : '';
+    if (failed) setOpMsg({ text: [ok, failed, done.length && groups.length > done.length ? t('剩下 {n} 组没拼，可以再打开拼接重试', { n: groups.length - done.length }) : ''].filter(Boolean).join(' '), tone: 'err' });
     else setOpMsg({ text: ok, tone: 'ok' });
   };
 
@@ -752,19 +764,22 @@ export function App() {
           return { ...i, photos: [...i.photos, photo], bags: m.bags };
         });
         setCurrent(id);
+        // 一句话分几段拼：每段各自翻译（段数组合太多，没法写成一整句）
         const message =
-          `识别 ${res.bags.length} 袋` + (dup ? `（${dup} 袋在其他照片里已有${fixed ? `，其中 ${fixed} 袋更新了二维码内容` : ''}）` : '') + (res.others.length ? `，另有 ${res.others.length} 个非立创码` : '') +
-          (turned ? '，已自动转正' : '') +
-          (res.unread.length ? `，另有 ${res.unread.length} 个标签没读出来（橙色虚线框：点框补录，或用手机近拍补录）` : '') +
-          (res.qrSize && res.qrSize < 140 ? `。二维码在照片里只有约 ${res.qrSize} 像素，靠近些拍（≥150 像素）能读出更多` : '') +
-          (res.failed ? `。注意：${res.failed}/${res.total} 块识别出错（${res.firstError ?? '未知错误'}），结果可能偏少` : '');
+          t('识别 {n} 袋', { n: res.bags.length }) +
+          (dup ? (fixed ? t('（{n} 袋在其他照片里已有，其中 {fixed} 袋更新了二维码内容）', { n: dup, fixed }) : t('（{n} 袋在其他照片里已有）', { n: dup })) : '') +
+          (res.others.length ? t('，另有 {n} 个非立创码', { n: res.others.length }) : '') +
+          (turned ? t('，已自动转正') : '') +
+          (res.unread.length ? t('，另有 {n} 个标签没读出来（橙色虚线框：点框补录，或用手机近拍补录）', { n: res.unread.length }) : '') +
+          (res.qrSize && res.qrSize < 140 ? t('。二维码在照片里只有约 {px} 像素，靠近些拍（≥150 像素）能读出更多', { px: res.qrSize }) : '') +
+          (res.failed ? t('。注意：{failed}/{total} 块识别出错（{err}），结果可能偏少', { failed: res.failed, total: res.total, err: res.firstError ?? t('未知错误') }) : '');
         patchJob({ state: 'done', found: res.bags.length, message });
         out.push({ text: message, tone: 'ok' });
         void added;
       } catch (e) {
-        const message = e instanceof Error ? e.message : String(e);
+        const message = errText(e);
         patchJob({ state: 'error', message });
-        out.push({ text: `识别失败：${message}`, tone: 'err' });
+        out.push({ text: t('识别失败：{err}', { err: message }), tone: 'err' });
       }
     }
     return out;
@@ -793,12 +808,12 @@ export function App() {
     return { done: live.filter((c) => done.has(c.ref)).length, total: live.length };
   }, [board, session.soldered]);
 
-  if (!inv) return <div class="boot">加载中…</div>;
+  if (!inv) return <div class="boot">{t('加载中…')}</div>;
 
   const photo = inv.photos.find((p) => p.id === current) ?? null;
   /** 表单里有没保存的修改时先问一句；返回 true 表示可以继续（放弃修改） */
   const discardOk = async () =>
-    !editing || !edDirty.current || (await ask({ title: '放弃没保存的修改？', body: '补录表单里填的内容还没保存，切走就没了。', ok: '放弃修改', danger: true }));
+    !editing || !edDirty.current || (await ask({ title: t('放弃没保存的修改？'), body: t('补录表单里填的内容还没保存，切走就没了。'), ok: t('放弃修改'), danger: true }));
   const select = async (b: Bag) => {
     if (editing && editing.bag.id !== b.id && !(await discardOk())) return;
     setCurrent(b.photo);
@@ -808,7 +823,7 @@ export function App() {
   const running = jobs.some((j) => j.state === 'running');
 
   const clearEverything = async () => {
-    const ok = await ask({ title: '清空所有数据？', body: '本地所有照片、料袋、板子和匹配记录都会删除，不能撤销。需要的话先点“备份全部数据”存一份。', ok: '全部清空', danger: true });
+    const ok = await ask({ title: t('清空所有数据？'), body: t('本地所有照片、料袋、板子和匹配记录都会删除，不能撤销。需要的话先点“备份全部数据”存一份。'), ok: t('全部清空'), danger: true });
     if (!ok) return;
     await clearAll();
     Object.values(urls).forEach(URL.revokeObjectURL);
@@ -827,9 +842,9 @@ export function App() {
     setBackupBusy('backup');
     try {
       const zip = await buildBackup(await allEntries());
-      await saveBlob(new Blob([zip as Uint8Array<ArrayBuffer>], { type: 'application/zip' }), `BagScan备份-${new Date().toISOString().slice(0, 10)}.zip`);
+      await saveBlob(new Blob([zip as Uint8Array<ArrayBuffer>], { type: 'application/zip' }), t('BagScan备份-{date}.zip', { date: new Date().toISOString().slice(0, 10) }));
     } catch (e) {
-      toast(`备份失败：${e instanceof Error ? e.message : e}`, 'err');
+      toast(t('备份失败：{err}', { err: errText(e) }), 'err');
     } finally {
       setBackupBusy(null);
     }
@@ -841,16 +856,18 @@ export function App() {
       const items = parseBackup(new Uint8Array(await f.arrayBuffer()));
       const d = describeBackup(items);
       const ok = await ask({
-        title: '用这个备份替换当前数据？',
-        body: `备份里有 ${d.bags} 袋料、${d.photos} 张照片${d.board ? `，板子“${d.board}”` : '，没有板子'}。当前的照片、料袋、板子和进度都会被替换，不能撤销；需要的话先点“备份”存一份当前的。`,
-        ok: '恢复',
+        title: t('用这个备份替换当前数据？'),
+        body: d.board
+          ? t('备份里有 {bags} 袋料、{photos} 张照片，板子“{board}”。当前的照片、料袋、板子和进度都会被替换，不能撤销；需要的话先点“备份”存一份当前的。', { bags: d.bags, photos: d.photos, board: d.board })
+          : t('备份里有 {bags} 袋料、{photos} 张照片，没有板子。当前的照片、料袋、板子和进度都会被替换，不能撤销；需要的话先点“备份”存一份当前的。', { bags: d.bags, photos: d.photos }),
+        ok: t('恢复'),
         danger: true,
       });
       if (!ok) return;
       await replaceAll(items);
       location.reload();
     } catch (e) {
-      toast(`恢复失败：${e instanceof Error ? e.message : e}。原来的数据没有改动。`, 'err');
+      toast(t('恢复失败：{err}。原来的数据没有改动。', { err: errText(e) }), 'err');
     } finally {
       setBackupBusy(null);
     }
@@ -874,46 +891,49 @@ export function App() {
    * blob/region 是要读的图和范围（可以是原照片，也可以是手机补拍的近照）。返回一句给手机看的结果。
    */
   const ocrPrefill = async (draft: Bag, isNew: boolean, blob: Blob, region: Box): Promise<string> => {
-    const manual = '请手动填写（照着标签上的 C 编号、型号、数量）';
+    const manual = t('请手动填写（照着标签上的 C 编号、型号、数量）');
     if (!ocrAvailable || draft.lcsc) {
-      openEditor(draft, isNew, { text: `没识别出立创二维码，${manual}`, tone: 'err' });
-      return '二维码没读出来，请在电脑上手动填写';
+      openEditor(draft, isNew, { text: t('没识别出立创二维码，{manual}', { manual }), tone: 'err' });
+      return t('二维码没读出来，请在电脑上手动填写');
     }
     let r: OcrResult;
     try {
-      r = await readCnum(blob, region, (stage) => setEdMsg({ text: `二维码读不出，正在识别标签文字：${stage}` }));
+      r = await readCnum(blob, region, (stage) => setEdMsg({ text: t('二维码读不出，正在识别标签文字：{stage}', { stage }) }));
     } catch (e) {
-      openEditor(draft, isNew, { text: `没识别出立创二维码，文字识别也失败（${e instanceof Error ? e.message : e}），${manual}`, tone: 'err' });
-      return '二维码和文字都没读出来，请在电脑上手动填写';
+      openEditor(draft, isNew, { text: t('没识别出立创二维码，文字识别也失败（{err}），{manual}', { err: errText(e), manual }), tone: 'err' });
+      return t('二维码和文字都没读出来，请在电脑上手动填写');
     }
     if (!r.value) {
       const hint =
         r.candidates.length > 1
-          ? `文字识别结果不一致（${r.candidates.join(' / ')}），`
+          ? t('文字识别结果不一致（{list}），', { list: r.candidates.join(' / ') })
           : r.candidates.length
-            ? `文字识别没把握（只在部分放大下读出 ${r.candidates[0]}，可能有错），`
-            : '文字识别也没读到 C 编号，';
-      openEditor(draft, isNew, { text: `二维码读不出，${hint}${manual}`, tone: 'err' });
-      return `二维码没读出来，${hint}请在电脑上手动填写`;
+            ? t('文字识别没把握（只在部分放大下读出 {c}，可能有错），', { c: r.candidates[0] })
+            : t('文字识别也没读到 C 编号，');
+      openEditor(draft, isNew, { text: t('二维码读不出，{hint}{manual}', { hint, manual }), tone: 'err' });
+      return t('二维码没读出来，{hint}请在电脑上手动填写', { hint });
     }
     const cur = invRef.current ?? inv;
     const dup = cur.bags.find((b) => b.lcsc === r.value && b.id !== draft.id);
     // BOM 大多没填 C 编号时“不在 BOM 里”没有意义，只说核对不了
     const withLcsc = board?.components.filter((c) => c.lcsc).length ?? 0;
     const inBom = board?.components.some((c) => c.lcsc === r.value);
+    const notInBom = !!board && !inBom && withLcsc >= board.components.length * 0.8;
     const bomNote = !board
       ? ''
       : inBom
-        ? '在板子 BOM 里'
-        : withLcsc >= board.components.length * 0.8
-          ? '不在板子 BOM 里'
-          : `板子 BOM 只有 ${withLcsc}/${board.components.length} 个器件填了 C 编号，没法核对`;
-    const notes = [bomNote, dup ? `库里已有一袋 ${r.value}${dup.mpn ? ` ${dup.mpn}` : ''}，确认不是同一袋` : ''].filter(Boolean);
+        ? t('在板子 BOM 里')
+        : notInBom
+          ? t('不在板子 BOM 里')
+          : t('板子 BOM 只有 {n}/{total} 个器件填了 C 编号，没法核对', { n: withLcsc, total: board.components.length });
+    const notes = [bomNote, dup ? t('库里已有一袋 {part}，确认不是同一袋', { part: `${r.value}${dup.mpn ? ` ${dup.mpn}` : ''}` }) : ''].filter(Boolean);
     openEditor({ ...draft, lcsc: r.value }, isNew, {
-      text: `文字识别出 ${r.value}${notes.length ? `（${notes.join('；')}）` : ''}，请对照标签核对，并补上型号和数量后保存`,
-      tone: bomNote === '不在板子 BOM 里' || dup ? 'err' : undefined,
+      text: notes.length
+        ? t('文字识别出 {v}（{notes}），请对照标签核对，并补上型号和数量后保存', { v: r.value, notes: notes.join(listSep('；', '; ')) })
+        : t('文字识别出 {v}，请对照标签核对，并补上型号和数量后保存', { v: r.value }),
+      tone: notInBom || dup ? 'err' : undefined,
     });
-    return `二维码没读出来，文字识别为 ${r.value}，已在电脑上预填，请在电脑上核对保存`;
+    return t('二维码没读出来，文字识别为 {v}，已在电脑上预填，请在电脑上核对保存', { v: r.value });
   };
 
   /** 补录读不出的框先标成“未读出”（橙色虚线框），手机“补拍”列表里会出现，之后统一近拍补上 */
@@ -928,8 +948,8 @@ export function App() {
     if (hit) {
       setEdMsg({
         text: inBox(center(box), hit.box)
-          ? `这里已经是料袋 ${hit.lcsc ?? hit.mpn ?? ''} 了，不用再标。`
-          : `框太大，把旁边已经认出的 ${hit.lcsc ?? hit.mpn ?? '料袋'} 也圈进去了。点“重新框选”，只圈住看不清的那个标签。`,
+          ? t('这里已经是料袋 {name} 了，不用再标。', { name: hit.lcsc ?? hit.mpn ?? '' })
+          : t('框太大，把旁边已经认出的 {name} 也圈进去了。点“重新框选”，只圈住看不清的那个标签。', { name: hit.lcsc ?? hit.mpn ?? t('料袋') }),
         tone: 'err',
       });
       return;
@@ -938,7 +958,12 @@ export function App() {
     if (!already) update((i) => ({ ...i, photos: i.photos.map((p) => (p.id === draft.photo ? { ...p, unread: [...(p.unread ?? []), box] } : p)) }));
     closeEditor();
     setSelected(null);
-    setOpMsg({ text: `${already ? '这里本来就标着“未读出”' : '已标成“未读出”（橙色虚线框）'}。手机连上电脑后，在“补拍标签”里统一近拍补上，或之后点这个框再补录。`, tone: 'ok' });
+    setOpMsg({
+      text: already
+        ? t('这里本来就标着“未读出”。手机连上电脑后，在“补拍标签”里统一近拍补上，或之后点这个框再补录。')
+        : t('已标成“未读出”（橙色虚线框）。手机连上电脑后，在“补拍标签”里统一近拍补上，或之后点这个框再补录。'),
+      tone: 'ok',
+    });
   };
 
   /** 认错了的“未读出”框（桌面反光、空白处）：直接删掉，手机“补拍标签”里也不再出现 */
@@ -946,15 +971,15 @@ export function App() {
     update((i) => dropUnread(i, draft.photo, draft.box));
     closeEditor();
     setSelected(null);
-    setOpMsg({ text: '已删掉这个“未读出”框。', tone: 'ok' });
+    setOpMsg({ text: t('已删掉这个“未读出”框。'), tone: 'ok' });
   };
 
   /** 对框内区域识别二维码：识别到就用二维码内容，否则保持手动 */
   const tryRegion = async (draft: Bag, isNew: boolean, ocrRegion?: Box) => {
     const blob = await loadPhotoBlob(draft.photo);
-    if (!blob) return openEditor(draft, isNew, { text: '找不到照片原图', tone: 'err' });
+    if (!blob) return openEditor(draft, isNew, { text: t('找不到照片原图'), tone: 'err' });
     setEdBusy(true);
-    openEditor(draft, isNew, { text: '正在放大识别框内二维码…' });
+    openEditor(draft, isNew, { text: t('正在放大识别框内二维码…') });
     try {
       const found = await scanRegion(draft.photo, blob, draft.box);
       if (!found) {
@@ -966,7 +991,7 @@ export function App() {
         const ph = inv.photos.find((p) => p.id === existing.photo)?.name ?? existing.photo;
         closeEditor();
         select(existing);
-        toast(`这袋（${existing.lcsc} ${existing.mpn ?? ''}）已经在库里了，位于照片“${ph}”，已为你定位过去。`);
+        toast(t('这袋（{part}）已经在库里了，位于照片“{photo}”，已为你定位过去。', { part: `${existing.lcsc} ${existing.mpn ?? ''}`.trim(), photo: ph }));
         return;
       }
       // 识别成功：换成二维码料袋（保留用户已填的规格/备注）
@@ -974,10 +999,10 @@ export function App() {
       if (!isNew) {
         update((i) => ({ ...i, bags: i.bags.map((b) => (b.id === draft.id ? merged : b)) }));
         setSelected(merged.id);
-        openEditor(merged, false, { text: `识别成功：${found.lcsc} ${found.mpn ?? ''}，已保存`, tone: 'ok' });
-      } else openEditor(merged, true, { text: `识别成功：${found.lcsc} ${found.mpn ?? ''}`, tone: 'ok' });
+        openEditor(merged, false, { text: t('识别成功：{part}，已保存', { part: `${found.lcsc} ${found.mpn ?? ''}`.trim() }), tone: 'ok' });
+      } else openEditor(merged, true, { text: t('识别成功：{part}', { part: `${found.lcsc} ${found.mpn ?? ''}`.trim() }), tone: 'ok' });
     } catch (e) {
-      openEditor(draft, isNew, { text: `识别出错：${e instanceof Error ? e.message : e}`, tone: 'err' });
+      openEditor(draft, isNew, { text: t('识别出错：{err}', { err: errText(e) }), tone: 'err' });
     } finally {
       setEdBusy(false);
     }
@@ -1006,9 +1031,9 @@ export function App() {
         }
       } catch (e) {
         // 出错也要回话，不然手机一直等
-        fail = `电脑没能识别这张照片（${e instanceof Error ? e.message : e}），换个角度再拍`;
+        fail = t('电脑没能识别这张照片（{err}），换个角度再拍', { err: errText(e) });
       }
-      const err = fail ?? (input ? runLookup(input, 'phone', item.seq) : '照片里没找到立创料袋标签的二维码，靠近一点再拍');
+      const err = fail ?? (input ? runLookup(input, 'phone', item.seq) : t('照片里没找到立创料袋标签的二维码，靠近一点再拍'));
       setTab('scan');
       setScanErr(err ? { seq: item.seq, text: err } : undefined);
       return;
@@ -1059,11 +1084,11 @@ export function App() {
       for (const r of await addPhotos([file])) await lanNote(info, { seq: item.seq, ...r });
       return;
     }
-    const t = parseUnreadTask(item.task);
+    const task = parseUnreadTask(item.task);
     const cur = invRef.current;
-    const ph = t && cur?.photos.find((p) => p.id === t.photo);
-    if (!t || !cur || !ph) {
-      await lanNote(info, { seq: item.seq, text: '电脑上找不到这张大照片了（可能删了或拼接过），请按新的待补拍列表拍', tone: 'err' });
+    const ph = task && cur?.photos.find((p) => p.id === task.photo);
+    if (!task || !cur || !ph) {
+      await lanNote(info, { seq: item.seq, text: t('电脑上找不到这张大照片了（可能删了或拼接过），请按新的待补拍列表拍'), tone: 'err' });
       return;
     }
     // 手机实时扫码：直接是二维码原文，不用再识别图片
@@ -1071,20 +1096,20 @@ export function App() {
       const qrText = (await file.text()).trim();
       // 二维码糊了，手机上手动输入的 C 编号：只有编号，型号、数量之后可以在电脑上补
       const typed = /^C\d{3,9}$/i.test(qrText) ? qrText.toUpperCase() : null;
-      const bag = typed ? { ...newManualBag(ph.id, t.box), lcsc: typed } : bagFromQrText(qrText, ph.id, t.box);
+      const bag = typed ? { ...newManualBag(ph.id, task.box), lcsc: typed } : bagFromQrText(qrText, ph.id, task.box);
       if (!bag) {
-        await lanNote(info, { seq: item.seq, text: '扫到的不是立创料袋标签的二维码', tone: 'err' });
+        await lanNote(info, { seq: item.seq, text: t('扫到的不是立创料袋标签的二维码'), tone: 'err' });
         return;
       }
       const dup = cur.bags.find((b) => b.id === bag.id);
       if (dup) {
         const where = cur.photos.find((p) => p.id === dup.photo)?.name ?? '';
-        const text = `扫到的是 ${dup.lcsc}，它已经在库里了（${where}）。是不是扫错袋了？`;
-        setOpMsg({ text: `手机补扫：${text}`, tone: 'err' });
+        const text = t('扫到的是 {lcsc}，它已经在库里了（{where}）。是不是扫错袋了？', { lcsc: dup.lcsc ?? '', where });
+        setOpMsg({ text: t('手机补扫：{text}', { text }), tone: 'err' });
         await lanNote(info, { seq: item.seq, text, tone: 'err' });
         return;
       }
-      const key = t.box.join(',');
+      const key = task.box.join(',');
       update((i) => ({
         ...i,
         bags: [...i.bags, bag],
@@ -1095,15 +1120,17 @@ export function App() {
       setSelected(bag.id);
       const same = typed && cur.bags.find((b) => b.lcsc === typed);
       const text = typed
-        ? `补录成功：${typed}（手动输入，型号、数量可以在电脑上点这袋补上）${same ? `。库里已经有一袋 ${typed}，确认没输错` : ''}`
-        : `补录成功：${bag.lcsc} ${bag.mpn ?? ''}${bag.qty ? ` ×${bag.qty}` : ''}`;
-      setOpMsg({ text: `手机${text}`, tone: same ? 'err' : 'ok' });
+        ? same
+          ? t('补录成功：{c}（手动输入，型号、数量可以在电脑上点这袋补上）。库里已经有一袋 {c}，确认没输错', { c: typed })
+          : t('补录成功：{c}（手动输入，型号、数量可以在电脑上点这袋补上）', { c: typed })
+        : t('补录成功：{part}', { part: bagLine(bag) });
+      setOpMsg({ text: t('手机{text}', { text }), tone: same ? 'err' : 'ok' });
       await lanNote(info, { seq: item.seq, text, tone: same ? 'err' : 'ok' });
       return;
     }
     setTab('inventory');
     setCurrent(ph.id);
-    setPhotoOp('正在识别手机补拍的标签…');
+    setPhotoOp(t('正在识别手机补拍的标签…'));
     try {
       const bm = await createImageBitmap(file);
       const full: Box = [0, 0, bm.width, bm.height];
@@ -1115,37 +1142,37 @@ export function App() {
         // 近照里可能拍进了邻袋：取离画面中心最近的那袋
         const d = (b: Bag) => Math.hypot((b.box[0] + b.box[2] - full[2]) / 2, (b.box[1] + b.box[3] - full[3]) / 2);
         const pick = [...fresh].sort((a, b) => d(a) - d(b))[0];
-        const bag: Bag = { ...pick, photo: ph.id, box: t.box };
-        const key = t.box.join(',');
+        const bag: Bag = { ...pick, photo: ph.id, box: task.box };
+        const key = task.box.join(',');
         update((i) => ({
           ...i,
           bags: [...i.bags, bag],
           photos: i.photos.map((p) => (p.id === ph.id ? { ...p, unread: p.unread?.filter((b) => b.join(',') !== key) } : p)),
         }));
         setSelected(bag.id);
-        const text = `补录成功：${bag.lcsc} ${bag.mpn ?? ''}${bag.qty ? ` ×${bag.qty}` : ''}`;
-        setOpMsg({ text: `手机${text}`, tone: 'ok' });
+        const text = t('补录成功：{part}', { part: bagLine(bag) });
+        setOpMsg({ text: t('手机{text}', { text }), tone: 'ok' });
         await lanNote(info, { seq: item.seq, text, tone: 'ok' });
         return;
       }
       if (res.bags.length) {
         const b = cur.bags.find((x) => x.id === res.bags[0].id);
         const where = cur.photos.find((p) => p.id === b?.photo)?.name ?? '';
-        const text = `拍到的是 ${b?.lcsc ?? res.bags[0].lcsc}，它已经在库里了（${where}）。是不是拍错袋了？`;
-        setOpMsg({ text: `手机补拍：${text}`, tone: 'err' });
+        const text = t('拍到的是 {lcsc}，它已经在库里了（{where}）。是不是拍错袋了？', { lcsc: b?.lcsc ?? res.bags[0].lcsc ?? '', where });
+        setOpMsg({ text: t('手机补拍：{text}', { text }), tone: 'err' });
         await lanNote(info, { seq: item.seq, text, tone: 'err' });
         return;
       }
       // 近照里二维码还是读不出：读文字，在电脑上打开补录表单
       setPhotoOp(null);
-      const draft = newManualBag(ph.id, t.box);
+      const draft = newManualBag(ph.id, task.box);
       setEdBusy(true);
-      openEditor(draft, true, { text: '手机补拍的照片里也没读出二维码，正在识别标签文字…' });
+      openEditor(draft, true, { text: t('手机补拍的照片里也没读出二维码，正在识别标签文字…') });
       const text = await ocrPrefill(draft, true, file, full).finally(() => setEdBusy(false));
-      await lanNote(info, { seq: item.seq, text: `${text}。也可以再靠近些、对准二维码重拍`, tone: 'err' });
+      await lanNote(info, { seq: item.seq, text: t('{text}。也可以再靠近些、对准二维码重拍', { text }), tone: 'err' });
     } catch (e) {
-      const text = `识别出错：${e instanceof Error ? e.message : e}`;
-      setOpMsg({ text: `手机补拍${text}`, tone: 'err' });
+      const text = t('识别出错：{err}', { err: errText(e) });
+      setOpMsg({ text: t('手机补拍：{text}', { text }), tone: 'err' });
       await lanNote(info, { seq: item.seq, text, tone: 'err' });
     } finally {
       setPhotoOp(null);
@@ -1157,7 +1184,7 @@ export function App() {
     if (draw === 'rebox' && editing) {
       const b = { ...editing.bag, box };
       if (!editing.isNew) update((i) => ({ ...i, bags: i.bags.map((x) => (x.id === b.id ? b : x)) }));
-      openEditor(b, editing.isNew, { text: '框已更新' + (editing.isNew ? '' : '并保存'), tone: 'ok' });
+      openEditor(b, editing.isNew, { text: editing.isNew ? t('框已更新') : t('框已更新并保存'), tone: 'ok' });
       return;
     }
     tryRegion(newManualBag(current, box), true);
@@ -1169,11 +1196,13 @@ export function App() {
       return { ...i, bags: exists ? i.bags.map((x) => (x.id === b.id ? b : x)) : [...i.bags, b] };
     });
     setSelected(b.id);
-    openEditor(b, false, { text: '已保存', tone: 'ok' });
+    openEditor(b, false, { text: t('已保存'), tone: 'ok' });
   };
 
   const deleteBag = async (b: Bag) => {
-    if (!(await ask({ title: `从料袋库删除 ${b.lcsc ?? b.mpn ?? '这袋'}？`, body: '匹配和取料记录里对应的也会清掉。', ok: '删除', danger: true }))) return;
+    const name = b.lcsc ?? b.mpn;
+    const title = name ? t('从料袋库删除 {name}？', { name }) : t('从料袋库删除这袋？');
+    if (!(await ask({ title, body: t('匹配和取料记录里对应的也会清掉。'), ok: t('删除'), danger: true }))) return;
     dropBag(b.id);
   };
   /** 删除料袋（不问）：匹配和取料记录里对应的也清掉 */
@@ -1185,7 +1214,7 @@ export function App() {
   };
 
   const renamePhoto = async (ph: Photo) => {
-    const name = await askText({ title: '重命名照片', body: '起个好认的名字，例如“电阻电容一盘”。', value: ph.name ?? '', ok: '保存' });
+    const name = await askText({ title: t('重命名照片'), body: t('起个好认的名字，例如“电阻电容一盘”。'), value: ph.name ?? '', ok: t('保存') });
     if (!name || name === ph.name) return;
     update((i) => ({ ...i, photos: i.photos.map((x) => (x.id === ph.id ? { ...x, name } : x)) }));
   };
@@ -1208,11 +1237,16 @@ export function App() {
     if (!phs.length) return false;
     const bagIds = new Set(inv.bags.filter((b) => ids.includes(b.photo)).map((b) => b.id));
     const refs = session.matches.filter((m) => m.bag && bagIds.has(m.bag)).length;
-    const what = [bagIds.size ? `从${phs.length > 1 ? '这些' : '这张'}照片认出的 ${bagIds.size} 袋料也会一起删掉` : '', refs ? `已经对上的 ${refs} 个位号要重新匹配` : ''].filter(Boolean).join('，');
+    const what = [
+      bagIds.size ? (phs.length > 1 ? t('从这些照片认出的 {n} 袋料也会一起删掉', { n: bagIds.size }) : t('从这张照片认出的 {n} 袋料也会一起删掉', { n: bagIds.size })) : '',
+      refs ? t('已经对上的 {n} 个位号要重新匹配', { n: refs }) : '',
+    ]
+      .filter(Boolean)
+      .join(listSep());
     const ok = await ask({
-      title: phs.length > 1 ? `删除 ${phs.length} 张照片？` : `删除照片“${phs[0].name ?? phs[0].id}”？`,
-      body: `${what ? `${what}。` : ''}删除后不能撤销。`,
-      ok: phs.length > 1 ? `删除 ${phs.length} 张` : '删除',
+      title: phs.length > 1 ? t('删除 {n} 张照片？', { n: phs.length }) : t('删除照片“{name}”？', { name: phs[0].name ?? phs[0].id }),
+      body: what ? t('{what}。删除后不能撤销。', { what }) : t('删除后不能撤销。'),
+      ok: phs.length > 1 ? t('删除 {n} 张', { n: phs.length }) : t('删除'),
       danger: true,
     });
     if (!ok) return false;
@@ -1240,8 +1274,15 @@ export function App() {
     if (editing && ids.has(editing.bag.id)) closeEditor();
     // 正在看的那张还在就接着看，删掉了换成剩下的第一张
     setCurrent((c) => (c && !gone.has(c) ? c : rest[0]?.id ?? null));
-    const n = phs.length > 1 ? ` ${phs.length} 张照片` : '照片';
-    setOpMsg({ text: ids.size ? `已删除${n}和 ${ids.size} 袋料` : `已删除${n}`, tone: 'ok' });
+    const text =
+      phs.length > 1
+        ? ids.size
+          ? t('已删除 {photos} 张照片和 {n} 袋料', { photos: phs.length, n: ids.size })
+          : t('已删除 {n} 张照片', { n: phs.length })
+        : ids.size
+          ? t('已删除照片和 {n} 袋料', { n: ids.size })
+          : t('已删除照片');
+    setOpMsg({ text, tone: 'ok' });
   };
   const dropPhoto = (ph: Photo) => dropPhotos([ph]);
 
@@ -1255,8 +1296,8 @@ export function App() {
         const add: Match[] = ok.flatMap((x) =>
           x.refs.map((ref): Match =>
             x.bag
-              ? { ref, bag: x.bag, method: 'manual', confirmed: true, substitute: !!x.substitute, note: x.note ?? '手机上指定' }
-              : { ref, bag: '', method: 'manual', note: '手机上标记缺料' },
+              ? { ref, bag: x.bag, method: 'manual', confirmed: true, substitute: !!x.substitute, note: x.note ?? '手机上指定' } // i18n-ignore：存进 session 的数据（手机发来的也是这句）
+              : { ref, bag: '', method: 'manual', note: '手机上标记缺料' }, // i18n-ignore：存进 session 的数据
           ),
         );
         setSession((cur) => ({ ...cur, matches: [...cur.matches.filter((m) => !refs.has(m.ref)), ...add] }));
@@ -1302,17 +1343,17 @@ export function App() {
         setSession((cur) => ({ ...cur, picked: [], soldered: [], skipped: [] }));
         return;
       case 'noLabel': {
-        const t = parseUnreadTask(o.task);
-        const ph = t && cur?.photos.find((p) => p.id === t.photo);
-        if (!t || !ph) return;
-        const key = t.box.join(',');
-        const bag: Bag = { ...newManualBag(ph.id, t.box), desc: '没有立创标签' };
+        const task = parseUnreadTask(o.task);
+        const ph = task && cur?.photos.find((p) => p.id === task.photo);
+        if (!task || !ph) return;
+        const key = task.box.join(',');
+        const bag: Bag = { ...newManualBag(ph.id, task.box), desc: '没有立创标签' }; // i18n-ignore：存进料袋库的数据
         update((i) => ({
           ...i,
           bags: [...i.bags, bag],
           photos: i.photos.map((p) => (p.id === ph.id ? { ...p, unread: p.unread?.filter((b) => b.join(',') !== key) } : p)),
         }));
-        setOpMsg({ text: `手机标了一袋没有立创标签的料（${ph.name ?? '照片'}），已加成手动料袋：点它填上规格和封装，才能对上位号`, tone: 'ok' });
+        setOpMsg({ text: t('手机标了一袋没有立创标签的料（{photo}），已加成手动料袋：点它填上规格和封装，才能对上位号', { photo: ph.name ?? t('照片') }), tone: 'ok' });
         return;
       }
     }
@@ -1329,41 +1370,44 @@ export function App() {
   return (
     <div class="shell">
       <nav class="topbar">
-        <button class="logo" onClick={() => setTab('home')} title="回到首页">
+        <button class="logo" onClick={() => setTab('home')} title={t('回到首页')}>
           <Logo size={26} /> <span class="word">BagScan</span>
         </button>
-        <button class={`board-chip${tab === 'home' ? ' is-active' : ''}${board ? '' : ' is-empty'}`} onClick={() => setTab('home')} title={board ? '这块板子（点开可重新读取、换板子、更新板图）' : '先导入要焊的板子'}>
+        <button class={`board-chip${tab === 'home' ? ' is-active' : ''}${board ? '' : ' is-empty'}`} onClick={() => setTab('home')} title={board ? t('这块板子（点开可重新读取、换板子、更新板图）') : t('先导入要焊的板子')}>
           {bi.artBusy ? <Icon name="refresh" size={15} class="spin" /> : <Icon name="board" size={15} />}
-          <span class="nm">{board ? board.name ?? '未命名板子' : '导入板子'}</span>
+          <span class="nm">{board ? board.name ?? t('未命名板子') : t('导入板子')}</span>
         </button>
         <span class="tab-sep" />
-        <button class={`tab${tab === 'scan' ? ' is-active' : ''}`} onClick={() => setTab('scan')} title="从料盒随手拿一袋扫标签，板子上标出它焊在哪">
-          <Icon name="scan" size={16} />扫码焊接
+        <button class={`tab${tab === 'scan' ? ' is-active' : ''}`} onClick={() => setTab('scan')} title={t('从料盒随手拿一袋扫标签，板子上标出它焊在哪')}>
+          <Icon name="scan" size={16} />
+          {t('扫码焊接')}
         </button>
-        <button class={`tab${PHOTO_TABS.includes(tab) ? ' is-active' : ''}`} onClick={() => setTab(lastPhotoTab.current)} title="料袋摊在桌上拍照，焊哪个位号，照片上圈出要拿的那袋">
-          <Icon name="photo" size={16} />照片找料
+        <button class={`tab${PHOTO_TABS.includes(tab) ? ' is-active' : ''}`} onClick={() => setTab(lastPhotoTab.current)} title={t('料袋摊在桌上拍照，焊哪个位号，照片上圈出要拿的那袋')}>
+          <Icon name="photo" size={16} />
+          {t('照片找料')}
         </button>
         <span class="topbar-right">
           {progress.total > 0 && (
-            <span class="prog" title="已焊位号 / 全部位号（不贴的不算）。照片找料、扫码焊接共用这份进度">
-              已焊 <b>{progress.done}</b>/{progress.total}
+            <span class="prog" title={t('已焊位号 / 全部位号（不贴的不算）。照片找料、扫码焊接共用这份进度')}>
+              {t('已焊')} <b>{progress.done}</b>/{progress.total}
               <i class="prog-bar">
                 <i style={{ width: `${(progress.done / progress.total) * 100}%` }} />
               </i>
             </span>
           )}
+          <LangSwitch />
           <button
             class={`phone-btn${phoneOn ? ' is-on' : ''}`}
             onClick={() => {
               setLanOpen(true);
               if (!lan) connectLan();
             }}
-            title="手机和电脑连同一个 Wi-Fi / 热点，扫码后手机可以扫料袋、拍照建库"
+            title={t('手机和电脑连同一个 Wi-Fi / 热点，扫码后手机可以扫料袋、拍照建库')}
           >
             <Icon name="phone" />
             <span class="hide-sm">
-              {phoneOn ? '手机已连接' : '连接手机'}
-              {lan && lanGot ? ` · 收到 ${lanGot}` : ''}
+              {phoneOn ? t('手机已连接') : t('连接手机')}
+              {lan && lanGot ? ' · ' + t('收到 {n}', { n: lanGot }) : ''}
             </span>
             {phoneOn && <i class="dot" />}
           </button>
@@ -1374,24 +1418,24 @@ export function App() {
           <nav class="subnav">
             <button class={tab === 'inventory' ? 'is-active' : ''} onClick={() => setTab('inventory')}>
               <Step n={1} done={inv.bags.length > 0} />
-              拍照建库 {inv.bags.length > 0 && <span class="n">{inv.bags.length} 袋</span>}
+              {t('拍照建库')} {inv.bags.length > 0 && <span class="n">{t('{n} 袋', { n: inv.bags.length })}</span>}
             </button>
             <Icon name="next" size={14} class="sn-arrow" />
             <button class={tab === 'board' ? 'is-active' : ''} onClick={() => setTab('board')}>
               <Step n={2} done={!!board && inv.bags.length > 0 && !matchStat.review} />
-              核对匹配 {matchStat.review > 0 && <span class="n is-warn">{matchStat.review} 待确认</span>}
+              {t('核对匹配')} {matchStat.review > 0 && <span class="n is-warn">{t('{n} 待确认', { n: matchStat.review })}</span>}
             </button>
             <Icon name="next" size={14} class="sn-arrow" />
-            <button class={tab === 'work' ? 'is-active' : ''} onClick={() => setTab('work')} disabled={!board} title={board ? '照片和板子并排：照着照片取料、照着板子焊接' : '先导入板子'}>
+            <button class={tab === 'work' ? 'is-active' : ''} onClick={() => setTab('work')} disabled={!board} title={board ? t('照片和板子并排：照着照片取料、照着板子焊接') : t('先导入板子')}>
               <Step n={3} />
-              取料焊接
+              {t('取料焊接')}
             </button>
             <span class="sn-hint">
               {tab === 'inventory'
-                ? '把这单的料袋摊在桌上拍照，电脑自动读标签建库'
+                ? t('把这单的料袋摊在桌上拍照，电脑自动读标签建库')
                 : tab === 'board'
-                  ? '料袋自动对上位号，只看待确认和缺料'
-                  : '左边照片圈出要拿的袋，右边板子标出焊在哪'}
+                  ? t('料袋自动对上位号，只看待确认和缺料')
+                  : t('左边照片圈出要拿的袋，右边板子标出焊在哪')}
             </span>
           </nav>
         )}
@@ -1400,20 +1444,22 @@ export function App() {
             <Icon name={helperSaved ? 'check' : 'alert'} size={16} />
             {helperSaved ? (
               <span class="ub-text">
-                <b>安装程序已保存</b>
-                <span>到保存的位置双击“BagScan助手安装程序.exe”，会自动替换旧版，装好后插件自动重连。</span>
+                <b>{t('安装程序已保存')}</b>
+                <span>{t('到保存的位置双击“{file}”，会自动替换旧版，装好后插件自动重连。', { file: t(HELPER_FILE) })}</span>
               </span>
             ) : (
               <span class="ub-text">
-                <b>BagScan 助手需要升级</b>
+                <b>{t('BagScan 助手需要升级')}</b>
                 <span>
-                  电脑上装的是 {oldHelper === '旧版' ? '旧版' : `${oldHelper} 版`}，至少要 {HELPER_MIN} 版，扫码焊接等新功能才能用。
+                  {oldHelperLegacy
+                    ? t('电脑上装的是旧版，至少要 {min} 版，扫码焊接等新功能才能用。', { min: HELPER_MIN })
+                    : t('电脑上装的是 {v} 版，至少要 {min} 版，扫码焊接等新功能才能用。', { v: oldHelper, min: HELPER_MIN })}
                 </span>
               </span>
             )}
-            <HelperDownload label="下载新版助手" onSaved={() => setHelperSaved(true)} />
+            <HelperDownload label={t('下载新版助手')} onSaved={() => setHelperSaved(true)} />
             <button class="ghost sm" onClick={() => setOldHelperHidden(true)}>
-              稍后
+              {t('稍后')}
             </button>
           </div>
         )}
@@ -1500,40 +1546,40 @@ export function App() {
       <aside class="side">
         <header class="side-head">
           <div class="side-title">
-            <h2>料袋库</h2>
+            <h2>{t('料袋库')}</h2>
             <span class="meta">
-              {inv.bags.length} 袋 ·{' '}
+              {t('{n} 袋', { n: inv.bags.length })} ·{' '}
               {inv.photos.length ? (
-                <button class="link" onClick={() => setPhotosOpen(true)} title="看全部照片，多选删除、改名">
-                  {inv.photos.length} 张照片
+                <button class="link" onClick={() => setPhotosOpen(true)} title={t('看全部照片，多选删除、改名')}>
+                  {t('{n} 张照片', { n: inv.photos.length })}
                 </button>
               ) : (
-                '0 张照片'
+                t('{n} 张照片', { n: 0 })
               )}
             </span>
             <Menu
               items={[
                 {
-                  label: backupBusy === 'backup' ? '备份中…' : '备份全部数据',
+                  label: backupBusy === 'backup' ? t('备份中…') : t('备份全部数据'),
                   icon: 'download',
                   onClick: backupAll,
                   disabled: !!backupBusy || running || (!inv.photos.length && !board),
-                  title: '把照片、料袋、板子和焊接进度全部存成一个 zip，换电脑、重装插件后可以恢复',
+                  title: t('把照片、料袋、板子和焊接进度全部存成一个 zip，换电脑、重装插件后可以恢复'),
                 },
                 {
-                  label: backupBusy === 'restore' ? '恢复中…' : '从备份恢复',
+                  label: backupBusy === 'restore' ? t('恢复中…') : t('从备份恢复'),
                   icon: 'upload',
                   onClick: () => restoreInput.current?.click(),
                   disabled: !!backupBusy || running,
-                  title: '从备份 zip 恢复（会替换当前所有数据）',
+                  title: t('从备份 zip 恢复（会替换当前所有数据）'),
                 },
                 {
-                  label: '清空全部',
+                  label: t('清空全部'),
                   icon: 'trash',
                   danger: true,
                   onClick: () => void clearEverything(),
                   disabled: running || (!inv.photos.length && !board),
-                  title: '清空本地所有照片、料袋、板子和匹配数据',
+                  title: t('清空本地所有照片、料袋、板子和匹配数据'),
                 },
               ]}
             />
@@ -1541,16 +1587,16 @@ export function App() {
           <div class="side-actions">
             <button class="primary" onClick={() => fileInput.current?.click()} disabled={running}>
               {!running && <Icon name="plus" />}
-              {running ? '识别中…' : '添加照片'}
+              {running ? t('识别中…') : t('添加照片')}
             </button>
             <button
               onClick={() => {
                 setLanOpen(true);
                 if (!lan) connectLan();
               }}
-              title="用手机扫码拍照上传"
+              title={t('用手机扫码拍照上传')}
             >
-              <Icon name="phone" /> 手机拍
+              <Icon name="phone" /> {t('手机拍')}
             </button>
             <button
               class={draw === 'new' ? 'is-on' : ''}
@@ -1561,10 +1607,10 @@ export function App() {
                 setDraw('new');
               }}
               disabled={running || !photo}
-              title="在照片上框出漏扫的标签，自动放大识别，识别不出就手动填写"
+              title={t('在照片上框出漏扫的标签，自动放大识别，识别不出就手动填写')}
             >
               <Icon name="scan" />
-              {draw === 'new' ? '取消框选' : '框选补录'}
+              {draw === 'new' ? t('取消框选') : t('框选补录')}
             </button>
           </div>
           <input ref={fileInput} type="file" accept="image/*" multiple hidden onChange={(e) => {
@@ -1573,9 +1619,9 @@ export function App() {
           }} />
         {inv.bags.length > 0 && !running && (
           <div class="next-step">
-            <span class="grow">下一步：{board ? '核对料袋和板子位号' : '导入要焊的板子'}</span>
+            <span class="grow">{board ? t('下一步：核对料袋和板子位号') : t('下一步：导入要焊的板子')}</span>
             <button class="sm soft" onClick={() => setTab(board ? 'board' : 'home')}>
-              {board ? '核对匹配' : '导入板子'} <Icon name="next" size={14} />
+              {board ? t('核对匹配') : t('导入板子')} <Icon name="next" size={14} />
             </button>
           </div>
         )}
@@ -1587,17 +1633,17 @@ export function App() {
             const live = jobs.find((j) => j.state === 'running');
             const err = jobs.filter((j) => j.state === 'error').length;
             const unread = jobs.filter((j) => inv.photos.find((p) => p.id === j.photo)?.unread?.length).length;
-            const sum = [err ? `${err} 张出错` : '', unread ? `${unread} 张有没读出的标签` : ''].filter(Boolean).join(' · ');
+            const sum = [err ? t('{n} 张出错', { n: err }) : '', unread ? t('{n} 张有没读出的标签', { n: unread }) : ''].filter(Boolean).join(' · ');
             return (
               <section class={`jobs-box${jobsOpen ? ' is-open' : ''}`}>
                 <div class="jobs-head">
-                  <button class="jobs-toggle" onClick={() => setJobsOpen((o) => !o)} aria-expanded={jobsOpen} title={jobsOpen ? '收起识别结果' : '展开识别结果'}>
+                  <button class="jobs-toggle" onClick={() => setJobsOpen((o) => !o)} aria-expanded={jobsOpen} title={jobsOpen ? t('收起识别结果') : t('展开识别结果')}>
                     <Icon name="next" size={14} />
-                    <span class="jobs-title">{live ? `正在识别${left ? `（已完成 ${left} 张）` : '…'}` : `识别结果 · ${jobs.length} 张`}</span>
+                    <span class="jobs-title">{live ? (left ? t('正在识别（已完成 {n} 张）', { n: left }) : t('正在识别…')) : t('识别结果 · {n} 张', { n: jobs.length })}</span>
                     {!live && sum && <span class={`jobs-sum${err ? ' is-err' : ''}`}>{sum}</span>}
                   </button>
                   {!live && (
-                    <button class="icon-btn sm job-x" title="清掉这些识别结果" onClick={() => setJobs([])}>
+                    <button class="icon-btn sm job-x" title={t('清掉这些识别结果')} onClick={() => setJobs([])}>
                       <Icon name="x" size={12} />
                     </button>
                   )}
@@ -1610,21 +1656,21 @@ export function App() {
                       return (
                         <li key={j.photo} class={`job is-${j.state}${j.photo === current ? ' is-current' : ''}`}>
                           {ph ? (
-                            <button class="job-name link" title="打开这张照片" onClick={() => setCurrent(ph.id)}>
+                            <button class="job-name link" title={t('打开这张照片')} onClick={() => setCurrent(ph.id)}>
                               {ph.name ?? j.name}
                             </button>
                           ) : (
                             <span class="job-name">{j.name}</span>
                           )}
                           {j.state !== 'running' && (
-                            <button class="icon-btn sm job-x" title="去掉这条" onClick={() => setJobs((js) => js.filter((x) => x.photo !== j.photo))}>
+                            <button class="icon-btn sm job-x" title={t('去掉这条')} onClick={() => setJobs((js) => js.filter((x) => x.photo !== j.photo))}>
                               <Icon name="x" size={12} />
                             </button>
                           )}
                           {j.state === 'running' ? (
                             <>
                               <progress max={j.total} value={j.done} />
-                              <span class="job-msg">已找到 {j.found}</span>
+                              <span class="job-msg">{t('已找到 {n}', { n: j.found })}</span>
                             </>
                           ) : (
                             <span class="job-msg" title={j.message}>
@@ -1655,7 +1701,7 @@ export function App() {
             onRebox={() => {
               setCurrent(editing.bag.photo);
               setDraw('rebox');
-              setEdMsg({ text: '在照片上重新拖一个框' });
+              setEdMsg({ text: t('在照片上重新拖一个框') });
             }}
             onRescan={() => tryRegion(editing.bag, editing.isNew)}
             onMarkUnread={() => markUnread(editing.bag)}
@@ -1666,7 +1712,7 @@ export function App() {
 
         <div class="search-wrap">
           <Icon name="search" size={14} />
-          <input class="search" type="search" placeholder="搜 C 编号 / 型号，空格分隔多个词" value={query} onInput={(e) => setQuery((e.target as HTMLInputElement).value)} />
+          <input class="search" type="search" placeholder={t('搜 C 编号 / 型号，空格分隔多个词')} value={query} onInput={(e) => setQuery((e.target as HTMLInputElement).value)} />
         </div>
 
         <ul class="bag-list">
@@ -1687,8 +1733,8 @@ export function App() {
             >
               <div class="row1">
                 <b>
-                  {b.lcsc ?? b.mpn ?? b.value ?? '未命名'}
-                  {b.source === 'manual' && <span class="src-m">手动</span>}
+                  {b.lcsc ?? b.mpn ?? b.value ?? t('未命名')}
+                  {b.source === 'manual' && <span class="src-m">{t('手动')}</span>}
                 </b>
                 {spec && <span class="spec">{spec}</span>}
                 <span class="qty">×{b.qty ?? '?'}</span>
@@ -1700,8 +1746,8 @@ export function App() {
           })}
           {!inv.bags.length && (
             <li class="empty">
-              <b>还没有料袋</b>
-              <p>一张拍 10～20 袋，袋子多就分几张拍，之后可以拼成一张全景。</p>
+              <b>{t('还没有料袋')}</b>
+              <p>{t('一张拍 10～20 袋，袋子多就分几张拍，之后可以拼成一张全景。')}</p>
             </li>
           )}
         </ul>
@@ -1710,11 +1756,12 @@ export function App() {
       <main class="main">
         {inv.photos.length > 0 && (
           <nav class="photo-tabs">
-            <button class="pt-all" onClick={() => setPhotosOpen(true)} title="全部照片排开看：多选删除、改名">
-              <Icon name="grid" /> 全部 <span class="n">{inv.photos.length}</span>
+            <button class="pt-all" onClick={() => setPhotosOpen(true)} title={t('全部照片排开看：多选删除、改名')}>
+              <Icon name="grid" /> {t('全部')}{' '}
+              <span class="n">{inv.photos.length}</span>
             </button>
-            <button class="pt-all" onClick={() => setStitchOpen(true)} disabled={!!photoOp || running || inv.photos.length < 2} title="同一张桌面分几次拍的照片拼成一张全景（自动找出能拼的）">
-              <Icon name="stitch" /> 拼接
+            <button class="pt-all" onClick={() => setStitchOpen(true)} disabled={!!photoOp || running || inv.photos.length < 2} title={t('同一张桌面分几次拍的照片拼成一张全景（自动找出能拼的）')}>
+              <Icon name="stitch" /> {t('拼接')}
             </button>
             <i class="sep" />
             {inv.photos.map((p) => (
@@ -1723,13 +1770,13 @@ export function App() {
                 class={p.id === current ? 'is-active' : ''}
                 onClick={() => setCurrent(p.id)}
                 onDblClick={() => renamePhoto(p)}
-                title={`${p.name ?? p.id}（双击改名）`}
+                title={t('{name}（双击改名）', { name: p.name ?? p.id })}
                 ref={(el) => {
                   if (el && p.id === current) el.scrollIntoView({ block: 'nearest', inline: 'nearest' });
                 }}
               >
                 <span class="nm">{p.name ?? p.id}</span> <span class="n">{inv.bags.filter((b) => b.photo === p.id).length}</span>
-                {!!p.unread?.length && <span class="warn" title="没读出来的标签"> +{p.unread.length}?</span>}
+                {!!p.unread?.length && <span class="warn" title={t('没读出来的标签')}> +{p.unread.length}?</span>}
               </button>
             ))}
           </nav>
@@ -1739,7 +1786,7 @@ export function App() {
             <Icon name={opMsg?.tone === 'ok' ? 'check' : opMsg?.tone === 'err' ? 'alert' : 'refresh'} />
             <span class="grow">{photoOp && !stitchOpen ? photoOp : opMsg?.text}</span>
             {!photoOp && (
-              <button class="ghost icon-btn sm" onClick={() => setOpMsg(null)} title="关闭">
+              <button class="ghost icon-btn sm" onClick={() => setOpMsg(null)} title={t('关闭')}>
                 <Icon name="x" size={14} />
               </button>
             )}
@@ -1749,14 +1796,16 @@ export function App() {
           <div class="op-msg is-tip">
             <Icon name="stitch" />
             <span class="grow">
-              <b>{stitchHint.map((g) => g.map(photoName).join('、')).join('；')}</b> 有相同的料袋，像是同一张桌面分几次拍的。先拼成一张全景：重复的料袋只留一份，照片边缘没读出的标签多半能补回来
-              {stitchHint.some((g) => photo && g.includes(photo.id) && photo.unread?.length) ? '，拼完再补录剩下的。' : '。'}
+              <b>{stitchHint.map((g) => g.map(photoName).join(listSep('、'))).join(listSep('；', '; '))}</b>{' '}
+              {stitchHint.some((g) => photo && g.includes(photo.id) && photo.unread?.length)
+                ? t('有相同的料袋，像是同一张桌面分几次拍的。先拼成一张全景：重复的料袋只留一份，照片边缘没读出的标签多半能补回来，拼完再补录剩下的。')
+                : t('有相同的料袋，像是同一张桌面分几次拍的。先拼成一张全景：重复的料袋只留一份，照片边缘没读出的标签多半能补回来。')}
             </span>
             <button class="primary sm" onClick={() => setStitchOpen(true)}>
-              拼接…
+              {t('拼接…')}
             </button>
-            <button class="ghost sm" onClick={() => skipStitch(stitchHint)} title="这几张不是同一张桌面，或者就想分开放">
-              不用拼
+            <button class="ghost sm" onClick={() => skipStitch(stitchHint)} title={t('这几张不是同一张桌面，或者就想分开放')}>
+              {t('不用拼')}
             </button>
           </div>
         )}
@@ -1764,8 +1813,8 @@ export function App() {
           <div class="op-msg is-warn">
             <Icon name="alert" />
             <span class="grow">
-              <b>{photo.unread.length} 个标签没读出来</b>（橙色虚线框）：点框就地补录，或用手机近拍补上
-              {lan ? '，已发到手机“补拍标签”清单。' : '。'}
+              <b>{t('{n} 个标签没读出来', { n: photo.unread.length })}</b>
+              {lan ? t('（橙色虚线框）：点框就地补录，或用手机近拍补上，已发到手机“补拍标签”清单。') : t('（橙色虚线框）：点框就地补录，或用手机近拍补上。')}
             </span>
             <button
               onClick={() => {
@@ -1773,7 +1822,7 @@ export function App() {
                 if (!lan) connectLan();
               }}
             >
-              <Icon name="phone" size={14} /> 用手机补拍
+              <Icon name="phone" size={14} /> {t('用手机补拍')}
             </button>
           </div>
         )}
@@ -1783,7 +1832,7 @@ export function App() {
             urls={urls}
             current={current}
             bagCount={(id) => inv.bags.filter((b) => b.photo === id).length}
-            busy={photoOp ?? (running ? '正在识别照片…' : null)}
+            busy={photoOp ?? (running ? t('正在识别照片…') : null)}
             onOpen={(id) => {
               setCurrent(id);
               setPhotosOpen(false);
@@ -1825,30 +1874,30 @@ export function App() {
             }}
           />
             {/* 只对这一张照片的操作，放在照片左上角 */}
-            <div class="photo-float" role="toolbar" aria-label="这张照片">
-              <button class="ghost icon-btn" title="逆时针转 90°" onClick={() => rotatePhoto(photo, 3)} disabled={!!photoOp || running}>
+            <div class="photo-float" role="toolbar" aria-label={t('这张照片')}>
+              <button class="ghost icon-btn" title={t('逆时针转 90°')} onClick={() => rotatePhoto(photo, 3)} disabled={!!photoOp || running}>
                 <Icon name="rotL" />
               </button>
-              <button class="ghost icon-btn" title="顺时针转 90°" onClick={() => rotatePhoto(photo, 1)} disabled={!!photoOp || running}>
+              <button class="ghost icon-btn" title={t('顺时针转 90°')} onClick={() => rotatePhoto(photo, 1)} disabled={!!photoOp || running}>
                 <Icon name="rotR" />
               </button>
               <button
                 class="ghost"
-                title={photo.codes ? '按标签二维码方向转正' : '这张照片没有记录二维码位置，请用旋转按钮'}
+                title={photo.codes ? t('按标签二维码方向转正') : t('这张照片没有记录二维码位置，请用旋转按钮')}
                 onClick={() => {
-                  const t = autoTurns(photo);
-                  if (t) rotatePhoto(photo, t);
-                  else setOpMsg({ text: '这张照片已经是正的', tone: 'ok' });
+                  const turns = autoTurns(photo);
+                  if (turns) rotatePhoto(photo, turns);
+                  else setOpMsg({ text: t('这张照片已经是正的'), tone: 'ok' });
                 }}
                 disabled={!!photoOp || running || !photo.codes?.length}
               >
-                <Icon name="wand" /> 转正
+                <Icon name="wand" /> {t('转正')}
               </button>
               <i class="sep" />
-              <button class="ghost icon-btn" title="给这张照片改名" onClick={() => renamePhoto(photo)} disabled={!!photoOp || running}>
+              <button class="ghost icon-btn" title={t('给这张照片改名')} onClick={() => renamePhoto(photo)} disabled={!!photoOp || running}>
                 <Icon name="edit" />
               </button>
-              <button class="ghost icon-btn danger" title="删除这张照片（连同从它识别出的料袋）" onClick={() => removePhoto(photo)} disabled={!!photoOp || running}>
+              <button class="ghost icon-btn danger" title={t('删除这张照片（连同从它识别出的料袋）')} onClick={() => removePhoto(photo)} disabled={!!photoOp || running}>
                 <Icon name="trash" />
               </button>
             </div>
@@ -1857,10 +1906,10 @@ export function App() {
           <div class="placeholder">
             <div class="hero">
               <ShootAnim />
-              <b>把这单的料袋摊在桌上，拍几张照片</b>
+              <b>{t('把这单的料袋摊在桌上，拍几张照片')}</b>
               <span class="hero-btns">
                 <button class="primary" onClick={() => fileInput.current?.click()} disabled={running}>
-                  <Icon name="plus" /> 添加照片
+                  <Icon name="plus" /> {t('添加照片')}
                 </button>
                 <button
                   onClick={() => {
@@ -1868,7 +1917,7 @@ export function App() {
                     if (!lan) connectLan();
                   }}
                 >
-                  <Icon name="phone" /> 用手机拍
+                  <Icon name="phone" /> {t('用手机拍')}
                 </button>
               </span>
             </div>
@@ -1909,14 +1958,22 @@ async function buildTasks(inv: Inventory, cache: Map<string, string>): Promise<L
       const cx = (box[0] + box[2]) / 2;
       const cy = (box[1] + box[3]) / 2;
       const nb = near.sort((a, b) => Math.hypot((a.box[0] + a.box[2]) / 2 - cx, (a.box[1] + a.box[3]) / 2 - cy) - Math.hypot((b.box[0] + b.box[2]) / 2 - cx, (b.box[1] + b.box[3]) / 2 - cy))[0];
-      let hint = `在照片“${p.name ?? p.id}”的${area(cx / p.width, cy / p.height)}`;
+      const where = { photo: p.name ?? p.id, area: area(cx / p.width, cy / p.height), lcsc: nb?.lcsc ?? '' };
+      let hint = t('在照片“{photo}”的{area}', where);
       if (nb) {
         const dx = cx - (nb.box[0] + nb.box[2]) / 2;
         const dy = cy - (nb.box[1] + nb.box[3]) / 2;
-        hint += `，挨着 ${nb.lcsc} 的${Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? '右边' : '左边') : dy > 0 ? '下边' : '上边'}`;
+        hint =
+          Math.abs(dx) > Math.abs(dy)
+            ? dx > 0
+              ? t('在照片“{photo}”的{area}，挨着 {lcsc} 的右边', where)
+              : t('在照片“{photo}”的{area}，挨着 {lcsc} 的左边', where)
+            : dy > 0
+              ? t('在照片“{photo}”的{area}，挨着 {lcsc} 的下边', where)
+              : t('在照片“{photo}”的{area}，挨着 {lcsc} 的上边', where);
       }
       const nb4 = (v: number[]) => v.map((x, i) => Math.round((x / (i % 2 ? p.height : p.width)) * 10000) / 10000) as [number, number, number, number];
-      out.push({ id, title: `没读出的标签 ${n}`, hint, thumb: cache.get(id) || undefined, photo: p.id, box: nb4(box) });
+      out.push({ id, title: t('没读出的标签 {i}', { i: n }), hint, thumb: cache.get(id) || undefined, photo: p.id, box: nb4(box) });
     }
   }
   return out;
@@ -1951,11 +2008,14 @@ async function buildPreviews(inv: Inventory, cache: Map<string, string>): Promis
   return out;
 }
 
-const area = (x: number, y: number) => {
-  const v = y < 1 / 3 ? '上' : y < 2 / 3 ? '中' : '下';
-  const h = x < 1 / 3 ? '左' : x < 2 / 3 ? '中' : '右';
-  return v === '中' && h === '中' ? '正中间' : v === '中' ? `${h}侧中部` : h === '中' ? `${v}方中间` : `${h}${v}角`;
-};
+/** 照片九宫格位置的说法（行：上中下，列：左中右） */
+const AREAS = [
+  ['左上角', '上方中间', '右上角'], // i18n-ignore：在 area() 里 t()
+  ['左侧中部', '正中间', '右侧中部'], // i18n-ignore
+  ['左下角', '下方中间', '右下角'], // i18n-ignore
+];
+const third = (u: number) => (u < 1 / 3 ? 0 : u < 2 / 3 ? 1 : 2);
+const area = (x: number, y: number) => t(AREAS[third(y)][third(x)]);
 
 /** 以标签为中心截一块周围区域做小图，橙框标出标签 */
 async function cropThumb(blob: Blob, [x0, y0, x1, y1]: Box, W: number, H: number): Promise<string> {

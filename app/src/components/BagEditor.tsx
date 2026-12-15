@@ -2,6 +2,7 @@ import { useEffect, useState } from 'preact/hooks';
 import type { Bag } from '@schema/types';
 import { bagSpec } from '../lib/match';
 import { formatValue } from '../lib/parts';
+import { t } from '../lib/i18n';
 
 interface Props {
   bag: Bag;
@@ -23,12 +24,12 @@ interface Props {
 }
 
 const FIELDS: { k: keyof Bag; label: string; ph: string; qrLocked?: boolean }[] = [
-  { k: 'lcsc', label: 'C 编号', ph: 'C12345', qrLocked: true },
-  { k: 'mpn', label: '型号', ph: '厂家料号，如 0603WAF4992T5E', qrLocked: true },
-  { k: 'value', label: '规格', ph: '如 49.9k 1%、100nF 50V、120Ω' },
-  { k: 'package', label: '封装', ph: '如 0603、SOT-23-5' },
-  { k: 'desc', label: '描述', ph: '如 贴片电解电容、磁珠' },
-  { k: 'note', label: '备注', ph: '' },
+  { k: 'lcsc', label: 'C 编号', ph: 'C12345', qrLocked: true }, // i18n-ignore
+  { k: 'mpn', label: '型号', ph: '厂家料号，如 0603WAF4992T5E', qrLocked: true }, // i18n-ignore
+  { k: 'value', label: '规格', ph: '如 49.9k 1%、100nF 50V、120Ω' }, // i18n-ignore
+  { k: 'package', label: '封装', ph: '如 0603、SOT-23-5' }, // i18n-ignore
+  { k: 'desc', label: '描述', ph: '如 贴片电解电容、磁珠' }, // i18n-ignore
+  { k: 'note', label: '备注', ph: '' }, // i18n-ignore
 ];
 
 export function BagEditor({ bag, isNew, message, busy, onSave, onCancel, onDelete, onRebox, onRescan, onMarkUnread, onDropUnread, onDirty }: Props) {
@@ -55,64 +56,64 @@ export function BagEditor({ bag, isNew, message, busy, onSave, onCancel, onDelet
     // 输入框里按回车 = 保存
     <div class="editor" onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLElement).tagName === 'INPUT' && canSave && onSave(draft)}>
       <h3>
-        {isNew ? '补录料袋' : draft.lcsc ?? draft.mpn ?? '料袋'}
-        <span class="src">{isQr ? '来自二维码' : '手动录入'}</span>
+        {isNew ? t('补录料袋') : draft.lcsc ?? draft.mpn ?? t('料袋')}
+        <span class="src">{isQr ? t('来自二维码') : t('手动录入')}</span>
       </h3>
       {message && <div class={`msg ${message.tone ?? ''}`}>{message.text}</div>}
       {FIELDS.map((f) => (
         <label key={f.k}>
-          {f.label}
+          {t(f.label)}
           <input
             value={(draft[f.k] as string | undefined) ?? ''}
-            placeholder={f.ph}
+            placeholder={f.ph && t(f.ph)}
             readOnly={isQr && f.qrLocked}
-            title={isQr && f.qrLocked ? '来自二维码，不能改' : undefined}
+            title={isQr && f.qrLocked ? t('来自二维码，不能改') : undefined}
             onInput={(e) => set(f.k, (e.target as HTMLInputElement).value)}
           />
         </label>
       ))}
       <label>
-        数量
+        {t('数量')}
         <input type="number" min={0} inputMode="numeric" value={draft.qty ?? ''} onInput={(e) => set('qty', (e.target as HTMLInputElement).value)} />
       </label>
       {spec ? (
         <div class="spec">
-          匹配用规格：{formatValue(spec)}
+          {t('匹配用规格：{spec}', { spec: formatValue(spec) })}
           {spec.package ? ` · ${spec.package}` : ''}
           {spec.voltage ? ` · ${spec.voltage}V` : ''}
           {spec.tolerance ? ` · ${spec.tolerance}%` : ''}
         </div>
       ) : (
-        draft.value && <div class="msg err">规格写法没认出来，阻容请写成 “10k”“100nF 50V”“120Ω” 这样</div>
+        draft.value && <div class="msg err">{t('规格写法没认出来，阻容请写成 “10k”“100nF 50V”“120Ω” 这样')}</div>
       )}
-      {lcscBad && <div class="msg err">C 编号格式应为 C 加数字</div>}
-      {isNew && !isQr && onMarkUnread && !busy && empty && <div class="msg">标签看不清、现在不想填？点“标成未读出”，之后用手机“补拍标签”统一近拍补上。</div>}
+      {lcscBad && <div class="msg err">{t('C 编号格式应为 C 加数字')}</div>}
+      {isNew && !isQr && onMarkUnread && !busy && empty && <div class="msg">{t('标签看不清、现在不想填？点“标成未读出”，之后用手机“补拍标签”统一近拍补上。')}</div>}
       <div class="btns">
         <button class="primary" disabled={!canSave} onClick={() => onSave(draft)}>
-          {isNew ? '加入料袋库' : '保存'}
+          {isNew ? t('加入料袋库') : t('保存')}
         </button>
         <button onClick={onCancel} disabled={busy}>
-          {isNew ? '放弃' : '关闭'}
+          {isNew ? t('放弃') : t('关闭')}
         </button>
-        <button onClick={onRebox} disabled={busy} title="在照片上重新拖一个框">重新框选</button>
+        <button onClick={onRebox} disabled={busy} title={t('在照片上重新拖一个框')}>{t('重新框选')}</button>
         {!isQr && (
-          <button onClick={onRescan} disabled={busy} title="对框内区域放大、增强对比度后再识别二维码">
-            {busy ? '识别中…' : '识别框内二维码'}
+          <button onClick={onRescan} disabled={busy} title={t('对框内区域放大、增强对比度后再识别二维码')}>
+            {busy ? t('识别中…') : t('识别框内二维码')}
           </button>
         )}
         {isNew && !isQr && onMarkUnread && (
-          <button onClick={onMarkUnread} disabled={busy} title="先不填，标成橙色虚线的“未读出”框；手机连上后在“补拍标签”里统一近拍补上">
-            标成未读出
+          <button onClick={onMarkUnread} disabled={busy} title={t('先不填，标成橙色虚线的“未读出”框；手机连上后在“补拍标签”里统一近拍补上')}>
+            {t('标成未读出')}
           </button>
         )}
         {onDropUnread && (
-          <button class="ghost danger" onClick={onDropUnread} disabled={busy} title="这里其实不是料袋标签（反光、空白处），删掉这个橙色虚线框">
-            不是标签，删掉这个框
+          <button class="ghost danger" onClick={onDropUnread} disabled={busy} title={t('这里其实不是料袋标签（反光、空白处），删掉这个橙色虚线框')}>
+            {t('不是标签，删掉这个框')}
           </button>
         )}
         {!isNew && (
           <button class="ghost danger" onClick={onDelete} disabled={busy}>
-            删除
+            {t('删除')}
           </button>
         )}
       </div>

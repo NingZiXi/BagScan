@@ -25,7 +25,7 @@ export function invert(m: Mat3): Mat3 {
   const B = -(d * i - f * g);
   const C = d * h - e * g;
   const det = a * A + b * B + c * C;
-  if (!det) throw new Error('矩阵不可逆');
+  if (!det) throw new Error('矩阵不可逆'); // i18n-ignore：warp.worker 也用，显示处 t(message)
   const inv = [A, -(b * i - c * h), b * f - c * e, B, a * i - c * g, -(a * f - c * d), C, -(a * h - b * g), a * e - b * d];
   return inv.map((v) => v / det);
 }
@@ -37,7 +37,7 @@ function solve(A: number[][], b: number[]): number[] {
   for (let c = 0; c < n; c++) {
     let p = c;
     for (let r = c + 1; r < n; r++) if (Math.abs(M[r][c]) > Math.abs(M[p][c])) p = r;
-    if (Math.abs(M[p][c]) < 1e-12) throw new Error('点的分布退化，无法拟合');
+    if (Math.abs(M[p][c]) < 1e-12) throw new Error('点的分布退化，无法拟合'); // i18n-ignore
     [M[c], M[p]] = [M[p], M[c]];
     for (let r = 0; r < n; r++) {
       if (r === c) continue;
@@ -74,7 +74,7 @@ function normalizer(pts: Pt[]): Mat3 {
 
 /** 单应矩阵：src → dst，至少 4 对点 */
 export function fitHomography(src: Pt[], dst: Pt[]): Mat3 {
-  if (src.length < 4) throw new Error('至少需要 4 对点');
+  if (src.length < 4) throw new Error('至少需要 4 对点'); // i18n-ignore
   const Ts = normalizer(src);
   const Td = normalizer(dst);
   const s = src.map((p) => apply(Ts, p));
@@ -97,7 +97,7 @@ export function fitHomography(src: Pt[], dst: Pt[]): Mat3 {
 
 /** 仿射：src → dst，至少 3 对点 */
 export function fitAffine(src: Pt[], dst: Pt[]): Mat3 {
-  if (src.length < 3) throw new Error('至少需要 3 对点');
+  if (src.length < 3) throw new Error('至少需要 3 对点'); // i18n-ignore
   const Ts = normalizer(src);
   const Td = normalizer(dst);
   const s = src.map((p) => apply(Ts, p));

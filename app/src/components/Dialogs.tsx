@@ -8,6 +8,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import type { ComponentChildren } from 'preact';
 import { Modal } from './Modal';
 import { Icon, type IconName } from './Icon';
+import { t } from '../lib/i18n';
 
 interface AskOpts {
   title: string;
@@ -62,7 +63,7 @@ export function toast(text: ComponentChildren, tone: ToastTone = 'info') {
 }
 
 function dismiss(id: number) {
-  toasts = toasts.filter((t) => t.id !== id);
+  toasts = toasts.filter((x) => x.id !== id);
   emit();
 }
 
@@ -87,11 +88,11 @@ export function DialogHost() {
       {req?.kind === 'text' && <TextDialog key={queue.length + req.title} req={req} onDone={finish} />}
       {toasts.length > 0 && (
         <div class="toasts" role="status">
-          {toasts.map((t) => (
-            <div key={t.id} class={`toast is-${t.tone}`}>
-              <Icon name={TOAST_ICON[t.tone]} />
-              <span class="grow">{t.text}</span>
-              <button class="ghost icon-btn sm" onClick={() => dismiss(t.id)} title="关闭">
+          {toasts.map((x) => (
+            <div key={x.id} class={`toast is-${x.tone}`}>
+              <Icon name={TOAST_ICON[x.tone]} />
+              <span class="grow">{x.text}</span>
+              <button class="ghost icon-btn sm" onClick={() => dismiss(x.id)} title={t('关闭')}>
                 <Icon name="x" size={14} />
               </button>
             </div>
@@ -111,9 +112,9 @@ function AskDialog({ req, onDone }: { req: AskOpts; onDone: (v: boolean) => void
       onClose={() => onDone(false)}
       actions={
         <>
-          <button onClick={() => onDone(false)}>{req.cancel ?? '取消'}</button>
+          <button onClick={() => onDone(false)}>{req.cancel ?? t('取消')}</button>
           <button class={req.danger ? 'danger-solid' : 'primary'} onClick={() => onDone(true)}>
-            {req.ok ?? '确定'}
+            {req.ok ?? t('确定')}
           </button>
         </>
       }
@@ -135,9 +136,9 @@ function TextDialog({ req, onDone }: { req: TextOpts; onDone: (v: string | null)
       onClose={() => onDone(null)}
       actions={
         <>
-          <button onClick={() => onDone(null)}>取消</button>
+          <button onClick={() => onDone(null)}>{t('取消')}</button>
           <button class="primary" onClick={submit} disabled={!v.trim()}>
-            {req.ok ?? '确定'}
+            {req.ok ?? t('确定')}
           </button>
         </>
       }

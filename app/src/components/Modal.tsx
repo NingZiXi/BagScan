@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'preact/hooks';
 import type { ComponentChildren } from 'preact';
 import { Icon, type IconName } from './Icon';
+import { t } from '../lib/i18n';
 
 interface Props {
   title: ComponentChildren;
@@ -57,7 +58,7 @@ export function Modal({ title, icon, class: cls, onClose, actions, children }: P
             {title}
           </b>
           {onClose && (
-            <button class="ghost icon-btn" onClick={onClose} title="关闭（Esc）">
+            <button class="ghost icon-btn" onClick={onClose} title={t('关闭（Esc）')}>
               <Icon name="x" />
             </button>
           )}

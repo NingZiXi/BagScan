@@ -6,6 +6,7 @@ import { artFromGerberZip, modelFromObjZip, type BoardArt } from '../lib/boardAr
 import { uniqueRefs } from '../lib/refs';
 import { boardKey, sameBoard, switchSession } from '../lib/boardSwitch';
 import { loadBoardProgress, saveBoardProgress } from '../lib/store';
+import { t } from '../lib/i18n';
 
 interface Opts {
   board: Board | null;
@@ -63,13 +64,13 @@ export function useBoardImport({ board, art, session, onBoard, onArt, onSession 
     });
   };
 
-  const runArt = async (label: string, make: () => Promise<BoardArt>, fail = '板图生成失败') => {
+  const runArt = async (label: string, make: () => Promise<BoardArt>, fail = t('板图生成失败')) => {
     setArtBusy(label);
     setError(null);
     try {
       onArt(await make());
     } catch (e) {
-      setError(`${fail}：${e instanceof Error ? e.message : String(e)}`);
+      setError(t('{fail}：{error}', { fail, error: e instanceof Error ? e.message : String(e) }));
       console.error('[bagscan] board art', e);
     } finally {
       setArtBusy(null);
@@ -81,7 +82,7 @@ export function useBoardImport({ board, art, session, onBoard, onArt, onSession 
     // 同一块板的旧 3D 先留着，新板面出来时器件不会闪掉
     const oldModel = art?.board === name ? art?.model : undefined;
     let flat: BoardArt | null = null;
-    await runArt('正在导出 Gerber 生成板图…', async () => {
+    await runArt(t('正在导出 Gerber 生成板图…'), async () => {
       flat = { ...(await artFromGerberZip(await host.gerberZip(), { board: name, source: host.kind })), model: oldModel };
       return flat;
     });
@@ -89,7 +90,7 @@ export function useBoardImport({ board, art, session, onBoard, onArt, onSession 
     const base: BoardArt = flat;
     const get3d = host.model3dZip;
     // 3D 器件随后补上（导出要十几秒）
-    await runArt('正在导出 3D 器件模型…', async () => ({ ...base, model: modelFromObjZip(await get3d()) }), '板图已生成，3D 器件没导出来（可以稍后点“更新板图”重试）');
+    await runArt(t('正在导出 3D 器件模型…'), async () => ({ ...base, model: modelFromObjZip(await get3d()) }), t('板图已生成，3D 器件没导出来（可以稍后点“更新板图”重试）'));
   };
 
   /** 从 EDA 当前打开的 PCB 读取，接着自动生成板图 */
@@ -117,7 +118,7 @@ export function useBoardImport({ board, art, session, onBoard, onArt, onSession 
       if (text.trimStart().startsWith('(kicad_pcb')) b = kicadPcbToBoard(text, f.name);
       else {
         const j = JSON.parse(text);
-        if (j.format !== 'bagscan.board') throw new Error('JSON 不是 BagScan 板子格式（format 应为 bagscan.board）');
+        if (j.format !== 'bagscan.board') throw new Error(t('JSON 不是 BagScan 板子格式（format 应为 bagscan.board）'));
         // 旧版本导出的 JSON 可能还有重复位号
         b = { ...j, components: uniqueRefs(j.components ?? [], (c: Board['components'][number]) => c.uid ?? '') };
       }
@@ -130,7 +131,7 @@ export function useBoardImport({ board, art, session, onBoard, onArt, onSession 
   const fromEda = !!host && board?.source.tool === host.kind;
   /** 更新 / 生成板图：EDA 里直接导出，否则选 Gerber 压缩包 */
   const updateArt = () => (fromEda ? makeEdaArt() : artInput.current?.click());
-  const artLabel = art ? '更新板图' : fromEda ? '生成真实板图' : '导入 Gerber 板图';
+  const artLabel = art ? t('更新板图') : fromEda ? t('生成真实板图') : t('导入 Gerber 板图');
 
   const inputs = (
     <>
@@ -151,7 +152,7 @@ export function useBoardImport({ board, art, session, onBoard, onArt, onSession 
         hidden
         onChange={(e) => {
           const f = (e.target as HTMLInputElement).files?.[0];
-          if (f) runArt('正在渲染板图…', async () => artFromGerberZip(await f.arrayBuffer(), { board: board?.name, source: f.name }));
+          if (f) runArt(t('正在渲染板图…'), async () => artFromGerberZip(await f.arrayBuffer(), { board: board?.name, source: f.name }));
           (e.target as HTMLInputElement).value = '';
         }}
       />

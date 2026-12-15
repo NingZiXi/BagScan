@@ -2,6 +2,7 @@
 // 这里只算变换，像素重采样在 warp.worker 里做。
 
 import type { Photo, QrMark } from '@schema/types';
+import { t } from './i18n';
 import { apply, fitAffine, fitHomography, mul, rmsError, rotation, uprightTurns, type Mat3, type Pt } from './geometry';
 
 /** 两张照片至少要有几个共同的二维码才拼（1 个码的 4 个角太集中，外推到整张照片误差太大） */
@@ -135,7 +136,7 @@ function convex(ps: Pt[]): boolean {
  * 再按二维码方向整体转正、平移到正坐标、必要时缩小。
  */
 export function planStitch(photos: P[], maxPixels = MAX_PIXELS): StitchPlan {
-  if (photos.length < 2) throw new Error('至少选 2 张照片');
+  if (photos.length < 2) throw new Error(t('至少选 2 张照片'));
   const links = sharedCounts(photos).filter((l) => l.shared >= MIN_SHARED);
   const byId = new Map(photos.map((p) => [p.id, p]));
   const degree = (id: string) => links.filter((l) => l.a === id || l.b === id).reduce((s, l) => s + l.shared, 0);
@@ -160,7 +161,10 @@ export function planStitch(photos: P[], maxPixels = MAX_PIXELS): StitchPlan {
   const lonely = photos.filter((p) => !toRef.has(p.id));
   if (lonely.length)
     throw new Error(
-      `${lonely.map((p) => p.name ?? p.id).join('、')} 和其他照片没有足够的共同二维码（两张照片至少要有 ${MIN_SHARED} 个相同料袋的标签同时拍到），不能拼接`,
+      t('{names} 和其他照片没有足够的共同二维码（两张照片至少要有 {n} 个相同料袋的标签同时拍到），不能拼接', {
+        names: lonely.map((p) => p.name ?? p.id).join(t('、')),
+        n: MIN_SHARED,
+      }),
     );
 
   // 整体转正：所有二维码换到参考坐标后投票
@@ -185,7 +189,7 @@ export function planStitch(photos: P[], maxPixels = MAX_PIXELS): StitchPlan {
   }
   const w0 = maxX - minX;
   const h0 = maxY - minY;
-  if (w0 * h0 > 400e6) throw new Error('拼出来的图大得不正常，配准可能出错了（共同二维码太少或分布太集中）');
+  if (w0 * h0 > 400e6) throw new Error(t('拼出来的图大得不正常，配准可能出错了（共同二维码太少或分布太集中）'));
   const scale = Math.min(1, Math.sqrt(maxPixels / (w0 * h0)));
   const T: Mat3 = [scale, 0, -minX * scale, 0, scale, -minY * scale, 0, 0, 1];
   const transforms: Record<string, Mat3> = {};

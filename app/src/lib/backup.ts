@@ -2,6 +2,7 @@
 // 换电脑、重装扩展、清空前留底都用它；恢复时整体替换本地数据。
 // 格式：manifest.json 列出每一项（键、类型、文件）；JSON 数据里的类型化数组（3D 模型）单独存成 bin 文件。
 import { strFromU8, strToU8, unzipSync, zipSync, type Zippable } from 'fflate';
+import { t } from './i18n';
 
 export const BACKUP_FORMAT = 'bagscan.backup';
 
@@ -65,15 +66,15 @@ export function parseBackup(zip: Uint8Array): [string, unknown][] {
   try {
     files = unzipSync(zip);
   } catch {
-    throw new Error('不是 BagScan 备份文件（打不开压缩包）');
+    throw new Error(t('不是 BagScan 备份文件（打不开压缩包）'));
   }
   const m = files['manifest.json'];
   const manifest = m ? (JSON.parse(strFromU8(m)) as Manifest) : null;
-  if (manifest?.format !== BACKUP_FORMAT) throw new Error('不是 BagScan 备份文件（缺少 manifest.json）');
-  if (manifest.version > 1) throw new Error('这个备份是新版 BagScan 做的，请先升级插件再恢复');
+  if (manifest?.format !== BACKUP_FORMAT) throw new Error(t('不是 BagScan 备份文件（缺少 manifest.json）'));
+  if (manifest.version > 1) throw new Error(t('这个备份是新版 BagScan 做的，请先升级插件再恢复'));
   const need = (f: string) => {
     const d = files[f];
-    if (!d) throw new Error(`备份文件不完整：缺少 ${f}`);
+    if (!d) throw new Error(t('备份文件不完整：缺少 {file}', { file: f }));
     return d;
   };
   return manifest.entries.map((e): [string, unknown] => {
@@ -95,5 +96,5 @@ export function parseBackup(zip: Uint8Array): [string, unknown][] {
 export function describeBackup(items: [string, unknown][]): { bags: number; photos: number; board?: string; createdAt?: string } {
   const inv = items.find(([k]) => k === 'inventory')?.[1] as { bags?: unknown[]; photos?: unknown[] } | undefined;
   const board = items.find(([k]) => k === 'board')?.[1] as { name?: string } | undefined;
-  return { bags: inv?.bags?.length ?? 0, photos: inv?.photos?.length ?? 0, board: board ? (board.name ?? '未命名板子') : undefined };
+  return { bags: inv?.bags?.length ?? 0, photos: inv?.photos?.length ?? 0, board: board ? (board.name ?? t('未命名板子')) : undefined };
 }

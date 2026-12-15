@@ -1,5 +1,6 @@
 // 板子位号 ↔ 料袋 自动匹配。
 import type { Bag, Board, Component, Match, MatchMethod } from '@schema/types';
+import { t } from './i18n';
 import { formatValue, kindFromRef, normMpn, packageFromFootprint, parseBoardValue, sameValue, specFromMpn, type Kind, type Spec } from './parts';
 
 export type Status = 'matched' | 'review' | 'missing' | 'dnp';
@@ -76,20 +77,20 @@ export function matchBoard(board: Board, bags: Bag[], overrides: Match[] = []): 
     const base = { ref: comp.ref, comp, spec, candidates: [] as Candidate[] };
     const o = ov.get(comp.ref);
     if (o && (o.method === 'manual' || o.confirmed)) {
-      if (o.bag === '' ) return { ...base, status: 'missing', method: 'manual', reason: '已标记为缺料' };
+      if (o.bag === '' ) return { ...base, status: 'missing', method: 'manual', reason: t('已标记为缺料') };
       if (byId.has(o.bag))
-        return { ...base, status: 'matched', bag: o.bag, method: o.method, substitute: o.substitute, reason: o.note ?? '人工指定' };
+        return { ...base, status: 'matched', bag: o.bag, method: o.method, substitute: o.substitute, reason: o.note ?? t('人工指定') };
     }
-    if (comp.dnp) return { ...base, status: 'dnp', reason: '不贴（DNP）' };
+    if (comp.dnp) return { ...base, status: 'dnp', reason: t('不贴（DNP）') };
 
     if (comp.lcsc) {
       const b = byLcsc.get(comp.lcsc.toUpperCase());
-      if (b) return { ...base, status: 'matched', bag: b.id, method: 'lcsc', reason: `C 编号相同 ${comp.lcsc}` };
+      if (b) return { ...base, status: 'matched', bag: b.id, method: 'lcsc', reason: t('C 编号相同 {c}', { c: comp.lcsc }) };
     }
     const km = normMpn(comp.mpn);
     if (km) {
       const b = byMpn.get(km);
-      if (b) return { ...base, status: 'matched', bag: b.id, method: 'mpn', reason: `型号相同 ${b.mpn}` };
+      if (b) return { ...base, status: 'matched', bag: b.id, method: 'mpn', reason: t('型号相同 {mpn}', { mpn: b.mpn ?? '' }) };
     }
 
     const cands: Candidate[] = [];
@@ -103,14 +104,18 @@ export function matchBoard(board: Board, bags: Bag[], overrides: Match[] = []): 
         const tolOk = spec.tolerance === undefined || bs.tolerance === undefined || bs.tolerance <= spec.tolerance;
         const desc = `${formatValue(bs)}${bs.package ? ' ' + bs.package : ''}${bs.voltage ? ' ' + bs.voltage + 'V' : ''}`;
         if (valOk && pkgOk && voltOk && tolOk) {
-          cands.push({ bag: b.id, reason: `规格相同 ${desc}`, score: 100 + (bs.package ? 5 : 0) + (b.qty ?? 0) / 1000, substitute: false });
+          cands.push({ bag: b.id, reason: t('规格相同 {desc}', { desc }), score: 100 + (bs.package ? 5 : 0) + (b.qty ?? 0) / 1000, substitute: false });
         } else if (valOk) {
-          const why = [!pkgOk && `封装 ${bs.package}≠${spec.package}`, !voltOk && `耐压 ${bs.voltage}V<${spec.voltage}V`, !tolOk && `精度 ${bs.tolerance}%>${spec.tolerance}%`]
+          const why = [
+            !pkgOk && t('封装 {a}≠{b}', { a: bs.package ?? '', b: spec.package ?? '' }),
+            !voltOk && t('耐压 {a}V<{b}V', { a: bs.voltage ?? '', b: spec.voltage ?? '' }),
+            !tolOk && t('精度 {a}%>{b}%', { a: bs.tolerance ?? '', b: spec.tolerance ?? '' }),
+          ]
             .filter(Boolean)
-            .join('，');
-          cands.push({ bag: b.id, reason: `值相同但${why}`, score: 60 - (pkgOk ? 0 : 20) - (voltOk ? 0 : 30), substitute: true });
+            .join(t('，'));
+          cands.push({ bag: b.id, reason: t('值相同但{why}', { why }), score: 60 - (pkgOk ? 0 : 20) - (voltOk ? 0 : 30), substitute: true });
         } else if (spec.kind === 'FB' && (!spec.package || bs.package === spec.package)) {
-          cands.push({ bag: b.id, reason: `同封装磁珠 ${desc}（阻抗不同）`, score: 40, substitute: true });
+          cands.push({ bag: b.id, reason: t('同封装磁珠 {desc}（阻抗不同）', { desc }), score: 40, substitute: true });
         }
       }
     }
@@ -120,7 +125,7 @@ export function matchBoard(board: Board, bags: Bag[], overrides: Match[] = []): 
         const bm = normMpn(b.mpn);
         const n = commonPrefix(km, bm);
         if (bm && n >= 6 && n / Math.max(km.length, bm.length) >= 0.6)
-          cands.push({ bag: b.id, reason: `型号相近 ${b.mpn}`, score: 30 + n, substitute: true });
+          cands.push({ bag: b.id, reason: t('型号相近 {mpn}', { mpn: b.mpn ?? '' }), score: 30 + n, substitute: true });
       }
     }
     cands.sort((a, b) => b.score - a.score);
@@ -129,7 +134,7 @@ export function matchBoard(board: Board, bags: Bag[], overrides: Match[] = []): 
       return { ...base, status: 'matched', bag: exact[0].bag, method: 'value', reason: exact[0].reason, candidates: cands.slice(1) };
     }
     if (cands.length) return { ...base, status: 'review', candidates: cands, reason: cands[0].reason };
-    return { ...base, status: 'missing', reason: spec ? `没有 ${formatValue(spec)}${spec.package ? ' ' + spec.package : ''}` : '没有对应料袋' };
+    return { ...base, status: 'missing', reason: spec ? t('没有 {spec}', { spec: `${formatValue(spec)}${spec.package ? ' ' + spec.package : ''}` }) : t('没有对应料袋') };
   });
 }
 

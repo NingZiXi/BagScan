@@ -43,7 +43,7 @@ jobs:
             --title "BagScan ${GITHUB_REF_NAME#v}" \
             --notes-file notes.md \
             --verify-tag \
-            $(find out -name '*.eext' -o -name 'bagscan-kicad_v*.zip' -o -name 'BagScanHelper.exe')
+            $(find out -name '*.eext' -o -name 'bagscan-kicad_v*.zip' -o -name 'bagscan-kicad_v*.pcm-metadata.json' -o -name 'BagScanHelper.exe')
 
   # Release 建好后在 main 上重新跑一次网站发布，让下载按钮和版本号换成这一版
   # （github-pages 环境只允许 main 发布，所以不能直接在标签上部署）

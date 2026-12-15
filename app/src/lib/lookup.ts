@@ -1,6 +1,7 @@
 // 扫码焊接：随手拿一袋料扫二维码（或输入 C 编号），找出它要焊到板子上的哪些位号。
 // 不需要先建料袋库：直接拿这一袋和板子比对（C 编号 → 型号 → 规格），料袋库里人工指定过的匹配也算上。
 import type { Bag, Board, Component, Match } from '@schema/types';
+import { t } from './i18n';
 import { refKey } from './kicadPcb';
 import { bagSpec, compSpec, matchBoard } from './match';
 import { formatValue, normMpn } from './parts';
@@ -40,16 +41,17 @@ export function lookupBag(bag: Bag, board: Board, inventory: Bag[] = [], overrid
   // 只知道 C 编号（手输、型号解不出规格）：板上有同编号的器件就借它的值和封装，这样同规格、不同编号的位号也能找出来
   if (!bagSpec(bag) && bag.lcsc) {
     const twin = board.components.find((c) => c.lcsc?.toUpperCase() === bag.lcsc && compSpec(c));
-    const t = twin && compSpec(twin);
-    if (t) {
+    const ts = twin && compSpec(twin);
+    if (ts) {
       // 板上的值常不带单位（"100n"），按位号前缀判断种类后写成带单位的规格（"100nF 50V 10%"）
-      const value = [formatValue(t), t.voltage && `${t.voltage}V`, t.tolerance && `${t.tolerance}%`].filter(Boolean).join(' ');
-      bag = { ...bag, value, package: t.package, desc: t.kind === 'FB' ? '磁珠' : bag.desc };
+      const value = [formatValue(ts), ts.voltage && `${ts.voltage}V`, ts.tolerance && `${ts.tolerance}%`].filter(Boolean).join(' ');
+      bag = { ...bag, value, package: ts.package, desc: ts.kind === 'FB' ? '磁珠' : bag.desc }; // i18n-ignore：料袋描述（数据，按它判断种类）
     }
   }
   const refs: LookupRef[] = [];
   const maybe: LookupRef[] = [];
   const seen = new Set<string>();
+  const viaLib = t('料袋库里指定过');
   const add = (list: LookupRef[], comp: Component, reason: string) => {
     if (seen.has(comp.ref)) return;
     seen.add(comp.ref);
@@ -63,7 +65,7 @@ export function lookupBag(bag: Bag, board: Board, inventory: Bag[] = [], overrid
   for (const o of overrides) {
     if ((o.method === 'manual' || o.confirmed) && sameIds.has(o.bag)) {
       const c = byRef.get(o.ref);
-      if (c && !c.dnp) add(refs, c, o.note ?? '料袋库里指定过');
+      if (c && !c.dnp) add(refs, c, o.note ?? viaLib);
     }
   }
 
@@ -74,7 +76,7 @@ export function lookupBag(bag: Bag, board: Board, inventory: Bag[] = [], overrid
   }
   // 人工把这个位号指定给了别的料：不算这袋的
   const taken = new Set(overrides.filter((o) => (o.method === 'manual' || o.confirmed) && !sameIds.has(o.bag)).map((o) => o.ref));
-  const keep = (r: LookupRef) => !taken.has(r.comp.ref) || r.reason === '料袋库里指定过';
+  const keep = (r: LookupRef) => !taken.has(r.comp.ref) || r.reason === viaLib;
 
   const s = bagSpec(bag);
   return {

@@ -39,7 +39,7 @@
 </p>
 
 > **嘉立创EDA 扩展**：已上架[嘉立创扩展广场](https://jlc-ext.com/item/nzxhj/bagscan)（搜索 BagScan）。在页面上点“下载”，再到嘉立创EDA 专业版里点“高级 → 扩展 → 扩展管理器 → 导入”安装；[GitHub Releases](https://github.com/NingZiXi/BagScan/releases/latest) 里也是同一个扩展包。用手机时还需要 BagScan 助手，可在扩展面板里下载，也可以[直接下载 BagScanHelper.exe](https://github.com/NingZiXi/BagScan/releases/latest/download/BagScanHelper.exe)（Windows）。<br>
-> **KiCad 插件**（KiCad 10 及以上，目前只有 Windows）：在 [GitHub Releases](https://github.com/NingZiXi/BagScan/releases/latest) 下载 `bagscan-kicad_v版本号.zip`，KiCad 里点“工具 → 扩展内容管理器 → 从文件安装…”选它，再在“设置 → 偏好设置 → 插件”里勾选“启用 KiCad API”（没勾选时工具栏上不会出现按钮）。装好后 PCB 编辑器工具栏上多一个 BagScan 按钮，点它在浏览器里打开料袋助手。KiCad 版要用 [BagScan 助手](https://github.com/NingZiXi/BagScan/releases/latest/download/BagScanHelper.exe)，没装时插件会提示。详见 [plugins/kicad](plugins/kicad/README.md)。
+> **KiCad 插件**（KiCad 10 及以上，目前只有 Windows）：在 [GitHub Releases](https://github.com/NingZiXi/BagScan/releases/latest) 下载 `bagscan-kicad_v版本号.zip`，KiCad 里点“工具 → 扩展内容管理器 → 从文件安装…”选它，再在“设置 → 偏好设置 → 插件”里勾选“启用 KiCad API”（没勾选时工具栏上不会出现按钮）。装好后 PCB 编辑器工具栏上多一个 BagScan 按钮，点它打开料袋助手窗口。KiCad 版要用 [BagScan 助手](https://github.com/NingZiXi/BagScan/releases/latest/download/BagScanHelper.exe)，没装时插件会提示。详见 [plugins/kicad](plugins/kicad/README.md)。
 
 <br>
 
@@ -192,7 +192,7 @@ GitHub Actions 会自动检查和发布（见 `.github/workflows/`）：
 | `app/` | 核心网页应用（Preact + Vite），电脑和手机共用，离线可用 |
 | `plugins/jlceda/` | 嘉立创EDA 扩展：嵌入面板，读取当前 PCB、生成真实板图和 3D 器件，在画布上选中器件 |
 | `helper/` | BagScan 助手（Go）：在局域网里转发手机的连接、提供手机页面 |
-| `plugins/kicad/` | KiCad 插件：PCB 编辑器工具栏按钮，在浏览器里打开 BagScan，读取当前板子、生成真实板图和 3D 器件，在 KiCad 里选中器件 |
+| `plugins/kicad/` | KiCad 插件：PCB 编辑器工具栏按钮，在单独的窗口里打开 BagScan，读取当前板子、生成真实板图和 3D 器件，在 KiCad 里选中器件 |
 | `site/` | [官网](https://ningzixi.github.io/BagScan/)（纯静态页面，`node site/build.mjs` 生成到 `_site/`；推到 main 或发新版本后自动发布到 GitHub Pages） |
 | `shared/schema/` | 共用的数据格式（inventory / board / session） |
 | `docs/` | [项目规划](docs/plan.md)、[技术验证结论](docs/m0-spike.md) |

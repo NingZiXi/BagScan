@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
+import { t } from '../lib/i18n';
 
 /**
  * 手动输入：
@@ -9,7 +10,7 @@ export function CodeEntry({
   onSubmit,
   onCancel,
   kind = 'lcsc',
-  title = kind === 'ref' ? '输入位号' : '输入标签上的 C 编号',
+  title = kind === 'ref' ? t('输入位号') : t('输入标签上的 C 编号'),
 }: {
   onSubmit: (code: string) => void;
   onCancel: () => void;
@@ -41,7 +42,7 @@ export function CodeEntry({
           autoCapitalize="characters"
           spellcheck={false}
           placeholder={isRef ? 'R12' : '25744'}
-          aria-label={isRef ? '位号' : 'C 编号的数字部分'}
+          aria-label={isRef ? t('位号') : t('C 编号的数字部分')}
           value={digits}
           onInput={(e) => {
             const v = (e.target as HTMLInputElement).value;
@@ -49,13 +50,13 @@ export function CodeEntry({
           }}
         />
       </label>
-      <small>{isRef ? '板子上印的位号，比如 R12、C5、U1' : '在标签“商品编号”那一栏，C 开头的一串数字'}</small>
+      <small>{isRef ? t('板子上印的位号，比如 R12、C5、U1') : t('在标签“商品编号”那一栏，C 开头的一串数字')}</small>
       <div class="ce-btns">
         <button type="button" onClick={onCancel}>
-          取消
+          {t('取消')}
         </button>
         <button class="primary" type="submit" disabled={!ok}>
-          确定
+          {t('确定')}
         </button>
       </div>
     </form>

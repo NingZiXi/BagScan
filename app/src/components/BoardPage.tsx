@@ -10,6 +10,7 @@ import { BoardImportButtons, EdaDocLine } from './HomePage';
 import { Icon } from './Icon';
 import { PhotoAnim } from './ModeAnim';
 import { ask } from './Dialogs';
+import { t } from '../lib/i18n';
 
 interface Props {
   inv: Inventory;
@@ -32,14 +33,14 @@ interface Group {
   bag?: Bag;
 }
 
-const STATUS_LABEL: Record<Status, string> = { matched: '已匹配', review: '待确认', missing: '缺料', dnp: '不贴' };
+const STATUS_LABEL: Record<Status, string> = { matched: '已匹配', review: '待确认', missing: '缺料', dnp: '不贴' }; // i18n-ignore
 const ORDER: Status[] = ['review', 'missing', 'matched', 'dnp'];
 /** 每一类的分组标题下的一句话：告诉用户这类要不要管、怎么管 */
 const STATUS_HINT: Record<Status, string> = {
-  review: '有推荐的料袋，看一眼规格对不对再采用',
-  missing: '料袋库里没找到：拍了再来，或用“改为…”手动指定',
-  matched: '已经对上，不用管',
-  dnp: '板子上标了不贴',
+  review: '有推荐的料袋，看一眼规格对不对再采用', // i18n-ignore
+  missing: '料袋库里没找到：拍了再来，或用“改为…”手动指定', // i18n-ignore
+  matched: '已经对上，不用管', // i18n-ignore
+  dnp: '板子上标了不贴', // i18n-ignore
 };
 
 export function BoardPage({ inv, board, session, onSession, onLocate, onGoWork, onGoInventory, bi }: Props) {
@@ -80,14 +81,14 @@ export function BoardPage({ inv, board, session, onSession, onLocate, onGoWork, 
     reviewGroups.forEach((g) => g.rows.forEach((r) => pick.set(r.ref, g.rows[0].candidates[0])));
     const subs = reviewGroups.filter((g) => g.rows[0].candidates[0].substitute).length;
     const ok = await ask({
-      title: `${reviewGroups.length} 组（${pick.size} 个位号）都用推荐的料袋？`,
+      title: t('{n} 组（{refs} 个位号）都用推荐的料袋？', { n: reviewGroups.length, refs: pick.size }),
       body: (
         <>
-          {subs > 0 && <p>其中 {subs} 组是替代料（参数相近但不完全一样），建议先筛“待确认”看一眼。</p>}
-          <p>之后可以逐组撤销。</p>
+          {subs > 0 && <p>{t('其中 {n} 组是替代料（参数相近但不完全一样），建议先筛“待确认”看一眼。', { n: subs })}</p>}
+          <p>{t('之后可以逐组撤销。')}</p>
         </>
       ),
-      ok: '全部采用',
+      ok: t('全部采用'),
     });
     if (!ok) return;
     setOverrides([...pick.keys()], (ref) => {
@@ -107,12 +108,12 @@ export function BoardPage({ inv, board, session, onSession, onLocate, onGoWork, 
       <div class="board-inner">
       <header class="board-head">
         <div class="board-title">
-          <h2>核对匹配</h2>
-          <span class="sub">料袋已经自动对上板子位号，只需要看“待确认”和“缺料”两类。</span>
+          <h2>{t('核对匹配')}</h2>
+          <span class="sub">{t('料袋已经自动对上板子位号，只需要看“待确认”和“缺料”两类。')}</span>
         </div>
         {board && count('matched') > 0 && (
-          <button class="primary" onClick={onGoWork} title="照片和板子并排：照着照片取料、照着板子焊接">
-            下一步：取料焊接 <Icon name="next" />
+          <button class="primary" onClick={onGoWork} title={t('照片和板子并排：照着照片取料、照着板子焊接')}>
+            {t('下一步：取料焊接')} <Icon name="next" />
           </button>
         )}
       </header>
@@ -122,11 +123,11 @@ export function BoardPage({ inv, board, session, onSession, onLocate, onGoWork, 
         <div class="placeholder">
           <div class="hero">
             <PhotoAnim />
-            <b>料袋库还是空的</b>
-            <span class="hero-sub">拍照建库后，这里自动把料袋和板子的位号对上</span>
+            <b>{t('料袋库还是空的')}</b>
+            <span class="hero-sub">{t('拍照建库后，这里自动把料袋和板子的位号对上')}</span>
             <span class="hero-btns">
               <button class="primary" onClick={onGoInventory}>
-                <Icon name="camera" /> 去拍照建库
+                <Icon name="camera" /> {t('去拍照建库')}
               </button>
             </span>
           </div>
@@ -136,7 +137,7 @@ export function BoardPage({ inv, board, session, onSession, onLocate, onGoWork, 
       {!board ? (
         <div class="placeholder">
           <Icon name="board" size={36} class="ph-icon" />
-          <p>先导入要焊的板子，才能把料袋和位号对上。</p>
+          <p>{t('先导入要焊的板子，才能把料袋和位号对上。')}</p>
           <EdaDocLine bi={bi} />
           <BoardImportButtons bi={bi} />
         </div>
@@ -144,16 +145,16 @@ export function BoardPage({ inv, board, session, onSession, onLocate, onGoWork, 
         <>
           <div class="chips-row">
           <nav class="chips">
-            <button class={filter === 'all' ? 'is-active' : ''} onClick={() => setFilter('all')}>全部 {matches.length}</button>
+            <button class={filter === 'all' ? 'is-active' : ''} onClick={() => setFilter('all')}>{t('全部')} {matches.length}</button>
             {ORDER.map((s) => (
               <button key={s} class={`st-${s} ${filter === s ? 'is-active' : ''}`} onClick={() => setFilter(s)} disabled={!count(s)}>
-                {STATUS_LABEL[s]} {count(s)}
+                {t(STATUS_LABEL[s])} {count(s)}
               </button>
             ))}
           </nav>
             {reviewGroups.length > 0 && (
-              <button class="soft adopt-all" onClick={adoptAll} title="待确认的每组都采用排第一的候选料袋">
-                <Icon name="check" size={14} /> 全部采用推荐（{reviewGroups.length} 组）
+              <button class="soft adopt-all" onClick={adoptAll} title={t('待确认的每组都采用排第一的候选料袋')}>
+                <Icon name="check" size={14} /> {t('全部采用推荐（{n} 组）', { n: reviewGroups.length })}
               </button>
             )}
           </div>
@@ -163,9 +164,9 @@ export function BoardPage({ inv, board, session, onSession, onLocate, onGoWork, 
               <section key={st} class={`g-sec st-${st}`}>
                 <h3 class="g-sec-h">
                   <span class="dot" />
-                  {STATUS_LABEL[st]}
-                  <span class="n">{count(st)} 个位号 · {list.length} 组</span>
-                  <span class="hint">{STATUS_HINT[st]}</span>
+                  {t(STATUS_LABEL[st])}
+                  <span class="n">{t('{n} 个位号', { n: count(st) })} · {t('{n} 组', { n: list.length })}</span>
+                  <span class="hint">{t(STATUS_HINT[st])}</span>
                 </h3>
                 <ul class="groups">
                   {list.map((g) => (
@@ -231,24 +232,24 @@ function GroupRow({
         {g.bag ? (
           <>
             <b>{g.bag.lcsc}</b> {g.bag.mpn}
-            <span class={short ? 'warn' : 'muted'}> · 袋内 {g.bag.qty ?? '?'}，需 {need}{short ? '（不够）' : ''}</span>
+            <span class={short ? 'warn' : 'muted'}> · {t('袋内 {qty}，需 {need}', { qty: g.bag.qty ?? '?', need })}{short ? t('（不够）') : ''}</span>
             {bagSpec(g.bag) && <span class="muted"> · {formatValue(bagSpec(g.bag)!)}</span>}
             <div class="reason">
-              {first.substitute && <span class="badge st-review">替代</span>} {first.reason}
+              {first.substitute && <span class="badge st-review">{t('替代')}</span>} {first.reason && t(first.reason)}
             </div>
           </>
         ) : (
-          <div class="reason">{first.reason}</div>
+          <div class="reason">{first.reason && t(first.reason)}</div>
         )}
       </div>
       <div class="g-actions">
         {g.status === 'review' && top && (
-          <button class="soft" onClick={() => assign(top.bag, top.substitute, top.reason)} title={top.reason}>
-            <Icon name="check" size={14} /> 采用 {(() => { const b = bagById.get(top.bag); return b?.lcsc ?? b?.mpn ?? b?.value ?? '推荐的料袋'; })()}
+          <button class="soft" onClick={() => assign(top.bag, top.substitute, top.reason)} title={t(top.reason)}>
+            <Icon name="check" size={14} /> {t('采用 {name}', { name: (() => { const b = bagById.get(top.bag); return b?.lcsc ?? b?.mpn ?? b?.value ?? t('推荐的料袋'); })() })}
           </button>
         )}
         {g.bag && (
-          <button class="icon-btn sm" onClick={() => onLocate(g.bag!.id)} title="在照片上看这袋">
+          <button class="icon-btn sm" onClick={() => onLocate(g.bag!.id)} title={t('在照片上看这袋')}>
             <Icon name="photo" size={14} />
           </button>
         )}
@@ -261,35 +262,35 @@ function GroupRow({
           value=""
           onChange={(e) => {
             const v = (e.target as HTMLSelectElement).value;
-            if (v === '__missing') setOverrides(refs, (ref) => ({ ref, bag: '', method: 'manual', note: '人工标记缺料' }));
+            if (v === '__missing') setOverrides(refs, (ref) => ({ ref, bag: '', method: 'manual', note: '人工标记缺料' })); // i18n-ignore 存进会话的数据，显示时再 t()
             else if (v) {
               // 从候选里选的沿用候选自己的判断（规格一致就不算替代）；候选外的一律按替代料提醒
               const cand = first.candidates.find((x) => x.bag === v);
-              assign(v, cand ? cand.substitute : true, cand ? cand.reason : '人工指定');
+              assign(v, cand ? cand.substitute : true, cand ? cand.reason : '人工指定'); // i18n-ignore 存进会话的数据
             }
           }}
         >
-          <option value="">改为…</option>
+          <option value="">{t('改为…')}</option>
           {first.candidates.length > 0 && (
-            <optgroup label="候选">
+            <optgroup label={t('候选')}>
               {first.candidates.map((x) => (
                 <option key={x.bag} value={x.bag}>
-                  {bagById.get(x.bag)?.lcsc} {bagById.get(x.bag)?.mpn} — {x.reason}
+                  {bagById.get(x.bag)?.lcsc} {bagById.get(x.bag)?.mpn} — {t(x.reason)}
                 </option>
               ))}
             </optgroup>
           )}
-          <optgroup label="全部料袋">
+          <optgroup label={t('全部料袋')}>
             {others.map((b) => (
               <option key={b.id} value={b.id}>
                 {b.lcsc} {b.mpn}
               </option>
             ))}
           </optgroup>
-          <option value="__missing">标记为缺料</option>
+          <option value="__missing">{t('标记为缺料')}</option>
         </select>
         {manual && (
-          <button class="ghost icon-btn sm" onClick={() => setOverrides(refs, () => null)} title="撤销人工决定，恢复自动匹配">
+          <button class="ghost icon-btn sm" onClick={() => setOverrides(refs, () => null)} title={t('撤销人工决定，恢复自动匹配')}>
             <Icon name="undo" size={14} />
           </button>
         )}

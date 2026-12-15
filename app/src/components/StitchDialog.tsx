@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import type { Photo } from '@schema/types';
 import { apply } from '../lib/geometry';
 import { MIN_SHARED, planStitch, sharedCounts, type Link, type StitchPlan } from '../lib/stitch';
+import { errText, t } from '../lib/i18n';
 import { Icon } from './Icon';
 import { Modal } from './Modal';
 
@@ -87,12 +88,12 @@ export function StitchDialog({ photos, urls, bagCount, busy, onEnsureCodes, onRu
         const list = ready.filter((p) => grp[p.id] === g);
         let plan: StitchPlan | undefined;
         let error: string | undefined;
-        if (list.length < 2) error = '这组只有 1 张，再放 1 张进来才能拼';
+        if (list.length < 2) error = t('这组只有 1 张，再放 1 张进来才能拼');
         else
           try {
             plan = planStitch(list);
           } catch (e) {
-            error = e instanceof Error ? e.message : String(e);
+            error = errText(e);
           }
         return { g, list, plan, error };
       }),
@@ -109,32 +110,32 @@ export function StitchDialog({ photos, urls, bagCount, busy, onEnsureCodes, onRu
 
   return (
     <Modal
-      title="拼接照片"
+      title={t('拼接照片')}
       icon="stitch"
       class="stitch"
       onClose={busy ? undefined : onClose}
       actions={
         <>
-          <span class="stitch-foot">{blocked ? '有一组还拼不了，调整好再拼' : runnable.length ? '拼好后每组的原照片会删掉、换成一张全景（不能撤销），料袋框自动换算过去' : '选两张以上放进同一组'}</span>
+          <span class="stitch-foot">{blocked ? t('有一组还拼不了，调整好再拼') : runnable.length ? t('拼好后每组的原照片会删掉、换成一张全景（不能撤销），料袋框自动换算过去') : t('选两张以上放进同一组')}</span>
           <button onClick={onClose} disabled={!!busy}>
-            关闭
+            {t('关闭')}
           </button>
           <button class="primary" disabled={!runnable.length || blocked || !!busy} onClick={() => onRun(runnable.map((x) => x.list.map((p) => p.id)))}>
-            {runnable.length > 1 ? `拼接 ${runnable.length} 组` : runnable.length ? `拼接 ${runnable[0].list.length} 张` : '拼接'}
+            {runnable.length > 1 ? t('拼接 {n} 组', { n: runnable.length }) : runnable.length ? t('拼接 {n} 张', { n: runnable[0].list.length }) : t('拼接')}
           </button>
         </>
       }
     >
       <p class="hint">
-        同一张桌面分几次拍的照片可以拼成一张全景，并自动转正。两张照片之间至少要有 {MIN_SHARED} 袋料的标签同时拍到，靠这些二维码对齐。
-        不是同一张桌面的照片分到不同组，每组拼成一张；不想拼的选“不拼”。
+        {t('同一张桌面分几次拍的照片可以拼成一张全景，并自动转正。两张照片之间至少要有 {n} 袋料的标签同时拍到，靠这些二维码对齐。', { n: MIN_SHARED })}
+        {t('不是同一张桌面的照片分到不同组，每组拼成一张；不想拼的选“不拼”。')}
       </p>
 
       {missing.length > 0 && (
         <div class="notice">
-          {missing.length} 张照片是旧版本添加的，没有记录二维码位置，需要重新识别一次（每张约 20 秒；已有料袋不变，新找到的会补进库）。
+          {t('{n} 张照片是旧版本添加的，没有记录二维码位置，需要重新识别一次（每张约 20 秒；已有料袋不变，新找到的会补进库）。', { n: missing.length })}
           <button onClick={() => onEnsureCodes(missing.map((p) => p.id))} disabled={!!busy}>
-            重新识别定位点
+            {t('重新识别定位点')}
           </button>
         </div>
       )}
@@ -151,26 +152,26 @@ export function StitchDialog({ photos, urls, bagCount, busy, onEnsureCodes, onRu
               </div>
               <div class="sg-meta">
                 <b title={p.name}>{p.name ?? p.id}</b>
-                <span>{bagCount(p.id)} 袋</span>
+                <span>{t('{n} 袋', { n: bagCount(p.id) })}</span>
               </div>
               <span class="sg-links">
                 {!p.codes
-                  ? '没有记录定位点，先重新识别'
+                  ? t('没有记录定位点，先重新识别')
                   : mine.length
-                    ? mine.map((l) => `和“${name(l.a === p.id ? l.b : l.a)}”有 ${l.shared} 袋相同`).join('；')
-                    : '和其他照片没有相同的料袋，拼不上'}
+                    ? mine.map((l) => t('和“{name}”有 {n} 袋相同', { name: name(l.a === p.id ? l.b : l.a), n: l.shared })).join(t('；'))
+                    : t('和其他照片没有相同的料袋，拼不上')}
               </span>
-              <div class="sg-pick" role="group" aria-label="分到哪一组">
+              <div class="sg-pick" role="group" aria-label={t('分到哪一组')}>
                 <button class={g === 0 ? 'is-on' : ''} disabled={!!busy} onClick={() => setGroup(p.id, 0)}>
-                  不拼
+                  {t('不拼')}
                 </button>
                 {used.map((x) => (
                   <button key={x} class={g === x ? 'is-on' : ''} style={{ '--g': color(x) }} disabled={!p.codes || !!busy} onClick={() => setGroup(p.id, x)}>
-                    {x} 组
+                    {t('{x} 组', { x })}
                   </button>
                 ))}
-                <button class="sg-new" disabled={!p.codes || !!busy || alone(g)} onClick={() => setGroup(p.id, nextGroup)} title="新建一组，把这张放进去">
-                  + 新组
+                <button class="sg-new" disabled={!p.codes || !!busy || alone(g)} onClick={() => setGroup(p.id, nextGroup)} title={t('新建一组，把这张放进去')}>
+                  + {t('新组')}
                 </button>
               </div>
             </li>
@@ -183,17 +184,19 @@ export function StitchDialog({ photos, urls, bagCount, busy, onEnsureCodes, onRu
           {groups.map(({ g, list, plan, error }) => (
             <section key={g} class="stitch-group" style={{ '--g': color(g) }}>
               <h4>
-                <i class="sg-badge">{g}</i> 第 {g} 组 · {list.length} 张
+                <i class="sg-badge">{g}</i> {t('第 {g} 组', { g })} · {t('{n} 张', { n: list.length })}
                 {plan && (
                   <small>
-                    拼出来约 {plan.width}×{plan.height} 像素{plan.scale < 1 ? `（缩小到 ${Math.round(plan.scale * 100)}%）` : ''} · 对齐误差 {Math.round(Math.max(...plan.links.map((l) => l.rms ?? 0)))} 像素
+                    {t('拼出来约 {w}×{h} 像素', { w: plan.width, h: plan.height })}
+                    {plan.scale < 1 ? t('（缩小到 {pct}%）', { pct: Math.round(plan.scale * 100) }) : ''} ·{' '}
+                    {t('对齐误差 {px} 像素', { px: Math.round(Math.max(...plan.links.map((l) => l.rms ?? 0))) })}
                   </small>
                 )}
               </h4>
               {plan ? (
                 <>
                   <GroupPreview plan={plan} photos={list} urls={urls} color={color(g)} />
-                  {plan.links.some((l) => (l.rms ?? 0) > 20) && <p class="msg is-warn">对齐误差偏大，接缝处可能错位。可以去掉一张试试。</p>}
+                  {plan.links.some((l) => (l.rms ?? 0) > 20) && <p class="msg is-warn">{t('对齐误差偏大，接缝处可能错位。可以去掉一张试试。')}</p>}
                 </>
               ) : (
                 <p class="msg is-err">{error}</p>

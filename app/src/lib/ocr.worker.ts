@@ -17,7 +17,8 @@ export interface OcrRequest {
 }
 
 export type OcrMessage =
-  | { type: 'progress'; id: string; stage: string }
+  /** stage 是中文原文（Worker 看不到界面语言，主线程 ocr.ts 再翻译）；variant 有值时 stage 里的 {name} 换成它（数字是放大倍数） */
+  | { type: 'progress'; id: string; stage: string; variant?: string | number }
   | { type: 'result'; id: string; value?: string; candidates: string[]; lines: string[]; ms: number }
   | { type: 'error'; id: string; message: string };
 
@@ -96,7 +97,7 @@ self.onmessage = async (ev: MessageEvent<OcrRequest>) => {
   const { id, base, blob, region } = ev.data;
   const t0 = performance.now();
   try {
-    post({ type: 'progress', id, stage: '加载文字识别模型…' });
+    post({ type: 'progress', id, stage: '加载文字识别模型…' }); // i18n-ignore：主线程翻译
     const m = await load(base);
     const [x0, y0, x1, y1] = region.map(Math.round);
     const bmp = await createImageBitmap(blob, x0, y0, Math.max(1, x1 - x0), Math.max(1, y1 - y0), { imageOrientation: 'from-image' });
@@ -107,7 +108,7 @@ self.onmessage = async (ev: MessageEvent<OcrRequest>) => {
     const L = Math.max(w, h);
     const f2 = Math.min(2, 2400 / L) >= 1.2 ? Math.min(2, 2400 / L) : 0.7;
     const f3 = Math.min(3, 3200 / L) >= 1.4 ? Math.min(3, 3200 / L) : 0.5;
-    const name = (f: number) => (f === 2 || f === 3 ? `${f} 倍` : `${+f.toFixed(1)} 倍`);
+    const name = (f: number) => +f.toFixed(1);
     const base1 = draw(bmp, 0, 0, bmp.width, bmp.height, w, h);
     const sharp = (() => {
       const gray = new Uint8ClampedArray(w * h);
@@ -120,17 +121,17 @@ self.onmessage = async (ev: MessageEvent<OcrRequest>) => {
       }
       return out;
     })();
-    const variants: [string, ImageData][] = [
-      ['原图', base1],
+    const variants: [string | number, ImageData][] = [
+      ['原图', base1], // i18n-ignore：主线程翻译
       [name(f2), draw(bmp, 0, 0, bmp.width, bmp.height, Math.round(w * f2), Math.round(h * f2))],
       [name(f3), draw(bmp, 0, 0, bmp.width, bmp.height, Math.round(w * f3), Math.round(h * f3))],
-      ['锐化', sharp],
+      ['锐化', sharp], // i18n-ignore
     ];
     bmp.close();
     const values: (string | undefined)[] = [];
     let lines: string[] = [];
     for (const [name, img] of variants) {
-      post({ type: 'progress', id, stage: `识别文字（${name}）…` });
+      post({ type: 'progress', id, stage: '识别文字（{name}）…', variant: name }); // i18n-ignore：主线程翻译
       const ls = await readLines(img, m);
       if (!lines.length) lines = ls.map((l) => l.text);
       values.push(pickCnum(ls));

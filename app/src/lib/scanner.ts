@@ -1,4 +1,5 @@
 import type { Bag, Box, QrMark } from '@schema/types';
+import { t } from './i18n';
 import { bagIdFromQr, parseLcscQr } from './lcscQr';
 import { createScanWorker } from './workers';
 import type { FoundCode, PoolMessage, PoolRequest, ScanMessage } from './scan.worker';
@@ -93,7 +94,7 @@ function scanSingle(photoId: string, blob: Blob, onProgress?: (done: number, tot
     };
     worker.onerror = (e) => {
       worker.terminate();
-      reject(new Error(e.message || '识别线程出错'));
+      reject(new Error(e.message || t('识别线程出错')));
     };
     worker.postMessage({ id: photoId, blob, region, upscale });
   });
@@ -130,7 +131,7 @@ function scanPool(photoId: string, blob: Blob, n: number, onProgress?: (done: nu
       reject(new Error(msg));
     };
     // 线程起不来（嘉立创里内联 Worker 受限、内存不够）就别干等：20 秒还没一个准备好，退回单线程
-    const boot = setTimeout(() => jobs < 0 && fail('识别线程启动超时'), 20000);
+    const boot = setTimeout(() => jobs < 0 && fail(t('识别线程启动超时')), 20000);
 
     const send = (w: Worker, r: PoolRequest) => w.postMessage(r);
     /** 给闲下来的 Worker 派下一件活；没活了返回 false */
@@ -168,7 +169,7 @@ function scanPool(photoId: string, blob: Blob, n: number, onProgress?: (done: nu
     };
 
     workers.forEach((w) => {
-      w.onerror = (e) => fail(e.message || '识别线程出错');
+      w.onerror = (e) => fail(e.message || t('识别线程出错'));
       w.onmessage = (ev: MessageEvent<PoolMessage>) => {
         const m = ev.data;
         if (m.type === 'error') return fail(m.message);

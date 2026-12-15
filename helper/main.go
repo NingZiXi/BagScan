@@ -2,11 +2,15 @@
 // KiCad 用户在浏览器里打开的 BagScan 页面也由它托管，并把页面的请求转给 KiCad 里的插件（kicad.go）。
 //
 // 双击（不在安装目录里运行时）= 安装：
-//   复制到 %LOCALAPPDATA%\BagScan\BagScanHelper.exe，注册 bagscan:// 链接（插件打开时用它在后台拉起助手，
-//   不开机自启），在“设置 → 应用”里登记（可卸载），给它自己加一条防火墙放行规则（只放行这个程序、只限局域网，
-//   这一步 Windows 会弹一次“是否允许更改”）。装完立即在后台启动。
+//
+//	复制到 %LOCALAPPDATA%\BagScan\BagScanHelper.exe，注册 bagscan:// 链接（插件打开时用它在后台拉起助手，
+//	不开机自启），在“设置 → 应用”里登记（可卸载），给它自己加一条防火墙放行规则（只放行这个程序、只限局域网，
+//	这一步 Windows 会弹一次“是否允许更改”）。装完立即在后台启动。
+//
 // --run        在后台运行（bagscan:// 链接拉起的就是这个）：托管手机页面 + 局域网中转，没有窗口，
-//              日志写到安装目录的 helper.log；嘉立创和 KiCad 都关掉后自动退出
+//
+//	日志写到安装目录的 helper.log；嘉立创和 KiCad 都关掉后自动退出
+//
 // --keep       EDA 都关掉后也不退出（测试用）
 // --uninstall  卸载（“设置 → 应用”里点卸载会调用）
 // --port N     只给测试用（面板固定按 5190 找助手）；日志改写到 helper-<端口>.log，不覆盖正式的
@@ -38,8 +42,10 @@ var stayAlive bool
 //go:embed all:web
 var webFS embed.FS
 
+// 对话框和“设置 → 应用”里显示的名字，跟着 Windows 显示语言（windows.go 的 tr）
+var appName = tr("BagScan 助手", "BagScan Helper")
+
 const (
-	appName  = "BagScan 助手"
 	ruleName = "BagScan Helper"
 	exeName  = "BagScanHelper.exe"
 )
@@ -167,9 +173,10 @@ func runServer(port int, interactive bool) {
 		log.Printf("listen failed: %v (ours=%v)", err, ours)
 		if interactive {
 			if ours {
-				msgBox(appName+" 已经在后台运行了，不用再打开。", mbIconInfo)
+				msgBox(appName+tr(" 已经在后台运行了，不用再打开。", " is already running in the background."), mbIconInfo)
 			} else {
-				msgBox(fmt.Sprintf("端口 %d 被别的程序占用了，%s 启动不了。\n\n如果开着开发用的“pnpm lan”，先关掉它。", port, appName), mbIconWarning)
+				msgBox(fmt.Sprintf(tr("端口 %d 被别的程序占用了，%s 启动不了。\n\n如果开着开发用的“pnpm lan”，先关掉它。",
+					"Port %d is in use by another program, so %s can't start.\n\nIf the development server \"pnpm lan\" is running, close it first."), port, appName), mbIconWarning)
 			}
 		}
 		return
@@ -180,7 +187,7 @@ func runServer(port int, interactive bool) {
 		go exitWithEda(kh.active)
 	}
 	if interactive {
-		go msgBox(appName+" 已在后台运行。", mbIconInfo)
+		go msgBox(appName+tr(" 已在后台运行。", " is running in the background."), mbIconInfo)
 	}
 	srv := &http.Server{Handler: mux, ReadHeaderTimeout: 15 * time.Second}
 	if err := srv.Serve(ln); err != nil && !errors.Is(err, http.ErrServerClosed) {

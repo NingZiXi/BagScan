@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import type { Bag, Box, Photo } from '@schema/types';
 import { Icon } from './Icon';
+import { t } from '../lib/i18n';
 
 interface Props {
   photo: Photo;
@@ -220,7 +221,7 @@ export function PhotoView({ photo, url, bags, selected, highlight, onSelect, dra
           <div
             key={`u${i}`}
             class="bag-box is-unread"
-            title="这里有标签但二维码没读出来，点击补录；认错了的可以在补录里删掉这个框"
+            title={t('这里有标签但二维码没读出来，点击补录；认错了的可以在补录里删掉这个框')}
             style={{ left: `${u[0]}px`, top: `${u[1]}px`, width: `${u[2] - u[0]}px`, height: `${u[3] - u[1]}px`, borderWidth: `${stroke}px` }}
             onClick={(e) => {
               e.stopPropagation();
@@ -228,7 +229,7 @@ export function PhotoView({ photo, url, bags, selected, highlight, onSelect, dra
             }}
           >
             <span class="bag-tag" style={{ fontSize: `${Math.max(14, 13 / view.s)}px` }}>
-              未读出
+              {t('未读出')}
             </span>
           </div>
         ))}
@@ -245,12 +246,12 @@ export function PhotoView({ photo, url, bags, selected, highlight, onSelect, dra
           />
         )}
       </div>
-      {drawing && <div class="draw-hint">{drawing === 'rebox' ? '拖一个新框，替换这袋原来的框' : '在照片上拖出一个框，圈住漏扫的标签'}（Esc 取消）</div>}
+      {drawing && <div class="draw-hint">{drawing === 'rebox' ? t('拖一个新框，替换这袋原来的框（Esc 取消）') : t('在照片上拖出一个框，圈住漏扫的标签（Esc 取消）')}</div>}
       <div class="view-tools">
-        <button onClick={() => zoomAt(host.current!.clientWidth / 2, host.current!.clientHeight / 2, 1.4)} title="放大">
+        <button onClick={() => zoomAt(host.current!.clientWidth / 2, host.current!.clientHeight / 2, 1.4)} title={t('放大')}>
           <Icon name="plus" />
         </button>
-        <button onClick={() => zoomAt(host.current!.clientWidth / 2, host.current!.clientHeight / 2, 1 / 1.4)} title="缩小">
+        <button onClick={() => zoomAt(host.current!.clientWidth / 2, host.current!.clientHeight / 2, 1 / 1.4)} title={t('缩小')}>
           <Icon name="minus" />
         </button>
         <button
@@ -258,7 +259,7 @@ export function PhotoView({ photo, url, bags, selected, highlight, onSelect, dra
             zoomed.current = false;
             fit();
           }}
-          title="看全图"
+          title={t('看全图')}
         >
           <Icon name="fit" />
         </button>

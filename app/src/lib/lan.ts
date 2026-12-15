@@ -2,6 +2,7 @@
 // 电脑端：找中转 → 生成给手机扫的地址 → 轮询收照片、推送待补拍列表、把识别结果回给手机。
 // 手机端：同源访问中转，口令 k 来自二维码里的地址。
 
+import { t } from './i18n';
 import { inEda, openExternalUrl } from './jlceda';
 
 export interface LanInfo {
@@ -28,7 +29,7 @@ export interface LanDiag {
  * 插件需要的最低助手版本：中转协议有变化（加了新接口）时改成那一版。
  * 插件里带的安装程序和插件同一版本，所以连上的助手比这个旧就提示用户下载插件里的新版安装。
  */
-export const HELPER_MIN = '1.0.4';
+export const HELPER_MIN = '1.0.5'; // 1.0.5：手机页面有中英文
 
 const verNum = (v: string) => v.split('.').map((x) => parseInt(x, 10) || 0);
 
@@ -44,7 +45,7 @@ export function verLess(a: string, b: string): boolean {
 export function helperOutdated(info: LanInfo | null | undefined): string | null {
   if (!info || info.base === '') return null;
   const v = info.diag?.version;
-  if (!v) return '旧版';
+  if (!v) return '旧版'; // i18n-ignore：标记值，App 里比较后再显示 t('旧版')
   return verLess(v, HELPER_MIN) ? v : null;
 }
 
@@ -176,7 +177,7 @@ export async function lanFile(info: LanInfo, item: InboxItem): Promise<File> {
   const r = await fetch(q(info, 'file', { seq: item.seq }), {
     cache: 'no-store',
   });
-  if (!r.ok) throw new Error(`取照片失败：HTTP ${r.status}`);
+  if (!r.ok) throw new Error(t('取照片失败：HTTP {status}', { status: r.status }));
   return new File([await r.blob()], item.name, {
     type: item.type || 'image/jpeg',
   });
@@ -513,12 +514,12 @@ export async function retry<T>(f: () => Promise<T>, tries = 3): Promise<T> {
   }
 }
 /** 重试也没发出去时给人看的话 */
-export const SEND_FAIL = '没发到电脑，刚才的操作已撤回。看看手机 Wi-Fi，再点一次';
+export const SEND_FAIL = '没发到电脑，刚才的操作已撤回。看看手机 Wi-Fi，再点一次'; // i18n-ignore：中文原文，显示时 t(SEND_FAIL)
 /** 口令不对：电脑上的助手重启过（或换了电脑），手机要重新扫码 */
-export const isKeyError = (e: unknown) => String(e instanceof Error ? e.message : e).includes('口令');
-export const KEY_FAIL = '电脑上的助手重启过：在电脑上点“连接手机”，用手机重新扫二维码';
+export const isKeyError = (e: unknown) => String(e instanceof Error ? e.message : e).includes('口令'); // i18n-ignore：助手返回的原文
+export const KEY_FAIL = '电脑上的助手重启过：在电脑上点“连接手机”，用手机重新扫二维码'; // i18n-ignore：中文原文，显示时 t(KEY_FAIL)
 /** 发送失败给人看的话：口令失效要重新扫码，其他按网络问题说 */
-export const sendFailText = (e: unknown) => (isKeyError(e) ? KEY_FAIL : SEND_FAIL);
+export const sendFailText = (e: unknown) => (isKeyError(e) ? t(KEY_FAIL) : t(SEND_FAIL));
 
 /** 上次发操作的时间：之后十秒手机问得勤一点，结果马上显示出来 */
 export const opClock = { at: 0 };
@@ -543,7 +544,7 @@ export function phoneUpload(key: string, file: File | Blob, task: string, onProg
     x.setRequestHeader('Content-Type', file.type || 'image/jpeg');
     // 文字、操作几秒就该到；照片给足时间。没有超时的话 Wi-Fi 断了会一直卡着，后面排队的也发不出去
     x.timeout = file.size < 64 * 1024 ? 20000 : 120000;
-    x.ontimeout = () => reject(new Error('发送超时：手机和电脑还在同一个 Wi-Fi / 热点下吗？'));
+    x.ontimeout = () => reject(new Error(t('发送超时：手机和电脑还在同一个 Wi-Fi / 热点下吗？')));
     x.upload.onprogress = (e) => e.lengthComputable && onProgress?.(e.loaded / e.total);
     x.onload = () => {
       let body: { seq?: number; pcOnline?: boolean; error?: string } = {};
@@ -555,7 +556,7 @@ export function phoneUpload(key: string, file: File | Blob, task: string, onProg
       if (x.status === 200 && body.seq) resolve({ seq: body.seq, pcOnline: !!body.pcOnline });
       else reject(new Error(body.error ?? `HTTP ${x.status}`));
     };
-    x.onerror = () => reject(new Error('网络断了：手机和电脑还在同一个 Wi-Fi / 热点下吗？'));
+    x.onerror = () => reject(new Error(t('网络断了：手机和电脑还在同一个 Wi-Fi / 热点下吗？')));
     x.send(file);
   });
 }

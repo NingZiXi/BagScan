@@ -3,6 +3,7 @@ import type { Board, Box, Component, Pad } from '@schema/types';
 import { MASK_COLORS, recolorArt, type BoardArt, type MaskColor } from '../lib/boardArt';
 import { Board3dRenderer } from '../lib/board3d';
 import { Icon } from './Icon';
+import { t } from '../lib/i18n';
 
 interface Props {
   board: Board;
@@ -98,8 +99,8 @@ export function BoardView({ board, art, side, highlight, done, onPick }: Props) 
     draw(base, base.width, base.height, false);
     // 位图分辨率不够时，停下 120ms 后补一张清晰的
     if ((bx1 - bx0) * k <= base.width * 0.9) return;
-    const t = setTimeout(() => draw(artSrc.img, artSrc.w, artSrc.h, true), 120);
-    return () => clearTimeout(t);
+    const timer = setTimeout(() => draw(artSrc.img, artSrc.w, artSrc.h, true), 120);
+    return () => clearTimeout(timer);
   }, [artSrc, vb, bounds, model]);
 
   /** 3D 器件：把当前视野（板子坐标）换算成 OBJ 坐标交给 WebGL */
@@ -278,16 +279,16 @@ export function BoardView({ board, art, side, highlight, done, onPick }: Props) 
           </text>
         ))}
       </svg>
-      <div class="bv-side">{mirror ? '底面（翻过来看）' : '顶面'}</div>
-      {otherSide > 0 && <div class="bv-other">另一面还有 {otherSide} 个</div>}
+      <div class="bv-side">{mirror ? t('底面（翻过来看）') : t('顶面')}</div>
+      {otherSide > 0 && <div class="bv-other">{t('另一面还有 {n} 个', { n: otherSide })}</div>}
       <div class="view-tools">
-        <button onClick={() => zoomAt(host.current!.getBoundingClientRect().left + host.current!.clientWidth / 2, host.current!.getBoundingClientRect().top + host.current!.clientHeight / 2, 1.4)} title="放大">
+        <button onClick={() => zoomAt(host.current!.getBoundingClientRect().left + host.current!.clientWidth / 2, host.current!.getBoundingClientRect().top + host.current!.clientHeight / 2, 1.4)} title={t('放大')}>
           <Icon name="plus" />
         </button>
-        <button onClick={() => zoomAt(host.current!.getBoundingClientRect().left + host.current!.clientWidth / 2, host.current!.getBoundingClientRect().top + host.current!.clientHeight / 2, 1 / 1.4)} title="缩小">
+        <button onClick={() => zoomAt(host.current!.getBoundingClientRect().left + host.current!.clientWidth / 2, host.current!.getBoundingClientRect().top + host.current!.clientHeight / 2, 1 / 1.4)} title={t('缩小')}>
           <Icon name="minus" />
         </button>
-        <button onClick={fit} title="看全板">
+        <button onClick={fit} title={t('看全板')}>
           <Icon name="fit" />
         </button>
       </div>

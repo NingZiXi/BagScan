@@ -1,6 +1,7 @@
 import type { ComponentChildren } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { Icon } from './Icon';
+import { t } from '../lib/i18n';
 
 export interface MenuItem {
   label: ComponentChildren;
@@ -12,7 +13,7 @@ export interface MenuItem {
 }
 
 /** “更多”下拉：不常用、或者危险的操作收在这里，免得和主流程的按钮挤在一起 */
-export function Menu({ items, label = '更多操作' }: { items: MenuItem[]; label?: string }) {
+export function Menu({ items, label = t('更多操作') }: { items: MenuItem[]; label?: string }) {
   const [open, setOpen] = useState(false);
   const host = useRef<HTMLDivElement>(null);
   useEffect(() => {
