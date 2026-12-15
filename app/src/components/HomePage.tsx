@@ -1,5 +1,6 @@
 import type { Board } from '@schema/types';
 import type { BoardArt } from '../lib/boardArt';
+import { KICAD_OFFLINE_MSG } from '../lib/host';
 import { Icon } from './Icon';
 import { Logo } from './Logo';
 import { PhotoAnim, ScanAnim } from './ModeAnim';
@@ -97,24 +98,32 @@ export function HeroArt() {
 }
 
 /**
- * 嘉立创里当前打开的是哪块板：读取按钮读的就是它，用户不知道“当前 PCB”指什么。
- * 不是 PCB 页面时提示先切过去；和已读的板子不是同一块时提醒会换板。
+ * EDA 里当前打开的是哪块板：读取按钮读的就是它，用户不知道“当前 PCB”指什么。
+ * 不是 PCB 页面时提示先切过去；和已读的板子不是同一块时提醒会换板；KiCad 插件没连上时提示去点按钮。
  */
 export function EdaDocLine({ bi, board }: { bi: BoardImport; board?: Board | null }) {
   const d = bi.edaDoc;
+  const n = bi.edaName;
   if (!bi.eda || !d) return null;
+  if (d.offline)
+    return (
+      <span class="eda-doc is-warn">
+        <Icon name="alert" size={13} />
+        {KICAD_OFFLINE_MSG}，这里就能读取它打开的板子。
+      </span>
+    );
   if (!d.isPcb)
     return (
       <span class="eda-doc is-warn">
         <Icon name="alert" size={13} />
-        嘉立创里当前打开的不是 PCB。先在嘉立创切到要焊的那块板的 PCB 页面，再点读取。
+        {n}里当前打开的不是 PCB。先在{n}切到要焊的那块板的 PCB 页面，再点读取。
       </span>
     );
   return (
     <span class={`eda-doc${bi.edaOther ? ' is-warn' : ''}`}>
       <Icon name={bi.edaOther ? 'alert' : 'board'} size={13} />
       <span>
-        {board ? '嘉立创当前打开' : '将读取嘉立创当前打开的'}：<b>{d.board ?? '未命名板子'}</b>
+        {board ? `${n} 当前打开` : `将读取 ${n} 当前打开的`}：<b>{d.board ?? '未命名板子'}</b>
         {d.pcb && <small>（{d.pcb}）</small>}
         {bi.edaOther && board && <>{'，和这里的“'}{board.name}{'”不是同一块。读取后换成它，原来那块的焊接进度会保存，换回来时恢复。'}</>}
       </span>
@@ -122,8 +131,10 @@ export function EdaDocLine({ bi, board }: { bi: BoardImport; board?: Board | nul
   );
 }
 
-/** 导入板子的按钮：嘉立创里一键读取当前 PCB，网页版选 KiCad 文件 */
+/** 导入板子的按钮：EDA 里一键读取当前 PCB，网页版选 KiCad 文件 */
 export function BoardImportButtons({ bi, again }: { bi: BoardImport; again?: boolean }) {
+  const n = bi.edaName;
+  const offline = !!bi.edaDoc?.offline;
   const notPcb = !!bi.edaDoc && !bi.edaDoc.isPcb;
   const name = bi.edaDoc?.board;
   return (
@@ -133,7 +144,7 @@ export function BoardImportButtons({ bi, again }: { bi: BoardImport; again?: boo
           class={again && !bi.edaOther ? '' : 'primary'}
           onClick={bi.readCurrentPcb}
           disabled={bi.loading || notPcb}
-          title={notPcb ? '嘉立创里当前打开的不是 PCB，先切到要焊的 PCB 页面' : `读取嘉立创里当前打开的 PCB${name ? `“${name}”` : ''}：器件、焊盘、板框，并生成板图`}
+          title={offline ? KICAD_OFFLINE_MSG : notPcb ? `${n}里当前打开的不是 PCB，先切到要焊的 PCB 页面` : `读取 ${n} 里当前打开的 PCB${name ? `“${name}”` : ''}：器件、焊盘、板框，并生成板图`}
         >
           <Icon name={again && !bi.edaOther ? 'refresh' : 'board'} />
           {bi.loading ? '读取中…' : bi.edaOther ? '换成当前打开的板' : again ? '重新读取这块板' : '读取当前打开的 PCB'}
@@ -211,7 +222,7 @@ export function HomePage({ board, art, bags, photos, progress, bi, onMode, phone
               ) : (
                 <>
                   <b>两种用法都要先有板子</b>
-                  <span>{bi.eda ? '直接读取嘉立创里当前打开的 PCB，器件位置、板图自动生成。' : '导入 KiCad 的 .kicad_pcb 文件（直接读，不用装插件），或 BagScan 导出的 board.json。'}</span>
+                  <span>{bi.eda ? `直接读取 ${bi.edaName} 里当前打开的 PCB，器件位置、板图自动生成。` : '导入 KiCad 的 .kicad_pcb 文件（直接读，不用装插件），或 BagScan 导出的 board.json。'}</span>
                 </>
               )}
             </div>

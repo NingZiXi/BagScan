@@ -53,3 +53,17 @@ describe.skipIf(!have)('kicadPcbToBoard（SoundJoy 板对照 pcbnew）', () => {
     }
   });
 });
+
+describe('kicadPcbToBoard：封装 uuid', () => {
+  const pcb = (fp: string) => `(kicad_pcb (version 20240108) (generator "pcbnew")
+  (gr_rect (start 0 0) (end 10 10) (layer "Edge.Cuts"))
+  ${fp})`;
+  it('KiCad 7 及以后的 uuid 作为 uid（KiCad 插件按它在编辑器里选中）', () => {
+    const b = kicadPcbToBoard(pcb(`(footprint "R_0402" (layer "F.Cu") (uuid "abc-123") (at 5 5) (property "Reference" "R1") (property "Value" "10k"))`));
+    expect(b.components[0].uid).toBe('abc-123');
+  });
+  it('KiCad 6 的 tstamp 也认', () => {
+    const b = kicadPcbToBoard(pcb(`(footprint "R_0402" (layer "F.Cu") (tstamp 00aa-11) (at 5 5) (property "Reference" "R1") (property "Value" "10k"))`));
+    expect(b.components[0].uid).toBe('00aa-11');
+  });
+});

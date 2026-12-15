@@ -165,7 +165,7 @@ func install(self string) {
 	if !askYesNo(fmt.Sprintf("安装 %s %s？\n\n它让手机连到电脑：手机拍照、补标签都靠它。\n装好后不用管它：打开嘉立创里的 BagScan 插件时自动在后台启动（没有窗口），关掉嘉立创后自动退出，不会开机自启。可以在“设置 → 应用”里卸载。", appName, version)) {
 		return
 	}
-	openLog(false)
+	openLog(false, 0)
 	if err := os.MkdirAll(appDir, 0o755); err != nil {
 		msgBox("安装失败："+err.Error(), mbIconError)
 		return
@@ -285,7 +285,8 @@ func (d *diagState) loop() {
 }
 
 // 嘉立创 EDA 还开着没有（专业版国内版 lceda-pro.exe、海外版 easyeda-pro.exe）
-var edaExes = []string{"lceda-pro.exe", "easyeda-pro.exe"}
+// 嘉立创EDA 专业版；KiCad（项目管理器 kicad.exe，或单独打开的 PCB 编辑器 pcbnew.exe）
+var edaExes = []string{"lceda-pro.exe", "easyeda-pro.exe", "kicad.exe", "pcbnew.exe"}
 
 func edaRunning() bool {
 	snap, err := syscall.CreateToolhelp32Snapshot(syscall.TH32CS_SNAPPROCESS, 0)
@@ -306,17 +307,17 @@ func edaRunning() bool {
 	return false
 }
 
-// 嘉立创关掉后自动退出：连续两次（约 40 秒）没看到嘉立创才退，避免重启嘉立创的间隙误退
-func exitWithEda() {
+// EDA 都关掉后自动退出：连续两次（约 40 秒）没看到嘉立创 / KiCad、KiCad 插件也没连着才退，避免重启 EDA 的间隙误退
+func exitWithEda(busy func() bool) {
 	miss := 0
 	for {
 		time.Sleep(20 * time.Second)
-		if edaRunning() {
+		if edaRunning() || busy() {
 			miss = 0
 			continue
 		}
 		if miss++; miss >= 2 {
-			log.Printf("JLCEDA closed, exiting")
+			log.Printf("EDA closed, exiting")
 			os.Exit(0)
 		}
 	}

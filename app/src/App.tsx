@@ -400,7 +400,7 @@ export function App() {
           }
         : null,
       error: scanErr,
-      pc: { eda: bi.eda, busy: bi.loading ? '正在读取 PCB…' : bi.artBusy, error: bi.error, doc: bi.edaDoc && { isPcb: bi.edaDoc.isPcb, board: bi.edaDoc.board } },
+      pc: { eda: bi.eda, edaName: bi.edaName, busy: bi.loading ? '正在读取 PCB…' : bi.artBusy, error: bi.error, doc: bi.edaDoc && { isPcb: bi.edaDoc.isPcb, board: bi.edaDoc.board } },
     };
     lanPutState(lan, 'solder', st).catch(() => undefined);
   }, [lan, scans, scanCur, session.soldered, boardRev, scanErr, bi.loading, bi.artBusy, bi.error]);

@@ -3,7 +3,7 @@ import type { Bag, Board, Inventory, Match, Session } from '@schema/types';
 import { refKey } from '../lib/kicadPcb';
 import { bagSpec, matchBoard, type RefMatch, type Status } from '../lib/match';
 import { formatValue, packageFromFootprint } from '../lib/parts';
-import { inEda, selectInEda } from '../lib/jlceda';
+import { boardHost, locateTitle, type Host } from '../lib/host';
 import type { BoardArt } from '../lib/boardArt';
 import type { BoardImport } from './useBoardImport';
 import { BoardImportButtons, EdaDocLine } from './HomePage';
@@ -45,6 +45,7 @@ const STATUS_HINT: Record<Status, string> = {
 export function BoardPage({ inv, board, session, onSession, onLocate, onGoWork, onGoInventory, bi }: Props) {
   const [filter, setFilter] = useState<Status | 'all'>('all');
 
+  const eh = boardHost(board);
   const matches = useMemo(() => (board ? matchBoard(board, inv.bags, session.matches) : []), [board, inv.bags, session.matches]);
   const bagById = useMemo(() => new Map(inv.bags.map((b) => [b.id, b])), [inv.bags]);
 
@@ -168,7 +169,7 @@ export function BoardPage({ inv, board, session, onSession, onLocate, onGoWork, 
                 </h3>
                 <ul class="groups">
                   {list.map((g) => (
-                    <GroupRow key={g.key} g={g} bags={inv.bags} bagById={bagById} session={session} setOverrides={setOverrides} onLocate={onLocate} />
+                    <GroupRow key={g.key} g={g} bags={inv.bags} bagById={bagById} session={session} setOverrides={setOverrides} onLocate={onLocate} eh={eh} />
                   ))}
                 </ul>
               </section>
@@ -188,6 +189,7 @@ function GroupRow({
   session,
   setOverrides,
   onLocate,
+  eh,
 }: {
   g: Group;
   bags: Bag[];
@@ -195,6 +197,8 @@ function GroupRow({
   session: Session;
   setOverrides: (refs: string[], make: (ref: string) => Match | null) => void;
   onLocate: (id: string) => void;
+  /** 板子是从当前 EDA 读来的：能在画布上选中 */
+  eh: Host | null;
 }) {
   const first = g.rows[0];
   const c = first.comp;
@@ -248,8 +252,8 @@ function GroupRow({
             <Icon name="photo" size={14} />
           </button>
         )}
-        {inEda() && g.rows.some((r) => r.comp.uid) && (
-          <button class="icon-btn sm" onClick={() => selectInEda(g.rows.map((r) => r.comp.uid!).filter(Boolean), true)} title="在嘉立创EDA 画布上选中这些位号并缩放过去">
+        {eh && g.rows.some((r) => r.comp.uid) && (
+          <button class="icon-btn sm" onClick={() => eh.select(g.rows.map((r) => r.comp.uid!).filter(Boolean), true)} title={locateTitle(eh)}>
             <Icon name="target" size={14} />
           </button>
         )}

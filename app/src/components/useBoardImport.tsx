@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { Board, Session } from '@schema/types';
 import { kicadPcbToBoard } from '../lib/kicadPcb';
-import { currentEdaDoc, fetchEda3dZip, fetchEdaGerberZip, inEda, readEdaBoard, type EdaDoc } from '../lib/jlceda';
+import { liveHost, type HostDoc } from '../lib/host';
 import { artFromGerberZip, modelFromObjZip, type BoardArt } from '../lib/boardArt';
 import { uniqueRefs } from '../lib/refs';
 import { boardKey, sameBoard, switchSession } from '../lib/boardSwitch';
@@ -24,18 +24,19 @@ export type BoardImport = ReturnType<typeof useBoardImport>;
  * 返回的 inputs 是两个隐藏的文件选择框，App 里渲染一次。
  */
 export function useBoardImport({ board, art, session, onBoard, onArt, onSession }: Opts) {
-  const eda = inEda();
+  const host = liveHost();
+  const eda = !!host;
   const fileInput = useRef<HTMLInputElement>(null);
   const artInput = useRef<HTMLInputElement>(null);
   const [loading, setLoading] = useState(false);
-  /** 嘉立创里当前打开的是哪块板（每 2 秒看一次，切标签页后按钮旁的说明跟着变） */
-  const [edaDoc, setEdaDoc] = useState<EdaDoc | null>(null);
+  /** EDA 里当前打开的是哪块板（每 2 秒看一次，切标签页后按钮旁的说明跟着变） */
+  const [edaDoc, setEdaDoc] = useState<HostDoc | null>(null);
   useEffect(() => {
-    if (!eda) return;
+    if (!host) return;
     let stop = false;
     const tick = async () => {
-      const d = await currentEdaDoc();
-      if (!stop) setEdaDoc((o) => (o && d && o.isPcb === d.isPcb && o.board === d.board && o.pcb === d.pcb ? o : d));
+      const d = await host.doc();
+      if (!stop) setEdaDoc((o) => (o && d && o.isPcb === d.isPcb && o.board === d.board && o.pcb === d.pcb && o.offline === d.offline ? o : d));
     };
     void tick();
     const t = setInterval(tick, 2000);
@@ -43,7 +44,7 @@ export function useBoardImport({ board, art, session, onBoard, onArt, onSession 
       stop = true;
       clearInterval(t);
     };
-  }, [eda]);
+  }, [host]);
   const [artBusy, setArtBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -76,25 +77,28 @@ export function useBoardImport({ board, art, session, onBoard, onArt, onSession 
   };
 
   const makeEdaArt = async (name = board?.name) => {
+    if (!host) return;
     // 同一块板的旧 3D 先留着，新板面出来时器件不会闪掉
     const oldModel = art?.board === name ? art?.model : undefined;
     let flat: BoardArt | null = null;
     await runArt('正在导出 Gerber 生成板图…', async () => {
-      flat = { ...(await artFromGerberZip(await fetchEdaGerberZip(), { board: name, source: 'jlceda' })), model: oldModel };
+      flat = { ...(await artFromGerberZip(await host.gerberZip(), { board: name, source: host.kind })), model: oldModel };
       return flat;
     });
-    if (!flat) return;
+    if (!flat || !host.model3dZip) return;
     const base: BoardArt = flat;
+    const get3d = host.model3dZip;
     // 3D 器件随后补上（导出要十几秒）
-    await runArt('正在导出 3D 器件模型…', async () => ({ ...base, model: modelFromObjZip(await fetchEda3dZip()) }), '板图已生成，3D 器件没导出来（可以稍后点“更新板图”重试）');
+    await runArt('正在导出 3D 器件模型…', async () => ({ ...base, model: modelFromObjZip(await get3d()) }), '板图已生成，3D 器件没导出来（可以稍后点“更新板图”重试）');
   };
 
-  /** 从嘉立创当前打开的 PCB 读取，接着自动生成板图 */
+  /** 从 EDA 当前打开的 PCB 读取，接着自动生成板图 */
   const readCurrentPcb = async () => {
+    if (!host) return;
     setError(null);
     setLoading(true);
     try {
-      const b = await readEdaBoard();
+      const b = await host.readBoard();
       await applyBoard(b);
       void makeEdaArt(b.name);
     } catch (e) {
@@ -123,8 +127,8 @@ export function useBoardImport({ board, art, session, onBoard, onArt, onSession 
     }
   };
 
-  const fromEda = eda && board?.source.tool === 'jlceda';
-  /** 更新 / 生成板图：嘉立创里直接导出，否则选 Gerber 压缩包 */
+  const fromEda = !!host && board?.source.tool === host.kind;
+  /** 更新 / 生成板图：EDA 里直接导出，否则选 Gerber 压缩包 */
   const updateArt = () => (fromEda ? makeEdaArt() : artInput.current?.click());
   const artLabel = art ? '更新板图' : fromEda ? '生成真实板图' : '导入 Gerber 板图';
 
@@ -154,11 +158,13 @@ export function useBoardImport({ board, art, session, onBoard, onArt, onSession 
     </>
   );
 
-  /** 嘉立创里打开的板子和这里已读的不是同一块（换板子了） */
+  /** EDA 里打开的板子和这里已读的不是同一块（换板子了） */
   const edaOther = !!(edaDoc?.isPcb && edaDoc.board && board?.name && edaDoc.board !== board.name);
 
   return {
     eda,
+    /** EDA 的名字（嘉立创 / KiCad），给按钮和提示用 */
+    edaName: host?.name ?? '',
     edaDoc,
     edaOther,
     loading,

@@ -1,14 +1,15 @@
-// BagScan 助手：让同一 Wi-Fi 下的手机连到电脑上的 BagScan（嘉立创插件运行在沙盒里，不能自己接收连接）。
+// BagScan 助手：让同一 Wi-Fi 下的手机连到电脑上的 BagScan（嘉立创插件运行在沙盒里，不能自己接收连接）；
+// KiCad 用户在浏览器里打开的 BagScan 页面也由它托管，并把页面的请求转给 KiCad 里的插件（kicad.go）。
 //
 // 双击（不在安装目录里运行时）= 安装：
 //   复制到 %LOCALAPPDATA%\BagScan\BagScanHelper.exe，注册 bagscan:// 链接（插件打开时用它在后台拉起助手，
 //   不开机自启），在“设置 → 应用”里登记（可卸载），给它自己加一条防火墙放行规则（只放行这个程序、只限局域网，
 //   这一步 Windows 会弹一次“是否允许更改”）。装完立即在后台启动。
 // --run        在后台运行（bagscan:// 链接拉起的就是这个）：托管手机页面 + 局域网中转，没有窗口，
-//              日志写到安装目录的 helper.log；嘉立创关掉后自动退出
-// --keep       嘉立创关掉后也不退出（测试用）
+//              日志写到安装目录的 helper.log；嘉立创和 KiCad 都关掉后自动退出
+// --keep       EDA 都关掉后也不退出（测试用）
 // --uninstall  卸载（“设置 → 应用”里点卸载会调用）
-// --port N     只给测试用（面板固定按 5190 找助手）
+// --port N     只给测试用（面板固定按 5190 找助手）；日志改写到 helper-<端口>.log，不覆盖正式的
 //
 // 编译成 Windows 图形子系统程序（-H=windowsgui），运行时不会弹黑色命令行窗口；提示用系统对话框。
 // 构建：app 目录 pnpm helper（先构建网页，复制到 web/，再 go build）。
@@ -123,8 +124,12 @@ func main() {
 	}
 }
 
-func openLog(truncate bool) {
+func openLog(truncate bool, port int) {
 	_ = os.MkdirAll(appDir, 0o755)
+	logF := logF
+	if port != 0 && port != 5190 {
+		logF = filepath.Join(appDir, fmt.Sprintf("helper-%d.log", port))
+	}
 	flags := os.O_CREATE | os.O_WRONLY | os.O_APPEND
 	if truncate {
 		flags = os.O_CREATE | os.O_WRONLY | os.O_TRUNC
@@ -145,13 +150,14 @@ func alreadyRunning(port int) bool {
 }
 
 func runServer(port int, interactive bool) {
-	openLog(true)
+	openLog(true, port)
 	log.Printf("%s %s starting, pid %d", appName, version, os.Getpid())
 	web, _ := fs.Sub(webFS, "web")
 	d := newDiag()
 	rl := newRelay(port, d.get)
+	kh := newKicadHub()
 	mux := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if !rl.handle(w, r) {
+		if !rl.handle(w, r) && !kh.handle(w, r) {
 			serveWeb(w, r, web)
 		}
 	})
@@ -171,7 +177,7 @@ func runServer(port int, interactive bool) {
 	log.Printf("listening on %d", port)
 	go d.loop()
 	if !stayAlive {
-		go exitWithEda()
+		go exitWithEda(kh.active)
 	}
 	if interactive {
 		go msgBox(appName+" 已在后台运行。", mbIconInfo)

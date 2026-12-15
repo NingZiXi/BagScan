@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import type { Board, Session } from '@schema/types';
 import type { BoardArt } from '../lib/boardArt';
 import type { LookupResult } from '../lib/lookup';
-import { inEda, selectInEda } from '../lib/jlceda';
+import { boardHost, locateTitle } from '../lib/host';
 import { BoardView } from './BoardView';
 import { Icon } from './Icon';
 import { ScanWaysAnim } from './ModeAnim';
@@ -46,7 +46,7 @@ export function ScanPage({ board, art, session, scans, current, onCurrent, onInp
   const [err, setErr] = useState<string | null>(null);
   const [sideOverride, setSideOverride] = useState<'top' | 'bottom' | null>(null);
   const input = useRef<HTMLInputElement>(null);
-  const eda = inEda();
+  const eda = boardHost(board);
   const soldered = useMemo(() => new Set(session.soldered), [session.soldered]);
   const cur = scans.find((s) => s.id === current) ?? scans[0];
   const r = cur?.result;
@@ -71,11 +71,11 @@ export function ScanPage({ board, art, session, scans, current, onCurrent, onInp
 
   /** 在板子图上点位号换的袋：留在当前这一面（点的就是这面上的器件），不自动翻面 */
   const keepSide = useRef<'top' | 'bottom' | null>(null);
-  // 新扫一袋：回到自动选面，嘉立创里顺便在画布上选中并缩放过去
+  // 新扫一袋：回到自动选面，EDA 里顺便在画布上选中（嘉立创还会缩放过去）
   useEffect(() => {
     setSideOverride(keepSide.current);
     keepSide.current = null;
-    if (eda && shown.length) selectInEda(shown.map((x) => x.comp.uid!).filter(Boolean), true);
+    if (eda && shown.length) void eda.select(shown.map((x) => x.comp.uid!).filter(Boolean), true);
   }, [cur?.id]);
 
   // 扫码枪：焦点不在任何输入框时，快速连续的按键 + 回车当成一次扫码
@@ -250,7 +250,7 @@ export function ScanPage({ board, art, session, scans, current, onCurrent, onInp
               底面
             </button>
             {eda && shown.length > 0 && (
-              <button onClick={() => selectInEda(shown.map((x) => x.comp.uid!).filter(Boolean), true)} title="在嘉立创EDA 画布上选中这些位号并缩放过去">
+              <button onClick={() => eda.select(shown.map((x) => x.comp.uid!).filter(Boolean), true)} title={locateTitle(eda)}>
                 <Icon name="target" size={13} /> 画布定位
               </button>
             )}

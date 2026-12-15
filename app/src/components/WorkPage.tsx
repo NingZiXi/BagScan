@@ -5,7 +5,7 @@ import type { BoardArt } from '../lib/boardArt';
 import { bagSpec, matchBoard, pickList } from '../lib/match';
 import { formatValue } from '../lib/parts';
 import { orderPickLines, pickCsv } from '../lib/pick';
-import { inEda, selectInEda } from '../lib/jlceda';
+import { boardHost, locateTitle } from '../lib/host';
 import { deferSkipped, filterSide, groupDone, groupSide, refsOnSide, solderGroups, type SideFilter, type SolderGroup } from '../lib/solder';
 import { BoardView } from './BoardView';
 import { Icon } from './Icon';
@@ -106,11 +106,11 @@ export function WorkPage({ inv, board, art, session, urls, onSession, onGoMatch,
   // 列表换了只看哪面：板子图跟着这一面
   useEffect(() => setSideOverride(null), [sideFilter]);
 
-  // 换组时回到自动选面；在嘉立创里同步选中这组位号（不缩放，免得画布乱跳）
-  const eda = inEda() && board?.source.tool === 'jlceda';
+  // 换组时回到自动选面；在 EDA 里同步选中这组位号（不缩放，免得画布乱跳）
+  const eda = boardHost(board);
   useEffect(() => {
     setSideOverride(null);
-    if (eda && g) selectInEda(g.comps.map((c) => c.uid!).filter(Boolean));
+    if (eda && g) void eda.select(g.comps.map((c) => c.uid!).filter(Boolean));
   }, [cur, g?.key]);
 
   const setPicked = (ids: string[], on: boolean) => {
@@ -156,7 +156,7 @@ export function WorkPage({ inv, board, art, session, urls, onSession, onGoMatch,
     if (i !== cur) setCur(i);
     else save(new Set(session.picked), setRefs([ref], !soldered.has(ref)));
     const uid = eda && board?.components.find((c) => c.ref === ref)?.uid;
-    if (uid) selectInEda([uid], true);
+    if (eda && uid) void eda.select([uid], true);
   };
 
   useEffect(() => {
@@ -462,7 +462,7 @@ export function WorkPage({ inv, board, art, session, urls, onSession, onGoMatch,
                   底面
                 </button>
                 {eda && g && (
-                  <button onClick={() => selectInEda(g.comps.map((c) => c.uid!).filter(Boolean), true)} title="在嘉立创EDA 画布上选中这组位号并缩放过去">
+                  <button onClick={() => eda.select(g.comps.map((c) => c.uid!).filter(Boolean), true)} title={locateTitle(eda, '这组位号')}>
                     <Icon name="target" size={13} /> 画布定位
                   </button>
                 )}

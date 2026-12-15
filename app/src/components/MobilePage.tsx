@@ -427,6 +427,7 @@ export function MobilePage({ k }: { k: string }) {
   const doneN = solder?.progress.done ?? 0;
   const hasBoard = !!solder?.boardRev;
   const pc = solder?.pc;
+  const en = pc?.edaName || '嘉立创';
   /** 已经发出去、电脑还没开始读（电脑页面在后台时要等它下一次取消息） */
   const readWaiting = readAt > 0 && !pc?.busy && Date.now() - readAt < 6000;
   const readBusy = pc?.busy ?? (readWaiting ? '已发给电脑，等它开始读…' : null);
@@ -435,16 +436,16 @@ export function MobilePage({ k }: { k: string }) {
     if (readBusy) return;
     const doc = pc?.doc;
     if (doc && !doc.isPcb) {
-      alert('电脑上嘉立创当前打开的不是 PCB。先在电脑上切到要焊的那块板的 PCB 页面，再点读取。');
+      alert(`电脑上 ${en} 当前打开的不是 PCB。先在电脑上切到要焊的那块板的 PCB 页面，再点读取。`);
       return;
     }
     const target = doc?.board ? `“${doc.board}”` : '当前打开的 PCB';
     const other = hasBoard && doc?.board && solder?.boardName && doc.board !== solder.boardName;
     const msg = !hasBoard
-      ? `读取电脑上嘉立创当前打开的板子${target}？`
+      ? `读取电脑上 ${en} 当前打开的板子${target}？`
       : other
-        ? `电脑上嘉立创当前打开的是${target}，和手机上的“${solder?.boardName}”不是同一块。\n读取后换成它；原来那块的焊接进度会保存，换回来时恢复。`
-        : `重新读取电脑上嘉立创当前打开的${target}？\n焊接进度和人工确认会保留，只去掉板子上已经没有的位号。`;
+        ? `电脑上 ${en} 当前打开的是${target}，和手机上的“${solder?.boardName}”不是同一块。\n读取后换成它；原来那块的焊接进度会保存，换回来时恢复。`
+        : `重新读取电脑上 ${en} 当前打开的${target}？\n焊接进度和人工确认会保留，只去掉板子上已经没有的位号。`;
     if (!confirm(msg)) return;
     readAtRef.current = Date.now();
     setReadAt(Date.now());
@@ -599,7 +600,7 @@ export function MobilePage({ k }: { k: string }) {
                 <Icon name="board" size={15} />
                 <b>{solder?.boardName ?? '电脑上的板子'}</b>
                 {pc?.eda && !readBusy && (
-                  <button class="m-hb-read" onClick={readPcb} title="读取电脑上嘉立创当前打开的 PCB">
+                  <button class="m-hb-read" onClick={readPcb} title={`读取电脑上 ${en} 当前打开的 PCB`}>
                     <Icon name="refresh" size={13} /> 读取
                   </button>
                 )}
@@ -634,7 +635,7 @@ export function MobilePage({ k }: { k: string }) {
                   </div>
                 ) : (
                   <button class="m-hb-load" onClick={readPcb}>
-                    <Icon name="board" size={16} /> 读取电脑上嘉立创打开的 PCB
+                    <Icon name="board" size={16} /> 读取电脑上 {en} 打开的 PCB
                   </button>
                 ))}
               {readErr && <div class="m-hb-err">{readErr}</div>}

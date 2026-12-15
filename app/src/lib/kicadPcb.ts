@@ -85,8 +85,11 @@ export function kicadPcbToBoard(text: string, fileName?: string): Board {
     const fields: Record<string, string> = {};
     for (const [k, v] of Object.entries(props)) if (!CORE_PROPS.has(k) && v) fields[k] = v;
 
+    // 封装的 KIID：KiCad 插件按它在编辑器里选中（KiCad 6 及更早叫 tstamp）
+    const uid = str(child(fp, 'uuid')?.[1]) ?? str(child(fp, 'tstamp')?.[1]);
     components.push({
       ref,
+      uid,
       value: props.Value,
       footprint: str(fp[1]),
       layer,

@@ -28,7 +28,7 @@ export interface LanDiag {
  * 插件需要的最低助手版本：中转协议有变化（加了新接口）时改成那一版。
  * 插件里带的安装程序和插件同一版本，所以连上的助手比这个旧就提示用户下载插件里的新版安装。
  */
-export const HELPER_MIN = '1.0.3';
+export const HELPER_MIN = '1.0.4';
 
 const verNum = (v: string) => v.split('.').map((x) => parseInt(x, 10) || 0);
 
@@ -277,7 +277,8 @@ export interface SolderState {
   error?: { seq?: number; text: string };
   /** 电脑页面的情况：在不在嘉立创里（能不能读 PCB）、正在读 / 生成板图、上次读取的错误；旧电脑页没有这项 */
   /** doc：电脑上嘉立创当前打开的板子（不是 PCB 页面时 isPcb=false），手机点“读取”前告诉用户会读哪块 */
-  pc?: { eda: boolean; busy: string | null; error: string | null; doc?: { isPcb: boolean; board?: string } | null };
+  /** edaName：电脑上的 EDA 叫什么（嘉立创 / KiCad），旧版没有这个字段 */
+  pc?: { eda: boolean; edaName?: string; busy: string | null; error: string | null; doc?: { isPcb: boolean; board?: string } | null };
 }
 
 // ---- 取料焊接：电脑算好推给手机，手机照着取、勾选 ----

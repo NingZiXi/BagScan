@@ -1,0 +1,19 @@
+{
+  "$schema": "https://go.kicad.org/api/schemas/v1",
+  "identifier": "io.github.ningzixi.bagscan",
+  "name": "BagScan 料袋助手",
+  "description": "扫一下立创料袋上的二维码，这袋要焊的位号在板子上全部亮出来",
+  "runtime": { "type": "python", "min_version": "3.9" },
+  "actions": [
+    {
+      "identifier": "open",
+      "name": "BagScan",
+      "description": "打开 BagScan 料袋助手：读当前板子，扫料袋找位号",
+      "entrypoint": "bagscan_bridge.py",
+      "scopes": ["pcb"],
+      "show-button": true,
+      "icons-light": ["icons/bagscan-24.png", "icons/bagscan-48.png"],
+      "icons-dark": ["icons/bagscan-24.png", "icons/bagscan-48.png"]
+    }
+  ]
+}
