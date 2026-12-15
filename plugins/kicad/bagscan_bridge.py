@@ -7,7 +7,7 @@ PCB 编辑器工具栏上的 BagScan 按钮运行这个脚本：
 
 页面和桥之间的协议见 helper/kicad.go。再点一次按钮会起一个新桥顶掉旧的；KiCad 关掉后桥自己退出。
 
-测试：KiCad 开着（首选项 → 插件里打开 API 服务）并打开一块板子，直接运行
+测试：KiCad 开着（“设置 → 偏好设置 → 插件”里勾选“启用 KiCad API”）并打开一块板子，直接运行
   python bagscan_bridge.py            （BAGSCAN_PORT 可以改端口，测试时别连正式的 5190；
                                       BAGSCAN_NO_BROWSER=1 不打开浏览器）
 """
@@ -31,6 +31,11 @@ import zipfile
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+# 发布包里带了 kicad-python 和它的依赖（Windows、KiCad 自带的 Python 3.11），装插件时不用联网 pip 装。
+# 别的 Python 版本用不了里面的二进制模块，就退回 KiCad 按 requirements.txt 装的虚拟环境。
+_VENDOR = Path(__file__).resolve().parent / "vendor"
+if _VENDOR.is_dir() and sys.platform == "win32" and sys.version_info[:2] == (3, 11):
+    sys.path.insert(0, str(_VENDOR))
 
 VERSION = "1.0.4"
 HERE = Path(__file__).resolve().parent
@@ -124,6 +129,14 @@ def helper_running(timeout: float = 2) -> bool:
         return code == 200
     except OSError:
         return False
+
+
+def helper_version() -> str:
+    try:
+        code, _, body = http("GET", "/api/lan/info", timeout=2)
+        return str(json.loads(body).get("diag", {}).get("version") or "") if code == 200 else ""
+    except (OSError, ValueError, AttributeError):
+        return ""
 
 
 def helper_candidates() -> list[Path]:
@@ -383,15 +396,31 @@ def main() -> int:
         return 1
     try:
         bridge = Bridge()
+    except ImportError as e:
+        log(traceback.format_exc())
+        message(
+            f"BagScan 插件缺少运行需要的 kicad-python（{e}）。\n\n"
+            "请在 KiCad 的“扩展内容管理器”里卸载 BagScan 后重新安装；还不行的话，把这个文件夹里的日志发给开发者：\n"
+            + str(_log_path().parent),
+            error=True,
+        )
+        return 1
     except Exception as e:  # noqa: BLE001
         log(traceback.format_exc())
-        message(f"连不上 KiCad：{e}\n\n请确认 KiCad 的“首选项 → 插件”里打开了 API 服务，并且 PCB 编辑器开着。", error=True)
+        message(
+            f"连不上 KiCad：{e}\n\n请确认 KiCad 的“设置 → 偏好设置 → 插件”里勾选了“启用 KiCad API”，并且 PCB 编辑器开着。",
+            error=True,
+        )
         return 1
     if not bridge.hello():
-        message("BagScan 助手版本太旧，不支持 KiCad。请下载安装最新版的 BagScan 助手后重试。", error=True)
+        message(
+            f"BagScan 助手版本太旧（现在装的是 {helper_version() or '旧版'}），KiCad 版需要 {VERSION} 或更新的助手。\n\n"
+            "请下载安装最新版的 BagScan 助手，再点一次 BagScan 按钮。\n\n点“确定”打开下载页面。",
+            error=True,
+        )
         webbrowser.open(SITE)
         return 1
-    log("connected, KiCad", bridge.kicad_version)
+    log("connected, KiCad", bridge.kicad_version, "kipy from", sys.modules["kipy"].__file__)
     # 页面还开着就不再开新标签页（两个标签页会互相覆盖进度）
     if not bridge.page_open() and not os.environ.get("BAGSCAN_NO_BROWSER"):
         webbrowser.open(f"{BASE}/?host=kicad")

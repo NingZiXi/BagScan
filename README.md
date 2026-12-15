@@ -39,7 +39,7 @@
 </p>
 
 > **嘉立创EDA 扩展**：已上架[嘉立创扩展广场](https://jlc-ext.com/item/nzxhj/bagscan)（搜索 BagScan）。在页面上点“下载”，再到嘉立创EDA 专业版里点“高级 → 扩展 → 扩展管理器 → 导入”安装；[GitHub Releases](https://github.com/NingZiXi/BagScan/releases/latest) 里也是同一个扩展包。用手机时还需要 BagScan 助手，可在扩展面板里下载，也可以[直接下载 BagScanHelper.exe](https://github.com/NingZiXi/BagScan/releases/latest/download/BagScanHelper.exe)（Windows）。<br>
-> **KiCad 插件**（KiCad 10 及以上，目前只有 Windows）：在 [GitHub Releases](https://github.com/NingZiXi/BagScan/releases/latest) 下载 `bagscan-kicad_v版本号.zip`，KiCad 里点“工具 → 扩展内容管理器 → 从文件安装…”选它，再在“首选项 → 插件”里打开 KiCad API。装好后 PCB 编辑器工具栏上多一个 BagScan 按钮，点它在浏览器里打开料袋助手。KiCad 版要用 [BagScan 助手](https://github.com/NingZiXi/BagScan/releases/latest/download/BagScanHelper.exe)，没装时插件会提示。详见 [plugins/kicad](plugins/kicad/README.md)。
+> **KiCad 插件**（KiCad 10 及以上，目前只有 Windows）：在 [GitHub Releases](https://github.com/NingZiXi/BagScan/releases/latest) 下载 `bagscan-kicad_v版本号.zip`，KiCad 里点“工具 → 扩展内容管理器 → 从文件安装…”选它，再在“设置 → 偏好设置 → 插件”里勾选“启用 KiCad API”（没勾选时工具栏上不会出现按钮）。装好后 PCB 编辑器工具栏上多一个 BagScan 按钮，点它在浏览器里打开料袋助手。KiCad 版要用 [BagScan 助手](https://github.com/NingZiXi/BagScan/releases/latest/download/BagScanHelper.exe)，没装时插件会提示。详见 [plugins/kicad](plugins/kicad/README.md)。
 
 <br>
 

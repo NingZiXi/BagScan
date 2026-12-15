@@ -6,8 +6,14 @@
 
 1. 在 [GitHub Releases](https://github.com/NingZiXi/BagScan/releases/latest) 下载 `bagscan-kicad_v版本号.zip`，再下载 [BagScanHelper.exe](https://github.com/NingZiXi/BagScan/releases/latest/download/BagScanHelper.exe) 双击安装助手。
 2. KiCad 里点“工具 → 扩展内容管理器 → 从文件安装…”，选下载的 zip。
-3. “首选项 → 插件”里打开 KiCad API（启用 API 服务器）。
-4. 打开 PCB 编辑器，工具栏上多一个 BagScan 按钮（第一次 KiCad 要联网装 kicad-python，按钮等装完才出来）。点它，浏览器里打开料袋助手。
+3. “设置 → 偏好设置 → 插件”里勾选“启用 KiCad API”。**没勾选时工具栏上不会出现 BagScan 按钮。**
+4. 打开 PCB 编辑器，工具栏上多一个 BagScan 按钮（第一次 KiCad 要先建 Python 环境，按钮可能过十几秒才出来；没出来就重开一次 PCB 编辑器）。点它，浏览器里打开料袋助手。
+
+安装包里已经带了 kicad-python 和它的依赖，装的时候不用联网下载。
+
+**工具栏上没有 BagScan 按钮？** 先看“设置 → 偏好设置 → 插件”里有没有勾选“启用 KiCad API”（没勾选时 KiCad 不显示任何这类插件的按钮），勾上后重开 PCB 编辑器。刚装完也可能要等十几秒。
+
+点了按钮会提示的情况：没装 BagScan 助手（点“确定”打开下载页）、助手版本太旧（会写出现在装的版本）、连不上 KiCad。
 
 ---
 
@@ -30,9 +36,9 @@ KiCad 的插件不能嵌网页面板，所以 BagScan 页面在浏览器里打�
 | `plugin.json` | KiCad IPC 插件描述：PCB 编辑器工具栏上一个 BagScan 按钮 |
 | `bagscan_bridge.py` | 按钮运行的脚本：拉起助手 → 登记成桥 → 打开浏览器 → 常驻处理请求 |
 | `glb2obj.py` | 把 `kicad-cli` 导出的 GLB 转成页面认的 OBJ + MTL（只用标准库） |
-| `requirements.txt` | KiCad 第一次运行插件时自动建虚拟环境装这些 |
+| `requirements.txt` | 开发时用：KiCad 建虚拟环境时装这些。发布包里换成一个不用下载的版本（见 `build.py`） |
 | `icons/` | 工具栏图标；`bagscan-64.png` 是扩展内容管理器里显示的图标 |
-| `build.py` | 打 PCM 包 `build/bagscan-kicad_v<版本>.zip`（版本号跟 `plugins/jlceda/extension.json`）；CI 和发版时自动跑 |
+| `build.py` | 打 PCM 包 `build/bagscan-kicad_v<版本>.zip`（版本号跟 `plugins/jlceda/extension.json`），把钉死版本的 kicad-python 和依赖（Windows、Python 3.11 的 wheel）解到包里的 `vendor/`；CI 和发版时自动跑 |
 | `test_glb2obj.py` | GLB 转换自检，不需要 KiCad |
 
 ## 桥能做的事
@@ -49,9 +55,18 @@ KiCad 的插件不能嵌网页面板，所以 BagScan 页面在浏览器里打�
 
 再点一次按钮会起一个新桥顶掉旧的；KiCad 关掉后桥自己退出，助手在 KiCad 和嘉立创都关掉后退出。日志在 `%LOCALAPPDATA%\BagScan\kicad-bridge.log`。
 
+## 为什么把依赖打进包里
+
+KiCad 装 IPC 插件时用 `pip install --isolated -r requirements.txt` 从 pypi.org 装依赖：`--isolated` 不认 pip.ini 里配的国内镜像，也不认代理环境变量。国内直连 pypi.org 时实测装了 5 分钟还没装上，**装好之前工具栏上根本没有按钮**，用户只会觉得“装了没反应”。KiCad 每次启动都会再跑一遍这个 pip，退出码不是 0 就不显示按钮。
+
+所以发布包的 `requirements.txt` 只写一个本来就装着的 `pip`（离线 2 秒跑完），kicad-python 和依赖解在 `vendor/` 里，桥启动时在 Python 3.11 上优先从这里加载（KiCad 10 的 Windows 版自带 3.11）。包大约 2.5 MB。注意：
+
+- `requirements.txt` 只能写 ASCII：中文 Windows 上 pip 23 按 GBK 读这个文件，有中文注释会直接报错，按钮也就不出来了（`build.py` 里有检查）。
+- 以后 KiCad 换了 Python 版本，`vendor/` 里的二进制用不了，`requirements.txt` 里带条件的那一行会让 KiCad 照旧从网上装。
+
 ## 开发时测试
 
-不用装进 KiCad 也能测：KiCad 开着（首选项 → 插件里打开 API 服务）并打开一块板子，用装了 kicad-python 的 Python 直接运行桥。别连正式的 5190，助手用测试端口跑：
+不用装进 KiCad 也能测：KiCad 开着（“设置 → 偏好设置 → 插件”里勾选“启用 KiCad API”）并打开一块板子，用装了 kicad-python 的 Python 直接运行桥。别连正式的 5190，助手用测试端口跑：
 
 ```powershell
 BagScanHelper.exe --run --keep --port 5191
@@ -63,7 +78,7 @@ $env:BAGSCAN_PORT=5191; $env:BAGSCAN_NO_BROWSER=1; python bagscan_bridge.py
 
 然后打开 `http://127.0.0.1:5191/?host=kicad`。
 
-装进 KiCad 测工具栏按钮：`python build.py` 打包后从扩展内容管理器“从文件安装”（装到 `文档\KiCad\10.0\3rdparty\plugins\io_github_ningzixi_bagscan\`），或者把 `plugin.json`、两个 `.py`、`requirements.txt`、`icons/` 复制到 `文档\KiCad\10.0\plugins\bagscan\`，重开 PCB 编辑器（第一次 KiCad 会建虚拟环境、联网装 kicad-python，按钮要等装完才出来）。测试时在同一目录放一个 `dev.json`，让按钮用测试端口和测试用的助手，不碰正式的：
+装进 KiCad 测工具栏按钮：`python build.py` 打包后从扩展内容管理器“从文件安装”（装到 `文档\KiCad\10.0\3rdparty\plugins\io_github_ningzixi_bagscan\`），或者把 `plugin.json`、两个 `.py`、`requirements.txt`、`icons/` 复制到 `文档\KiCad\10.0\plugins\bagscan\`，重开 PCB 编辑器（直接复制的话没有 `vendor/`，第一次 KiCad 会联网装 kicad-python，按钮要等装完才出来）。测试时在同一目录放一个 `dev.json`，让按钮用测试端口和测试用的助手，不碰正式的：
 
 ```json
 { "port": 5187, "helper": "D:/somewhere/BagScanHelper.exe" }
