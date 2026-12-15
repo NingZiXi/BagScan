@@ -6,7 +6,7 @@ package main
 //
 // 接口都在 /api/kicad/ 下，只限本机访问，也不给跨域页面用（不回 CORS 头，Host 只认 127.0.0.1 / localhost）：
 //   页面：
-//     POST call?op=<op>        请求体 JSON 参数；等桥回复（最多 90 秒），原样返回桥给的内容和类型。
+//     POST call?op=<op>        请求体 JSON 参数；等桥回复（最多 5 分钟），原样返回桥给的内容和类型。
 //                              桥没连上时 503 { error, code: "offline" }
 //     GET  status              { bridge: 桥在不在, info: 桥报上来的信息, page: 页面最近有没有来过 }
 //   桥：
@@ -30,7 +30,7 @@ import (
 const (
 	maxKicadReply = 128 << 20 // Gerber zip、整块板的 .kicad_pcb
 	maxKicadArgs  = 1 << 20
-	kicadCallWait = 90 * time.Second
+	kicadCallWait = 5 * time.Minute // 大板导出 3D 要几十秒
 	// 桥长轮询最多 25 秒一次，超过这么久没来取就算断了
 	kicadBridgeTTL = 35 * time.Second
 	kicadPageTTL   = 8 * time.Second

@@ -25,6 +25,7 @@
   <a href="https://github.com/NingZiXi/BagScan/releases/latest"><img src="https://img.shields.io/github/v/release/NingZiXi/BagScan?label=%E7%89%88%E6%9C%AC&color=e8772e" alt="版本"></a>
   <a href="LICENSE"><img src="https://img.shields.io/github/license/NingZiXi/BagScan?label=%E8%AE%B8%E5%8F%AF%E8%AF%81&color=4d5057" alt="许可证"></a>
   <a href="https://pro.lceda.cn/"><img src="https://img.shields.io/badge/%E5%98%89%E7%AB%8B%E5%88%9BEDA%20%E4%B8%93%E4%B8%9A%E7%89%88-%E5%B7%B2%E5%9C%A8%204.1%20%E6%B5%8B%E8%AF%95-1b1c1f" alt="已在嘉立创EDA 专业版 4.1 上测试"></a>
+  <a href="plugins/kicad/README.md"><img src="https://img.shields.io/badge/KiCad-%E5%B7%B2%E5%9C%A8%2010.0%20%E6%B5%8B%E8%AF%95-314cb0?logo=kicad&logoColor=white" alt="已在 KiCad 10.0 上测试"></a>
   <a href="https://preactjs.com/"><img src="https://img.shields.io/badge/Preact-10-673ab8?logo=preact&logoColor=white" alt="Preact 10"></a>
   <a href="https://www.typescriptlang.org/"><img src="https://img.shields.io/badge/TypeScript-5-3178c6?logo=typescript&logoColor=white" alt="TypeScript 5"></a>
   <a href="https://go.dev/"><img src="https://img.shields.io/badge/Go-1.27-00add8?logo=go&logoColor=white" alt="Go 1.27"></a>
@@ -34,17 +35,17 @@
 
 <p align="center">
   <a href="https://jlc-ext.com/item/nzxhj/bagscan"><img src="https://img.shields.io/badge/%E5%98%89%E7%AB%8B%E5%88%9BEDA%20%E6%89%A9%E5%B1%95%20%C2%B7%20%E4%B8%8B%E8%BD%BD-e8772e?style=for-the-badge&logo=data:image/svg%2bxml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI+PHBhdGggZmlsbD0id2hpdGUiIGQ9Ik0xMSAzaDJ2MTAuMmwzLjYtMy42IDEuNCAxLjRMMTIgMTdsLTYtNiAxLjQtMS40TDExIDEzLjJ6TTQgMTloMTZ2Mkg0eiIvPjwvc3ZnPg==" alt="下载嘉立创EDA 扩展"></a>
-  <a href="plugins/kicad/README.md"><img src="https://img.shields.io/badge/KiCad%20%E6%8F%92%E4%BB%B6%20%C2%B7%20%E6%95%AC%E8%AF%B7%E6%9C%9F%E5%BE%85-9a9893?style=for-the-badge&logo=kicad&logoColor=white" alt="KiCad 插件：敬请期待"></a>
+  <a href="https://github.com/NingZiXi/BagScan/releases/latest"><img src="https://img.shields.io/badge/KiCad%20%E6%8F%92%E4%BB%B6%20%C2%B7%20%E4%B8%8B%E8%BD%BD-314cb0?style=for-the-badge&logo=kicad&logoColor=white" alt="下载 KiCad 插件"></a>
 </p>
 
 > **嘉立创EDA 扩展**：已上架[嘉立创扩展广场](https://jlc-ext.com/item/nzxhj/bagscan)（搜索 BagScan）。在页面上点“下载”，再到嘉立创EDA 专业版里点“高级 → 扩展 → 扩展管理器 → 导入”安装；[GitHub Releases](https://github.com/NingZiXi/BagScan/releases/latest) 里也是同一个扩展包。用手机时还需要 BagScan 助手，可在扩展面板里下载，也可以[直接下载 BagScanHelper.exe](https://github.com/NingZiXi/BagScan/releases/latest/download/BagScanHelper.exe)（Windows）。<br>
-> **KiCad 插件**：正在规划中，计划支持 KiCad 10 及以上，见 [plugins/kicad](plugins/kicad/README.md)。
+> **KiCad 插件**（KiCad 10 及以上，目前只有 Windows）：在 [GitHub Releases](https://github.com/NingZiXi/BagScan/releases/latest) 下载 `bagscan-kicad_v版本号.zip`，KiCad 里点“工具 → 扩展内容管理器 → 从文件安装…”选它，再在“首选项 → 插件”里打开 KiCad API。装好后 PCB 编辑器工具栏上多一个 BagScan 按钮，点它在浏览器里打开料袋助手。KiCad 版要用 [BagScan 助手](https://github.com/NingZiXi/BagScan/releases/latest/download/BagScanHelper.exe)，没装时插件会提示。详见 [plugins/kicad](plugins/kicad/README.md)。
 
 <br>
 
 ## 为什么做它
 
-手工焊一块板，真正花时间的不是焊，是找：这个位号用哪袋？这袋又该焊到哪？BagScan 读出立创料袋标签上的二维码，和嘉立创EDA 里的 PCB 对上，把“找”这件事省掉。
+手工焊一块板，真正花时间的不是焊，是找：这个位号用哪袋？这袋又该焊到哪？BagScan 读出立创料袋标签上的二维码，和嘉立创EDA 或 KiCad 里的 PCB 对上，把“找”这件事省掉。
 
 <table>
 <tr>
@@ -191,7 +192,7 @@ GitHub Actions 会自动检查和发布（见 `.github/workflows/`）：
 | `app/` | 核心网页应用（Preact + Vite），电脑和手机共用，离线可用 |
 | `plugins/jlceda/` | 嘉立创EDA 扩展：嵌入面板，读取当前 PCB、生成真实板图和 3D 器件，在画布上选中器件 |
 | `helper/` | BagScan 助手（Go）：在局域网里转发手机的连接、提供手机页面 |
-| `plugins/kicad/` | KiCad 插件（后续规划；现在可以在网页版里直接导入 `.kicad_pcb`） |
+| `plugins/kicad/` | KiCad 插件：PCB 编辑器工具栏按钮，在浏览器里打开 BagScan，读取当前板子、生成真实板图和 3D 器件，在 KiCad 里选中器件 |
 | `site/` | [官网](https://ningzixi.github.io/BagScan/)（纯静态页面，`node site/build.mjs` 生成到 `_site/`；推到 main 或发新版本后自动发布到 GitHub Pages） |
 | `shared/schema/` | 共用的数据格式（inventory / board / session） |
 | `docs/` | [项目规划](docs/plan.md)、[技术验证结论](docs/m0-spike.md) |

@@ -19,6 +19,7 @@ fetch(`https://api.github.com/repos/${REPO}/releases/latest`)
     const date = (rel.published_at || '').slice(0, 10);
     const eext = rel.assets.find((a) => a.name.endsWith('.eext'));
     const exe = rel.assets.find((a) => a.name.endsWith('.exe'));
+    const kicad = rel.assets.find((a) => /^bagscan-kicad_v.*\.zip$/.test(a.name));
     $$('[data-version]').forEach((el) => (el.textContent = ver));
     if (eext) {
       $$('[data-eext]').forEach((el) => (el.href = eext.browser_download_url));
@@ -27,6 +28,10 @@ fetch(`https://api.github.com/repos/${REPO}/releases/latest`)
     if (exe) {
       $('[data-helper]').href = exe.browser_download_url;
       $('[data-helper-meta]').textContent = `Windows · ${mb(exe.size)} · 用手机时需要`;
+    }
+    if (kicad) {
+      $('[data-kicad]').href = kicad.browser_download_url;
+      $('[data-kicad-meta]').textContent = `${ver} · KiCad 10 · Windows`;
     }
   })
   .catch(() => {});

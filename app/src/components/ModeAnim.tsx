@@ -434,14 +434,14 @@ function Laptop({ x, y, w = 140, h = 90, children }: { x: number; y: number; w?:
   );
 }
 
-/** 读取 PCB：电脑上嘉立创打开要焊的 PCB → 手机点“读取” → 位号都读进来 */
+/** 读取 PCB：电脑上的 EDA（嘉立创 / KiCad）打开要焊的 PCB → 手机点“读取” → 位号都读进来 */
 export function ReadPcbAnim() {
   return (
     <div class="ma ma-read">
-      <svg viewBox="0 0 320 150" role="img" aria-label="电脑上的嘉立创打开要焊的 PCB，手机上点读取，板子的位号就都读进来了">
+      <svg viewBox="0 0 320 150" role="img" aria-label="电脑上的 EDA 打开要焊的 PCB，手机上点读取，板子的位号就都读进来了">
         <Laptop x={22} y={18}>
           <rect x="27" y="23" width="130" height="9" rx="2" class="ma-ui-tile" />
-          <text x="32" y="30.5" class="ma-mini-t">嘉立创EDA</text>
+          <text x="32" y="30.5" class="ma-mini-t">PCB 编辑器</text>
           {/* transform 放外层：CSS 动画的 transform 会盖掉 SVG 的 transform 属性 */}
           <g transform="translate(60 38) scale(.52)" class="ma-place">
             <g class="ma-in1">

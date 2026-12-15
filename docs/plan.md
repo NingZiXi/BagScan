@@ -43,13 +43,13 @@
 |---|---|---|
 | M0 技术验证 | 二维码、嘉立创 API、KiCad IPC，详见 [m0-spike.md](m0-spike.md) | ✅ 完成 |
 | M1 核心应用 | 导入照片并扫码（zxing-wasm），解不出的码手动框选；导入 BOM 并匹配；取料模式；焊接模式 | ✅ 完成（离线查规格、CSV BOM 导入留作后续） |
-| M2 KiCad 插件 | 分 K0–K4 做，见下面“KiCad 版规划” | 进行中（K0、K1 完成，K2 做了一半） |
+| M2 KiCad 插件 | 分 K0–K4 做，见下面“KiCad 版规划” | Windows 版完成（K0–K2、K4），跟 1.0.4 一起发；K3 跨平台待做 |
 | M3 嘉立创EDA 扩展 | 用 iframe 嵌入面板，实现选中和指示标记 | ✅ 完成（0.24.x：面板、一键读 PCB、真实板图 + 3D、选中、手机助手；0.25–0.27：完整备份、按板存进度、拼接分组和补扫、手机连拍、手动标未读出） |
 | M4 开源整理 | 文档、示例数据、打包发布 | |
 
 ## KiCad 版规划
 
-> **进行中**（嘉立创版 1.0.3 已上架扩展广场、比较稳定）。进度见 [plugins/kicad](../plugins/kicad/README.md)。在此之前 KiCad 用户可以在网页版里直接导入 `.kicad_pcb`。
+> **Windows 版完成**，跟 1.0.4 一起发布（Release 里的 `bagscan-kicad_v1.0.4.zip`）。进度见 [plugins/kicad](../plugins/kicad/README.md)。不装插件也可以在网页版里直接导入 `.kicad_pcb`。
 
 目标：嘉立创和 KiCad 都有自己的插件，用的是同一个核心网页应用，功能和体验一致。
 
@@ -64,8 +64,8 @@
 | 网页在哪 | EDA 面板里（iframe） | 浏览器打开 BagScan 助手提供的页面（`127.0.0.1:5190`，助手已经打包了同一个网页应用） |
 | 读板子 | pro-api | 插件用 kipy 读，交给助手 |
 | 选中器件 | `doSelectPrimitives` + 指示标记 | 插件常驻一个小进程：`add_to_selection`；轮询 `get_selection` 回传网页 |
-| 真实板图 | EDA 导出 Gerber / 3D OBJ | `kicad-cli` 导出 Gerber，复用现有渲染；3D 以后再做 |
-| 入口和安装 | `.eext` 扩展 | PCB 编辑器工具栏按钮；KiCad 插件和内容管理器（PCM）安装 |
+| 真实板图 | EDA 导出 Gerber / 3D OBJ | `kicad-cli` 导出 Gerber 和 GLB（插件里转成 OBJ），复用现有渲染 |
+| 入口和安装 | `.eext` 扩展 | PCB 编辑器工具栏按钮；KiCad 扩展内容管理器（PCM）从文件安装 |
 
 **步骤：**
 
@@ -73,9 +73,9 @@
 |---|---|---|
 | K0 整理核心 | 现在散在 6 处的 `inEda()` 判断收拢成一个 EDA 接口（读板子、选中、板图、保存文件、打开链接），嘉立创 / KiCad / 纯网页各一份实现；不改功能 | ✅ `app/src/lib/host.ts` |
 | K1 KiCad 能用 | 工具栏按钮 → 确认助手在跑 → 读当前板子交给助手 → 打开浏览器；数据存在本机 | ✅ 页面经助手（`helper/kicad.go`）转给插件里常驻的桥，读 `Board.get_as_string()` |
-| K2 和嘉立创一样顺手 | 双向选中；`kicad-cli` 出真实板图 | 页面 → KiCad 选中、真实板图 ✅；KiCad → 页面、3D 待做 |
+| K2 和嘉立创一样顺手 | 双向选中；`kicad-cli` 出真实板图 | 页面 → KiCad 选中、真实板图、3D ✅；KiCad → 页面待做（嘉立创版也没有） |
 | K3 跨平台 | 助手和插件支持 Linux / macOS（助手里防火墙、安装相关的 Windows 专属代码要拆开） | |
-| K4 发布 | 嘉立创 `.eext`、KiCad PCM 包、助手一份通用；共用一个版本号和一份 CHANGELOG | |
+| K4 发布 | 嘉立创 `.eext`、KiCad PCM 包、助手一份通用；共用一个版本号和一份 CHANGELOG | ✅ `plugins/kicad/build.py`，CI 和发版自动打包 |
 
 ## M0 得出的设计约束
 

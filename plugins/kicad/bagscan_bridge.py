@@ -21,6 +21,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import traceback
 import urllib.error
@@ -28,6 +29,8 @@ import urllib.request
 import webbrowser
 import zipfile
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 VERSION = "1.0.4"
 HERE = Path(__file__).resolve().parent
@@ -59,9 +62,15 @@ def _log_path() -> Path:
 
 
 _log_file = None
+_log_lock = threading.Lock()
 
 
 def log(*parts: object) -> None:
+    with _log_lock:
+        _log(*parts)
+
+
+def _log(*parts: object) -> None:
     global _log_file
     line = time.strftime("%H:%M:%S ") + " ".join(str(p) for p in parts)
     try:
@@ -176,6 +185,10 @@ class Bridge:
         self.kicad_version = str(self.kicad.get_version())
         self.token = ""
         self.tmp = Path(tempfile.mkdtemp(prefix="bagscan-kicad-"))
+        # 每个请求一个线程（导出 3D 要几十秒，期间页面每 2 秒的 doc 不能卡住）；
+        # 和 KiCad 的连接不能并发用，访问 KiCad 时都拿这把锁，kicad-cli 不用
+        self.lock = threading.RLock()
+        self.cli_path = self.kicad.get_kicad_binary_path("kicad-cli")
 
     def board(self):
         return self.kicad.get_board()
@@ -202,24 +215,57 @@ class Bridge:
             b.add_to_selection(items)
         return 200, "application/json", json.dumps({"selected": len(items)}).encode()
 
-    def op_gerber(self, args):
-        b = self.board()
-        work = self.tmp / f"g{int(time.time() * 1000)}"
+    def _snapshot(self):
+        """把编辑器里的板子（包括还没保存的修改）写到临时文件，给 kicad-cli 用；返回 (工作目录, 文件, 项目目录)"""
+        with self.lock:
+            b = self.board()
+            text = b.get_as_string()
+            proj = ""
+            try:
+                proj = b.get_project().path or ""
+            except Exception:  # noqa: BLE001
+                pass
+        work = self.tmp / f"w{time.time_ns()}"
         work.mkdir()
+        src = work / "board.kicad_pcb"
+        src.write_text(text, encoding="utf-8")
+        return work, src, proj
+
+    def _cli(self, *args: str, timeout: float = 180):
+        return subprocess.run(
+            [self.cli_path, *args],
+            capture_output=True,
+            text=True,
+            timeout=timeout,
+            creationflags=0x08000000 if sys.platform == "win32" else 0,  # CREATE_NO_WINDOW
+        )
+
+    def op_model3d(self, args):
+        """3D 器件：kicad-cli 导出 GLB，转成页面认的 OBJ + MTL 压缩包"""
+        from glb2obj import glb_to_obj
+
+        work, src, proj = self._snapshot()
         try:
-            src = work / "board.kicad_pcb"
-            # 用编辑器里的内容（包括还没保存的修改），不读磁盘上的文件
-            src.write_text(b.get_as_string(), encoding="utf-8")
+            glb = work / "board.glb"
+            extra = ["-D", f"KIPRJMOD={proj}"] if proj else []  # 临时文件不在项目目录里，项目里的 3D 模型要靠它找到
+            r = self._cli("pcb", "export", "glb", "--subst-models", "--user-origin", "0x0mm", *extra, "-f", "-o", str(glb), str(src), timeout=300)
+            if r.returncode != 0 or not glb.is_file():
+                raise RuntimeError("kicad-cli 导出 3D 失败：" + (r.stderr or r.stdout).strip()[-400:])
+            obj, mtl = glb_to_obj(glb.read_bytes())
+            buf = io.BytesIO()
+            with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
+                z.writestr("model.obj", obj)
+                z.writestr("model.mtl", mtl)
+            return 200, "application/zip", buf.getvalue()
+        finally:
+            shutil.rmtree(work, ignore_errors=True)
+
+    def op_gerber(self, args):
+        work, src, _ = self._snapshot()
+        try:
             out = work / "out"
             out.mkdir()
-            cli = self.kicad.get_kicad_binary_path("kicad-cli")
-            run = lambda *a: subprocess.run(  # noqa: E731
-                [cli, *a],
-                capture_output=True,
-                text=True,
-                timeout=120,
-                creationflags=0x08000000 if sys.platform == "win32" else 0,  # CREATE_NO_WINDOW
-            )
+            run = self._cli
             r = run("pcb", "export", "gerbers", "--layers", GERBER_LAYERS, "--no-protel-ext", "-o", str(out) + os.sep, str(src))
             if r.returncode != 0:
                 raise RuntimeError("kicad-cli 导出 Gerber 失败：" + (r.stderr or r.stdout).strip()[-400:])
@@ -241,13 +287,25 @@ class Bridge:
         if fn is None:
             return 400, "application/json", json.dumps({"error": f"不认识的操作：{op}"}, ensure_ascii=False).encode()
         try:
-            return fn(call.get("args") or {})
+            if op in ("model3d", "gerber"):
+                return fn(call.get("args") or {})  # 自己只在读板子时拿锁
+            with self.lock:
+                return fn(call.get("args") or {})
         except Exception as e:  # noqa: BLE001
             log("op failed", op, traceback.format_exc())
             msg = str(e) or e.__class__.__name__
             if "connect" in msg.lower() or "timed out" in msg.lower():
                 msg = f"KiCad 没响应（{msg}）"
             return 500, "application/json", json.dumps({"error": msg}, ensure_ascii=False).encode()
+
+    def run_call(self, call: dict) -> None:
+        t = time.time()
+        status, ctype, out = self.handle(call)
+        log("op", call.get("op"), "->", status, len(out), "bytes", f"{time.time() - t:.1f}s")
+        try:
+            http("POST", f"/api/kicad/reply?token={self.token}&id={call['id']}&status={status}", out, ctype, timeout=60)
+        except OSError as e:
+            log("reply failed", e)
 
     def hello(self) -> bool:
         info = {"bridge": VERSION, "kicad": self.kicad_version, "pid": os.getpid()}
@@ -288,17 +346,13 @@ class Bridge:
                 time.sleep(2)
                 continue
             for call in json.loads(body):
-                status, ctype, out = self.handle(call)
-                log("op", call.get("op"), "->", status, len(out), "bytes")
-                try:
-                    http("POST", f"/api/kicad/reply?token={self.token}&id={call['id']}&status={status}", out, ctype, timeout=60)
-                except OSError as e:
-                    log("reply failed", e)
+                threading.Thread(target=self.run_call, args=(call,), daemon=True).start()
             # KiCad 关掉了就退出（每 30 秒确认一次）
             if time.time() - last_ping > 30:
                 last_ping = time.time()
                 try:
-                    self.kicad.ping()
+                    with self.lock:
+                        self.kicad.ping()
                 except Exception as e:  # noqa: BLE001
                     log("KiCad gone, exiting", e)
                     return

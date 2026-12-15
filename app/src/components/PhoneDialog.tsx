@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'preact/hooks';
 import { renderSVG } from 'uqr';
+import { hostKind } from '../lib/host';
 import { HELPER_DOWNLOAD_URL, helperSupported, lanStatus, phoneUrl, type LanInfo } from '../lib/lan';
 import { canSaveHelper, saveHelperInstaller } from '../lib/saveFile';
 import { Icon } from './Icon';
@@ -119,8 +120,16 @@ export function PhoneDialog({ info, received, tasks, onRetry, onClose }: Props) 
           <div class="phone-setup">
             <p>
               手机连电脑要用到 <b>BagScan 助手</b>
-              ：插件在嘉立创里不能直接接收手机的连接，需要这个小程序帮忙。
-              <b>只需要装一次</b>，以后打开插件时它会自动在后台启动，关掉嘉立创后自动退出，不用管它。
+              {hostKind() === 'jlceda' ? (
+                <>
+                  ：插件在嘉立创里不能直接接收手机的连接，需要这个小程序帮忙。
+                  <b>只需要装一次</b>，以后打开插件时它会自动在后台启动，关掉嘉立创后自动退出，不用管它。
+                </>
+              ) : (
+                <>
+                  ：浏览器里的网页不能直接接收手机的连接，需要这个小程序帮忙。<b>只需要装一次</b>。
+                </>
+              )}
             </p>
             <ol>
               <li>

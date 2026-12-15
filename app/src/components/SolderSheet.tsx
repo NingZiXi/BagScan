@@ -280,7 +280,7 @@ export function SolderSheet({ k, shot, manual, onClose }: { k: string; shot?: Fi
             <Icon name="alert" size={20} />
             <div>
               <b>电脑上还没导入板子</b>
-              <div class="ts-note">在电脑 BagScan 首页的第 1 步导入要焊的板子（嘉立创里点“读取当前打开的 PCB”）。</div>
+              <div class="ts-note">在电脑 BagScan 首页的第 1 步导入要焊的板子（嘉立创、KiCad 里点“读取当前打开的 PCB”）。</div>
             </div>
           </div>
         ) : typing ? (

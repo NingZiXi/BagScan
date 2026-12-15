@@ -51,8 +51,8 @@ export function helperOutdated(info: LanInfo | null | undefined): string | null 
 /** BagScan 助手目前只有 Windows 版（安装、防火墙放行都是 Windows 的做法）；macOS / Linux 上的嘉立创用不了手机功能 */
 export const helperSupported = () => typeof navigator !== 'object' || /Windows/i.test(navigator.userAgent);
 
-/** BagScan 助手安装包的下载页（发布后填上；空时只提示文件名） */
-export const HELPER_DOWNLOAD_URL = '';
+/** BagScan 助手安装程序：最新发布里的附件（嘉立创里不用它，直接从插件包保存；KiCad 和网页版用这个） */
+export const HELPER_DOWNLOAD_URL = 'https://github.com/NingZiXi/BagScan/releases/latest/download/BagScanHelper.exe';
 
 export interface InboxItem {
   seq: number;

@@ -135,6 +135,8 @@ const kicadHost: Host = {
     await kicadCall('select', { uids }, { timeout: 6000 }).catch(() => undefined);
   },
   gerberZip: () => kicadCall<ArrayBuffer>('gerber', {}, { binary: true, timeout: 60000 }),
+  // kicad-cli 导出 GLB，插件转成 OBJ（大板要几十秒）
+  model3dZip: () => kicadCall<ArrayBuffer>('model3d', {}, { binary: true, timeout: 300000 }),
 };
 
 // ---------------- 当前用哪个 ----------------

@@ -22,6 +22,7 @@ import { WorkPage } from './components/WorkPage';
 import { ScanPage, type ScanEntry } from './components/ScanPage';
 import { bagFromInput, lookupBag, type LookupResult } from './lib/lookup';
 import { refKey } from './lib/kicadPcb';
+import { hostKind } from './lib/host';
 import { rotation } from './lib/geometry';
 import { autoTurns, dropUnread, isUnreadBox, newPhotoId, pruneUnread, replacePhotos, warp } from './lib/photoOps';
 import { bagFromQrText, looksGarbled, mergeBags, newManualBag, scanPhoto, scanRegion } from './lib/scanner';
@@ -256,7 +257,8 @@ export function App() {
   };
   // 上次连过手机 / 装过助手：插件打开时悄悄重连，助手没在运行就在后台拉起它（不弹窗）
   useEffect(() => {
-    if (localStorage.getItem('bagscan.lan') || helperSeen()) ensureHelper().then((info) => info && setLan(info));
+    // KiCad 的页面就是助手提供的，助手一定在，直接连上
+    if (localStorage.getItem('bagscan.lan') || helperSeen() || hostKind() === 'kicad') ensureHelper().then((info) => info && setLan(info));
   }, []);
   /** 已经开始处理的最后一条（按助手口令区分）：重连时会起新的收件循环，旧循环手上那批不能再处理一遍 */
   const lanDone = useRef({ key: '', seq: 0 });

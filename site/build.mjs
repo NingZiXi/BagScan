@@ -33,6 +33,7 @@ if (rel) {
   const date = (rel.published_at || '').slice(0, 10);
   const eext = rel.assets.find((a) => a.name.endsWith('.eext'));
   const exe = rel.assets.find((a) => a.name.endsWith('.exe'));
+  const kicad = rel.assets.find((a) => /^bagscan-kicad_v.*\.zip$/.test(a.name));
   html = html.replaceAll('<span class="ver" data-version></span>', `<span class="ver" data-version>${ver}</span>`);
   if (eext) {
     html = html.replace(/(data-eext href=")[^"]*/g, `$1${eext.browser_download_url}`);
@@ -41,6 +42,10 @@ if (rel) {
   if (exe) {
     html = html.replace(/(data-helper href=")[^"]*/, `$1${exe.browser_download_url}`);
     html = html.replace(/(data-helper-meta>)[^<]*/, `$1Windows · ${mb(exe.size)} · 用手机时需要`);
+  }
+  if (kicad) {
+    html = html.replace(/(data-kicad href=")[^"]*/, `$1${kicad.browser_download_url}`);
+    html = html.replace(/(data-kicad-meta>)[^<]*/, `$1${ver} · KiCad 10 · Windows`);
   }
   console.log(`最新版本 ${ver}`);
 } else {
