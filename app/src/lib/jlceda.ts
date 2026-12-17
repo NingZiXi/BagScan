@@ -164,7 +164,7 @@ export function jlcedaToBoard(raw: RawBoard): Board {
     format: 'bagscan.board',
     version: 1,
     name: raw.name,
-    source: { tool: 'jlceda', toolVersion: raw.toolVersion, exportedAt: new Date().toISOString() },
+    source: { tool: 'jlceda', toolVersion: raw.toolVersion, exportedAt: new Date().toISOString(), origin: [r3(minX * MIL), r3(maxY * MIL)] },
     size,
     outline: outline.length ? outline : undefined,
     components,

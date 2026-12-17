@@ -105,7 +105,6 @@
   "JSON 不是 BagScan 板子格式（format 应为 bagscan.board）": "The JSON isn't in BagScan board format (format should be bagscan.board).",
   "更新板图": "Update board image",
   "生成真实板图": "Generate board image",
-  "导入 Gerber 板图": "Import Gerber board image",
   "正在渲染板图…": "Rendering board image…",
   "这里有标签但二维码没读出来，点击补录；认错了的可以在补录里删掉这个框": "There's a label here but its QR code wasn't read. Click to add it by hand; if this box is wrong, you can delete it there.",
   "未读出": "Not read",

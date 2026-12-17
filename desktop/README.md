@@ -14,7 +14,7 @@ Windows 10 / 11：从 [GitHub Releases](https://github.com/NingZiXi/BagScan/rele
 
 ## 导入板子
 
-在 EDA 里导出下单打样、贴片用的生产文件，一起拖进窗口（或点“选文件夹”选导出目录，也可以是压缩包）：
+在 EDA 里导出下单打样、贴片用的生产文件，一起拖进窗口（整个导出文件夹、压缩包都行），或点“导入板子文件”把它们一起选上。不知道怎么导出的，首页点“这三样怎么导出？”看各 EDA 的菜单路径：
 
 | 文件 | 作用 | 必需 |
 | --- | --- | --- |
@@ -25,7 +25,7 @@ Windows 10 / 11：从 [GitHub Releases](https://github.com/NingZiXi/BagScan/rele
 - 表格支持 CSV、TSV、空格分隔的文本（KiCad .pos、Eagle .mnt / .mnb）和 Excel .xlsx；UTF-8、UTF-16、GBK 都能读。
 - 坐标单位（mm、mil、inch）、Y 轴方向、原点都会按 Gerber 焊盘自动校准；没有 Gerber 时按坐标文件原样画，没有真实板图。
 - 认不出哪列是位号、X、Y 时，会弹出表格让你选一次。
-- 从文件夹导入后，BagScan 会盯着这个文件夹：在 EDA 里重新导出，窗口里会提示“有更新”，点一下重新导入，焊接进度保留。
+- 从文件夹导入后（拖进整个文件夹，或选文件时把文件夹里的文件全选上），BagScan 会盯着这个文件夹：在 EDA 里重新导出，窗口里会提示“有更新”，点一下重新导入，焊接进度保留。
 
 ## 开发
 
@@ -40,7 +40,7 @@ pnpm build      # 发布版 + NSIS 安装程序：target/release/bundle/nsis/
 | 目录 | 说明 |
 | --- | --- |
 | `relay/` | 手机中转（axum）：接口和 BagScan 助手（`helper/relay.go`）一样，见 [docs/phone-protocol.md](../docs/phone-protocol.md)。`cargo run -p bagscan-relay -- --port 5294 --dir <网页目录>` 可以单独跑 |
-| `src-tauri/` | 桌面程序：起中转（5191 端口，被占用时往后找），保存文件、选文件夹、读文件夹、看文件夹有没有变 |
+| `src-tauri/` | 桌面程序：起中转（5191 端口，被占用时往后找），保存文件、选文件、读文件夹、看文件夹有没有变 |
 | `src-tauri/windows/hooks.nsh` | 安装 / 卸载时加 / 删防火墙规则 |
 
 窗口里的网页就是 `app/`（`pnpm --dir ../app build:desktop` 构建到 `app/dist-desktop`，含文字识别模型），通过 `app/src/lib/desktop.ts` 调本机功能。

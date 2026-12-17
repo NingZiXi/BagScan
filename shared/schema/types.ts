@@ -94,6 +94,8 @@ export interface Board {
     exportedAt?: string;
     /** 生产文件导入（csv）：用到了哪几样文件，首页据此显示还缺什么 */
     files?: { gerber: number; gerberFrom?: string[]; cpl: string[]; bom: string[] };
+    /** 嘉立创：板子坐标 (0,0) 在 EDA 里的位置（mm，Y 向上）。生成板图时用它把 Gerber 和器件对齐、核对板框 */
+    origin?: [number, number];
   };
   size?: { w: number; h: number };
   outline?: [number, number][][];

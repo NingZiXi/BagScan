@@ -41,7 +41,7 @@ const SKIP = /drilldrawing|document|flyingprobe|\.(gdd|gdl|json|pdf|csv|xlsx?|md
 export const looksLikeGerber = (text: string) => /%FS[LT]?[AI]|%MO(MM|IN)|^G04|^M48/m.test(text.slice(0, 4000));
 
 /** zip（Gerber + 钻孔）→ 板图 */
-export async function artFromGerberZip(zip: ArrayBuffer | Uint8Array, opts: { board?: string; source?: string } = {}): Promise<BoardArt> {
+export async function artFromGerberZip(zip: ArrayBuffer | Uint8Array, opts: { board?: string; source?: string; withGeometry?: boolean } = {}): Promise<BoardArt & { geometry?: GerberGeometry }> {
   const entries = unzipSync(zip instanceof Uint8Array ? zip : new Uint8Array(zip));
   const files = Object.entries(entries)
     .filter(([name, data]) => data.length && !name.endsWith('/') && !SKIP.test(name))
@@ -77,7 +77,7 @@ export async function artFromGerberFiles(files: File[], opts: { board?: string; 
   for (const l of readResult.layers as { filename?: string; type: string | null; side: string | null }[]) {
     const n = l.filename ?? '';
     if (l.type && l.type !== 'drawing' && (/(^|[-_.\s])(fab|courtyard|crtyd|adhesive|adhes|assembly|user|eco\d|comments?|cmts|drawings?|dwgs|margin)([-_.\s]|$)/i.test(n) || /drill.?drawing|\.gdd$|\.gdl$/i.test(n)))
-      (l.type = 'drawing'), (l.side = null);
+      ((l.type = 'drawing'), (l.side = null));
   }
   const types = new Set(readResult.layers.map((l) => l.type));
   if (!types.has('outline') && !types.has('copper')) throw new Error(t('没认出板框或铜层，确认是 Gerber 文件'));
@@ -133,14 +133,16 @@ function shapeBox(s: Shape): Box | null {
     case 'outline':
       return ptsBox((s.segments ?? []).flatMap(segPoints));
     case 'layeredShape': {
-      const boxes = (s.shapes ?? []).filter((x) => !x.erase).map(shapeBox).filter((b): b is Box => !!b);
+      const boxes = (s.shapes ?? [])
+        .filter((x) => !x.erase)
+        .map(shapeBox)
+        .filter((b): b is Box => !!b);
       return boxes.length ? [Math.min(...boxes.map((b) => b[0])), Math.min(...boxes.map((b) => b[1])), Math.max(...boxes.map((b) => b[2])), Math.max(...boxes.map((b) => b[3]))] : null;
     }
   }
   return null;
 }
-const ptsBox = (pts: number[][]): Box | null =>
-  pts.length ? [Math.min(...pts.map((p) => p[0])), Math.min(...pts.map((p) => p[1])), Math.max(...pts.map((p) => p[0])), Math.max(...pts.map((p) => p[1]))] : null;
+const ptsBox = (pts: number[][]): Box | null => (pts.length ? [Math.min(...pts.map((p) => p[0])), Math.min(...pts.map((p) => p[1])), Math.max(...pts.map((p) => p[0])), Math.max(...pts.map((p) => p[1]))] : null);
 
 function gerberGeometry(layers: { id: string; type: string | null; side: string | null }[], trees: Record<string, ImageTree>, viewBox: [number, number, number, number]): GerberGeometry {
   const padsOf = (side: 'top' | 'bottom'): GerberPad[] => {

@@ -11,6 +11,7 @@ import { boardKey, sameBoard, switchSession } from '../lib/boardSwitch';
 import { loadBoardProgress, saveBoardProgress } from '../lib/store';
 import { t } from '../lib/i18n';
 import { toast } from './Dialogs';
+import { fitBoardToArt } from '../lib/artFit';
 import { desktopFolderStamp, desktopListPaths, desktopPickFiles, desktopReadFolder, desktopReadPaths, inDesktop, onDesktopDrop } from '../lib/desktop';
 
 /** 桌面版：上次导入生产文件的文件夹和它当时的指纹 */
@@ -121,13 +122,19 @@ export function useBoardImport({ board, art, session, onBoard, onArt, onSession,
     }
   };
 
-  const makeEdaArt = async (name = board?.name) => {
+  /** b = 刚读到的板子（读取后马上生成时 board 状态还没更新），默认当前板子 */
+  const makeEdaArt = async (b = board) => {
     if (!host) return;
+    const name = b?.name;
     // 同一块板的旧 3D 先留着，新板面出来时器件不会闪掉
     const oldModel = art?.board === name ? art?.model : undefined;
     let flat: BoardArt | null = null;
     await runArt(t('正在导出 Gerber 生成板图…'), async () => {
-      flat = { ...(await artFromGerberZip(await host.gerberZip(), { board: name, source: host.kind })), model: oldModel };
+      const { geometry, ...a } = await artFromGerberZip(await host.gerberZip(), { board: name, source: host.kind, withGeometry: true });
+      // 读到的板框和 Gerber 板框对不上（板框层上有别的线、板框不是折线等）：按 Gerber 改正板子，板图才和器件对得上
+      const fixed = b && fitBoardToArt(b, { viewBox: a.viewBox, geometry });
+      if (fixed) onBoard(fixed);
+      flat = { ...a, model: oldModel };
       return flat;
     });
     if (!flat || !host.model3dZip) return;
@@ -145,7 +152,7 @@ export function useBoardImport({ board, art, session, onBoard, onArt, onSession,
     try {
       const b = await host.readBoard();
       await applyBoard(b);
-      void makeEdaArt(b.name);
+      void makeEdaArt(b);
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     } finally {

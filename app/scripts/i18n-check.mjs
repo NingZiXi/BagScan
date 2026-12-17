@@ -83,7 +83,8 @@ for (const f of files) {
     const inT = (at) => covered.some(([a, b]) => at >= a && at < b);
     for (const re of [STR, JSX_TEXT]) {
       for (const m of code.matchAll(re)) {
-        if (inT(m.index)) continue;
+        // 两个 JSX 属性的引号之间夹着 {t(...)}（如 <Icon name="x" /> {t('全部')} <span class="n">）会被当成一个字符串，跳过
+        if (inT(m.index) || m[0].includes('{t(')) continue;
         raw++;
         console.log(`${rel}:${i + 1}  没包 t()  ${m[0].trim().slice(0, 60)}`);
       }
