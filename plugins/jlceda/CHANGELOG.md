@@ -1,5 +1,7 @@
 # 更新记录
 
+## 未发布
+
 ## 1.0.6
 
 - 新增桌面版（Windows）：给用其他 EDA（Altium、PADS、Eagle、立创EDA 标准版等）的人，不用装插件。在 GitHub Releases 下载 `BagScan-Desktop-Setup.exe` 安装，手机照样能连，不用另装助手。
