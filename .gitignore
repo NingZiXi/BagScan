@@ -10,3 +10,7 @@ dist/
 plugins/jlceda/helper/BagScanHelper.exe
 *.eext
 _site/
+# 桌面版：Rust 构建目录、Tauri 生成的 schema、桌面版网页构建
+desktop/target/
+desktop/src-tauri/gen/
+app/dist-desktop/

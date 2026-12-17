@@ -1,5 +1,6 @@
-// 保存文件：嘉立创面板里用 EDA 的保存接口（iframe 里 <a download> 常常没反应），网页里用 <a download>
+// 保存文件：嘉立创面板里用 EDA 的保存接口（iframe 里 <a download> 常常没反应），桌面版弹系统“另存为”，网页里用 <a download>
 import { t } from './i18n';
+import { desktopSave, inDesktop } from './desktop';
 import { inEda } from './jlceda';
 
 declare const eda: any; // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -7,6 +8,10 @@ declare const eda: any; // eslint-disable-line @typescript-eslint/no-explicit-an
 export async function saveBlob(blob: Blob, name: string): Promise<void> {
   if (inEda()) {
     await eda.sys_FileSystem.saveFile(new File([blob], name, { type: blob.type }), name);
+    return;
+  }
+  if (inDesktop()) {
+    await desktopSave(blob, name);
     return;
   }
   const a = document.createElement('a');

@@ -54,12 +54,12 @@ export function askText(o: TextOpts): Promise<string | null> {
   });
 }
 
-/** 右下角的提示条，几秒后自动消失（出错的留久一点） */
-export function toast(text: ComponentChildren, tone: ToastTone = 'info') {
+/** 右下角的提示条，几秒后自动消失（出错的留久一点；ms 指定停留多久） */
+export function toast(text: ComponentChildren, tone: ToastTone = 'info', ms?: number) {
   const id = ++seq;
   toasts = [...toasts, { id, text, tone }].slice(-3);
   emit();
-  setTimeout(() => dismiss(id), tone === 'err' ? 8000 : 4500);
+  setTimeout(() => dismiss(id), ms ?? (tone === 'err' ? 8000 : 4500));
 }
 
 function dismiss(id: number) {

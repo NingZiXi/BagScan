@@ -1,3 +1,7 @@
+import { inDesktop } from './lib/desktop';
+import { checkUpdate, getUpdateVersion, useUpdate } from './lib/update';
+import { loadPrefs } from './lib/prefs';
+import { titleBarDrag, WinControls } from './components/WinControls';
 import { sameBoard } from './lib/boardSwitch';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import type { Bag, Board, Box, Inventory, Match, Photo, Session } from '@schema/types';
@@ -6,6 +10,7 @@ import { BagEditor } from './components/BagEditor';
 import { BoardPage } from './components/BoardPage';
 import { HomePage } from './components/HomePage';
 import { useBoardImport } from './components/useBoardImport';
+import { warmBoardArt } from './components/BoardView';
 import { ShootAnim } from './components/ModeAnim';
 import { bagSpec, matchBoard } from './lib/match';
 import { deferSkipped, solderGroups } from './lib/solder';
@@ -67,7 +72,8 @@ import {
 import { planStitch, suggestStitch } from './lib/stitch';
 import { saveBlob } from './lib/saveFile';
 import { buildBackup, describeBackup, parseBackup } from './lib/backup';
-import { LangSwitch } from './components/LangSwitch';
+import { SettingsDialog } from './components/SettingsDialog';
+import { useSlideMark } from './components/useSlideMark';
 import { errText, getLang, t } from './lib/i18n';
 import {
   allEntries,
@@ -167,6 +173,8 @@ export function App() {
   const invRef = useRef<Inventory | null>(null);
   /** 真实板图（Gerber 渲染），没有就用简图 */
   const [art, setArtState] = useState<BoardArt | null>(null);
+  // 板图一到手就在空闲时准备好位图：之后切到扫码焊接 / 照片找料，板图组件直接拿现成的
+  useEffect(() => warmBoardArt(art), [art]);
   const setBoard = (b: Board, a?: BoardArt | null) => {
     setBoardState(b);
     saveBoard(b);
@@ -188,7 +196,7 @@ export function App() {
     setSessionState(next);
     saveSession(next);
   };
-  const bi = useBoardImport({ board, art, session, onBoard: setBoard, onArt: setArt, onSession: setSession });
+  const bi = useBoardImport({ board, art, session, onBoard: setBoard, onArt: setArt, onSession: setSession, onDropped: () => setTab('home') });
 
   // ---- 扫码焊接：扫码枪 / 手输 / 手机拍标签 → 板子上标出位号 ----
   const [scans, setScans] = useState<ScanEntry[]>([]);
@@ -242,6 +250,30 @@ export function App() {
   /** undefined = 正在找 / 没开；null = 没找到局域网助手 */
   const [lan, setLan] = useState<LanInfo | null | undefined>(undefined);
   const [lanOpen, setLanOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [settingsPane, setSettingsPane] = useState<'general' | 'about'>('general');
+  // 桌面版：启动后过一会儿检查更新（只检查，不下载）；有新版在右下角提示，点开是设置 → 关于
+  const upd = useUpdate();
+  const appUpdate = upd.status === 'available' || upd.status === 'downloading' || upd.status === 'installing' ? upd.version : undefined;
+  useEffect(() => {
+    if (!inDesktop() || !loadPrefs().autoUpdate) return;
+    const timer = setTimeout(async () => {
+      if (!(await checkUpdate(true))) return;
+      const open = () => {
+        setSettingsPane('about');
+        setSettingsOpen(true);
+      };
+      toast(
+        <button class="toast-link" onClick={open}>
+          <b>{t('发现新版本 v{v}', { v: getUpdateVersion() })}</b>
+          <span>{t('点击这里查看更新内容并安装。')}</span>
+        </button>,
+        'info',
+        8000,
+      );
+    }, 3000);
+    return () => clearTimeout(timer);
+  }, []);
   const [lanGot, setLanGot] = useState(0);
   const [lanTaskN, setLanTaskN] = useState(0);
   /** 手机最近 15 秒内来过（手机页面每 2.5 秒问一次） */
@@ -267,7 +299,7 @@ export function App() {
   // 上次连过手机 / 装过助手：插件打开时悄悄重连，助手没在运行就在后台拉起它（不弹窗）
   useEffect(() => {
     // KiCad 的页面就是助手提供的，助手一定在，直接连上
-    if (localStorage.getItem('bagscan.lan') || helperSeen() || hostKind() === 'kicad') ensureHelper().then((info) => info && setLan(info));
+    if (localStorage.getItem('bagscan.lan') || helperSeen() || hostKind() === 'kicad' || inDesktop()) ensureHelper().then((info) => info && setLan(info));
   }, []);
   /** 已经开始处理的最后一条（按助手口令区分）：重连时会起新的收件循环，旧循环手上那批不能再处理一遍 */
   const lanDone = useRef({ key: '', seq: 0 });
@@ -516,7 +548,7 @@ export function App() {
           key: g.key,
           bag: b?.id,
           status: g.status,
-          title: b ? [spec && formatValue(spec), spec?.package].filter(Boolean).join(' · ') || b.mpn || b.lcsc || t('料袋') : g.title ?? '',
+          title: b ? [spec && formatValue(spec), spec?.package].filter(Boolean).join(' · ') || b.mpn || b.lcsc || t('料袋') : (g.title ?? ''),
           lcsc: b ? b.lcsc : g.part,
           qty: b?.qty,
           ...where(b),
@@ -638,10 +670,7 @@ export function App() {
     let added = 0;
     let failed = 0;
     for (const [k, p] of panos.entries()) {
-      const label =
-        panos.length > 1
-          ? t('补扫全景 {i}/{total}，找原照片边缘漏掉的料袋', { i: k + 1, total: panos.length })
-          : t('补扫全景，找原照片边缘漏掉的料袋');
+      const label = panos.length > 1 ? t('补扫全景 {i}/{total}，找原照片边缘漏掉的料袋', { i: k + 1, total: panos.length }) : t('补扫全景，找原照片边缘漏掉的料袋');
       setPhotoOp(label);
       try {
         const res = await scanPhoto(p.id, p.blob, (d, total) => setPhotoOp(`${label} ${Math.round((d / total) * 100)}%`));
@@ -812,8 +841,7 @@ export function App() {
 
   const photo = inv.photos.find((p) => p.id === current) ?? null;
   /** 表单里有没保存的修改时先问一句；返回 true 表示可以继续（放弃修改） */
-  const discardOk = async () =>
-    !editing || !edDirty.current || (await ask({ title: t('放弃没保存的修改？'), body: t('补录表单里填的内容还没保存，切走就没了。'), ok: t('放弃修改'), danger: true }));
+  const discardOk = async () => !editing || !edDirty.current || (await ask({ title: t('放弃没保存的修改？'), body: t('补录表单里填的内容还没保存，切走就没了。'), ok: t('放弃修改'), danger: true }));
   const select = async (b: Bag) => {
     if (editing && editing.bag.id !== b.id && !(await discardOk())) return;
     setCurrent(b.photo);
@@ -919,13 +947,7 @@ export function App() {
     const withLcsc = board?.components.filter((c) => c.lcsc).length ?? 0;
     const inBom = board?.components.some((c) => c.lcsc === r.value);
     const notInBom = !!board && !inBom && withLcsc >= board.components.length * 0.8;
-    const bomNote = !board
-      ? ''
-      : inBom
-        ? t('在板子 BOM 里')
-        : notInBom
-          ? t('不在板子 BOM 里')
-          : t('板子 BOM 只有 {n}/{total} 个器件填了 C 编号，没法核对', { n: withLcsc, total: board.components.length });
+    const bomNote = !board ? '' : inBom ? t('在板子 BOM 里') : notInBom ? t('不在板子 BOM 里') : t('板子 BOM 只有 {n}/{total} 个器件填了 C 编号，没法核对', { n: withLcsc, total: board.components.length });
     const notes = [bomNote, dup ? t('库里已有一袋 {part}，确认不是同一袋', { part: `${r.value}${dup.mpn ? ` ${dup.mpn}` : ''}` }) : ''].filter(Boolean);
     openEditor({ ...draft, lcsc: r.value }, isNew, {
       text: notes.length
@@ -1273,7 +1295,7 @@ export function App() {
     if (selected && ids.has(selected)) setSelected(null);
     if (editing && ids.has(editing.bag.id)) closeEditor();
     // 正在看的那张还在就接着看，删掉了换成剩下的第一张
-    setCurrent((c) => (c && !gone.has(c) ? c : rest[0]?.id ?? null));
+    setCurrent((c) => (c && !gone.has(c) ? c : (rest[0]?.id ?? null)));
     const text =
       phs.length > 1
         ? ids.size
@@ -1294,10 +1316,11 @@ export function App() {
         const ok = o.items.filter((x) => !x.bag || cur?.bags.some((b) => b.id === x.bag));
         const refs = new Set(ok.flatMap((x) => x.refs));
         const add: Match[] = ok.flatMap((x) =>
-          x.refs.map((ref): Match =>
-            x.bag
-              ? { ref, bag: x.bag, method: 'manual', confirmed: true, substitute: !!x.substitute, note: x.note ?? '手机上指定' } // i18n-ignore：存进 session 的数据（手机发来的也是这句）
-              : { ref, bag: '', method: 'manual', note: '手机上标记缺料' }, // i18n-ignore：存进 session 的数据
+          x.refs.map(
+            (ref): Match =>
+              x.bag
+                ? { ref, bag: x.bag, method: 'manual', confirmed: true, substitute: !!x.substitute, note: x.note ?? '手机上指定' } // i18n-ignore：存进 session 的数据（手机发来的也是这句）
+                : { ref, bag: '', method: 'manual', note: '手机上标记缺料' }, // i18n-ignore：存进 session 的数据
           ),
         );
         setSession((cur) => ({ ...cur, matches: [...cur.matches.filter((m) => !refs.has(m.ref)), ...add] }));
@@ -1367,22 +1390,35 @@ export function App() {
     setTab('inventory');
   };
 
+  /** 桌面版：无边框窗口，顶栏兼当标题栏（拖动窗口、右上角窗口按钮） */
+  const desk = inDesktop();
+
+  const topRef = useRef<HTMLElement>(null);
+  const subRef = useRef<HTMLElement>(null);
+  useSlideMark(topRef, tab);
+  useSlideMark(subRef, `${tab}|${PHOTO_TABS.includes(tab)}|${inv.bags.length}|${matchStat.review}|${getLang()}`);
+
   return (
     <div class="shell">
-      <nav class="topbar">
+      <nav class="topbar" ref={topRef} onMouseDown={desk ? titleBarDrag : undefined}>
+        <i class="slide-mark" aria-hidden="true" />
         <button class="logo" onClick={() => setTab('home')} title={t('回到首页')}>
           <Logo size={26} /> <span class="word">BagScan</span>
         </button>
-        <button class={`board-chip${tab === 'home' ? ' is-active' : ''}${board ? '' : ' is-empty'}`} onClick={() => setTab('home')} title={board ? t('这块板子（点开可重新读取、换板子、更新板图）') : t('先导入要焊的板子')}>
+        <button
+          class={`board-chip${tab === 'home' ? ' is-active' : ''}${board ? '' : ' is-empty'}`}
+          onClick={() => setTab('home')}
+          title={board ? t('这块板子（点开可重新读取、换板子、更新板图）') : t('先导入要焊的板子')}
+        >
           {bi.artBusy ? <Icon name="refresh" size={15} class="spin" /> : <Icon name="board" size={15} />}
-          <span class="nm">{board ? board.name ?? t('未命名板子') : t('导入板子')}</span>
+          <span class="nm">{board ? (board.name ?? t('未命名板子')) : t('导入板子')}</span>
         </button>
         <span class="tab-sep" />
-        <button class={`tab${tab === 'scan' ? ' is-active' : ''}`} onClick={() => setTab('scan')} title={t('从料盒随手拿一袋扫标签，板子上标出它焊在哪')}>
+        <button data-mark class={`tab${tab === 'scan' ? ' is-active' : ''}`} onClick={() => setTab('scan')} title={t('从料盒随手拿一袋扫标签，板子上标出它焊在哪')}>
           <Icon name="scan" size={16} />
           {t('扫码焊接')}
         </button>
-        <button class={`tab${PHOTO_TABS.includes(tab) ? ' is-active' : ''}`} onClick={() => setTab(lastPhotoTab.current)} title={t('料袋摊在桌上拍照，焊哪个位号，照片上圈出要拿的那袋')}>
+        <button data-mark class={`tab${PHOTO_TABS.includes(tab) ? ' is-active' : ''}`} onClick={() => setTab(lastPhotoTab.current)} title={t('料袋摊在桌上拍照，焊哪个位号，照片上圈出要拿的那袋')}>
           <Icon name="photo" size={16} />
           {t('照片找料')}
         </button>
@@ -1395,7 +1431,18 @@ export function App() {
               </i>
             </span>
           )}
-          <LangSwitch />
+          <button
+            class="ghost icon-btn set-btn"
+            onClick={() => {
+              setSettingsPane(appUpdate ? 'about' : 'general');
+              setSettingsOpen(true);
+            }}
+            title={appUpdate ? t('发现新版本 v{v}，在设置 → 关于里更新', { v: appUpdate }) : t('设置：主题、语言、检查更新，关于和开源信息')}
+            aria-label={t('设置')}
+          >
+            <Icon name="settings" size={18} />
+            {appUpdate && <i class="set-dot" />}
+          </button>
           <button
             class={`phone-btn${phoneOn ? ' is-on' : ''}`}
             onClick={() => {
@@ -1411,31 +1458,29 @@ export function App() {
             </span>
             {phoneOn && <i class="dot" />}
           </button>
+          {desk && <WinControls />}
         </span>
       </nav>
       <div class="bars">
         {PHOTO_TABS.includes(tab) && (
-          <nav class="subnav">
-            <button class={tab === 'inventory' ? 'is-active' : ''} onClick={() => setTab('inventory')}>
+          <nav class="subnav" ref={subRef}>
+            <i class="slide-mark" aria-hidden="true" />
+            <button data-mark class={tab === 'inventory' ? 'is-active' : ''} onClick={() => setTab('inventory')}>
               <Step n={1} done={inv.bags.length > 0} />
               {t('拍照建库')} {inv.bags.length > 0 && <span class="n">{t('{n} 袋', { n: inv.bags.length })}</span>}
             </button>
             <Icon name="next" size={14} class="sn-arrow" />
-            <button class={tab === 'board' ? 'is-active' : ''} onClick={() => setTab('board')}>
+            <button data-mark class={tab === 'board' ? 'is-active' : ''} onClick={() => setTab('board')}>
               <Step n={2} done={!!board && inv.bags.length > 0 && !matchStat.review} />
               {t('核对匹配')} {matchStat.review > 0 && <span class="n is-warn">{t('{n} 待确认', { n: matchStat.review })}</span>}
             </button>
             <Icon name="next" size={14} class="sn-arrow" />
-            <button class={tab === 'work' ? 'is-active' : ''} onClick={() => setTab('work')} disabled={!board} title={board ? t('照片和板子并排：照着照片取料、照着板子焊接') : t('先导入板子')}>
+            <button data-mark class={tab === 'work' ? 'is-active' : ''} onClick={() => setTab('work')} disabled={!board} title={board ? t('照片和板子并排：照着照片取料、照着板子焊接') : t('先导入板子')}>
               <Step n={3} />
               {t('取料焊接')}
             </button>
             <span class="sn-hint">
-              {tab === 'inventory'
-                ? t('把这单的料袋摊在桌上拍照，电脑自动读标签建库')
-                : tab === 'board'
-                  ? t('料袋自动对上位号，只看待确认和缺料')
-                  : t('左边照片圈出要拿的袋，右边板子标出焊在哪')}
+              {tab === 'inventory' ? t('把这单的料袋摊在桌上拍照，电脑自动读标签建库') : tab === 'board' ? t('料袋自动对上位号，只看待确认和缺料') : t('左边照片圈出要拿的袋，右边板子标出焊在哪')}
             </span>
           </nav>
         )}
@@ -1464,14 +1509,21 @@ export function App() {
           </div>
         )}
       </div>
+      {settingsOpen && <SettingsDialog pane={settingsPane} onClose={() => setSettingsOpen(false)} />}
       {lanOpen && <PhoneDialog info={lan} received={lanGot} tasks={lanTaskN} onRetry={connectLan} onClose={() => setLanOpen(false)} />}
       {bi.inputs}
       {/* 恢复备份的文件框放在最外层：首页和拍照建库页都要用 */}
-      <input ref={restoreInput} type="file" accept=".zip" hidden onChange={(e) => {
-        const f = (e.target as HTMLInputElement).files?.[0];
-        (e.target as HTMLInputElement).value = '';
-        if (f) void restoreFrom(f);
-      }} />
+      <input
+        ref={restoreInput}
+        type="file"
+        accept=".zip"
+        hidden
+        onChange={(e) => {
+          const f = (e.target as HTMLInputElement).files?.[0];
+          (e.target as HTMLInputElement).value = '';
+          if (f) void restoreFrom(f);
+        }}
+      />
       {tab === 'home' ? (
         <HomePage
           board={board}
@@ -1491,17 +1543,7 @@ export function App() {
           onRestore={() => restoreInput.current?.click()}
         />
       ) : tab === 'board' ? (
-        <BoardPage
-          inv={inv}
-          board={board}
-          art={art}
-          session={session}
-          onSession={setSession}
-          onLocate={locate}
-          onGoWork={() => setTab('work')}
-          onGoInventory={() => setTab('inventory')}
-          bi={bi}
-        />
+        <BoardPage inv={inv} board={board} art={art} session={session} onSession={setSession} onLocate={locate} onGoWork={() => setTab('work')} onGoInventory={() => setTab('inventory')} bi={bi} />
       ) : tab === 'scan' ? (
         <ScanPage
           board={board}
@@ -1542,389 +1584,400 @@ export function App() {
           phoneOn={phoneOn}
         />
       ) : (
-    <div class="app">
-      <aside class="side">
-        <header class="side-head">
-          <div class="side-title">
-            <h2>{t('料袋库')}</h2>
-            <span class="meta">
-              {t('{n} 袋', { n: inv.bags.length })} ·{' '}
-              {inv.photos.length ? (
-                <button class="link" onClick={() => setPhotosOpen(true)} title={t('看全部照片，多选删除、改名')}>
-                  {t('{n} 张照片', { n: inv.photos.length })}
-                </button>
-              ) : (
-                t('{n} 张照片', { n: 0 })
-              )}
-            </span>
-            <Menu
-              items={[
-                {
-                  label: backupBusy === 'backup' ? t('备份中…') : t('备份全部数据'),
-                  icon: 'download',
-                  onClick: backupAll,
-                  disabled: !!backupBusy || running || (!inv.photos.length && !board),
-                  title: t('把照片、料袋、板子和焊接进度全部存成一个 zip，换电脑、重装插件后可以恢复'),
-                },
-                {
-                  label: backupBusy === 'restore' ? t('恢复中…') : t('从备份恢复'),
-                  icon: 'upload',
-                  onClick: () => restoreInput.current?.click(),
-                  disabled: !!backupBusy || running,
-                  title: t('从备份 zip 恢复（会替换当前所有数据）'),
-                },
-                {
-                  label: t('清空全部'),
-                  icon: 'trash',
-                  danger: true,
-                  onClick: () => void clearEverything(),
-                  disabled: running || (!inv.photos.length && !board),
-                  title: t('清空本地所有照片、料袋、板子和匹配数据'),
-                },
-              ]}
-            />
-          </div>
-          <div class="side-actions">
-            <button class="primary" onClick={() => fileInput.current?.click()} disabled={running}>
-              {!running && <Icon name="plus" />}
-              {running ? t('识别中…') : t('添加照片')}
-            </button>
-            <button
-              onClick={() => {
-                setLanOpen(true);
-                if (!lan) connectLan();
-              }}
-              title={t('用手机扫码拍照上传')}
-            >
-              <Icon name="phone" /> {t('手机拍')}
-            </button>
-            <button
-              class={draw === 'new' ? 'is-on' : ''}
-              onClick={async () => {
-                if (draw === 'new') return setDraw(null);
-                if (!(await discardOk())) return;
-                setEditing(null);
-                setDraw('new');
-              }}
-              disabled={running || !photo}
-              title={t('在照片上框出漏扫的标签，自动放大识别，识别不出就手动填写')}
-            >
-              <Icon name="scan" />
-              {draw === 'new' ? t('取消框选') : t('框选补录')}
-            </button>
-          </div>
-          <input ref={fileInput} type="file" accept="image/*" multiple hidden onChange={(e) => {
-            addPhotos((e.target as HTMLInputElement).files);
-            (e.target as HTMLInputElement).value = '';
-          }} />
-        {inv.bags.length > 0 && !running && (
-          <div class="next-step">
-            <span class="grow">{board ? t('下一步：核对料袋和板子位号') : t('下一步：导入要焊的板子')}</span>
-            <button class="sm soft" onClick={() => setTab(board ? 'board' : 'home')}>
-              {board ? t('核对匹配') : t('导入板子')} <Icon name="next" size={14} />
-            </button>
-          </div>
-        )}
-        </header>
-
-        {jobs.length > 0 &&
-          (() => {
-            const left = jobs.filter((j) => j.state !== 'running').length;
-            const live = jobs.find((j) => j.state === 'running');
-            const err = jobs.filter((j) => j.state === 'error').length;
-            const unread = jobs.filter((j) => inv.photos.find((p) => p.id === j.photo)?.unread?.length).length;
-            const sum = [err ? t('{n} 张出错', { n: err }) : '', unread ? t('{n} 张有没读出的标签', { n: unread }) : ''].filter(Boolean).join(' · ');
-            return (
-              <section class={`jobs-box${jobsOpen ? ' is-open' : ''}`}>
-                <div class="jobs-head">
-                  <button class="jobs-toggle" onClick={() => setJobsOpen((o) => !o)} aria-expanded={jobsOpen} title={jobsOpen ? t('收起识别结果') : t('展开识别结果')}>
-                    <Icon name="next" size={14} />
-                    <span class="jobs-title">{live ? (left ? t('正在识别（已完成 {n} 张）', { n: left }) : t('正在识别…')) : t('识别结果 · {n} 张', { n: jobs.length })}</span>
-                    {!live && sum && <span class={`jobs-sum${err ? ' is-err' : ''}`}>{sum}</span>}
-                  </button>
-                  {!live && (
-                    <button class="icon-btn sm job-x" title={t('清掉这些识别结果')} onClick={() => setJobs([])}>
-                      <Icon name="x" size={12} />
+        <div class="app">
+          <aside class="side">
+            <header class="side-head">
+              <div class="side-title">
+                <h2>{t('料袋库')}</h2>
+                <span class="meta">
+                  {t('{n} 袋', { n: inv.bags.length })} ·{' '}
+                  {inv.photos.length ? (
+                    <button class="link" onClick={() => setPhotosOpen(true)} title={t('看全部照片，多选删除、改名')}>
+                      {t('{n} 张照片', { n: inv.photos.length })}
                     </button>
+                  ) : (
+                    t('{n} 张照片', { n: 0 })
                   )}
-                </div>
-                {!jobsOpen && live && <progress class="jobs-bar" max={live.total} value={live.done} />}
-                {jobsOpen && (
-                  <ul class="jobs">
-                    {jobs.map((j) => {
-                      const ph = inv.photos.find((p) => p.id === j.photo);
-                      return (
-                        <li key={j.photo} class={`job is-${j.state}${j.photo === current ? ' is-current' : ''}`}>
-                          {ph ? (
-                            <button class="job-name link" title={t('打开这张照片')} onClick={() => setCurrent(ph.id)}>
-                              {ph.name ?? j.name}
-                            </button>
-                          ) : (
-                            <span class="job-name">{j.name}</span>
-                          )}
-                          {j.state !== 'running' && (
-                            <button class="icon-btn sm job-x" title={t('去掉这条')} onClick={() => setJobs((js) => js.filter((x) => x.photo !== j.photo))}>
-                              <Icon name="x" size={12} />
-                            </button>
-                          )}
-                          {j.state === 'running' ? (
-                            <>
-                              <progress max={j.total} value={j.done} />
-                              <span class="job-msg">{t('已找到 {n}', { n: j.found })}</span>
-                            </>
-                          ) : (
-                            <span class="job-msg" title={j.message}>
-                              {j.message}
-                            </span>
-                          )}
-                        </li>
-                      );
-                    })}
-                  </ul>
-                )}
-              </section>
-            );
-          })()}
-
-        {editing && (
-          <BagEditor
-            bag={editing.bag}
-            isNew={editing.isNew}
-            message={edMsg}
-            busy={edBusy}
-            onSave={saveBag}
-            onCancel={() => {
-              closeEditor();
-              if (editing.isNew) setSelected(null);
-            }}
-            onDelete={() => deleteBag(editing.bag)}
-            onRebox={() => {
-              setCurrent(editing.bag.photo);
-              setDraw('rebox');
-              setEdMsg({ text: t('在照片上重新拖一个框') });
-            }}
-            onRescan={() => tryRegion(editing.bag, editing.isNew)}
-            onMarkUnread={() => markUnread(editing.bag)}
-            onDropUnread={editing.isNew && isUnreadBox(inv, editing.bag.photo, editing.bag.box) ? () => removeUnread(editing.bag) : undefined}
-            onDirty={(d) => (edDirty.current = d)}
-          />
-        )}
-
-        <div class="search-wrap">
-          <Icon name="search" size={14} />
-          <input class="search" type="search" placeholder={t('搜 C 编号 / 型号，空格分隔多个词')} value={query} onInput={(e) => setQuery((e.target as HTMLInputElement).value)} />
-        </div>
-
-        <ul class="bag-list">
-          {hits.map((b) => {
-            const sp = bagSpec(b);
-            const spec = sp ? [formatValue(sp), sp.package].filter(Boolean).join(' · ') : '';
-            return (
-            <li
-              key={b.id}
-              class={b.id === selected ? 'is-selected' : ''}
-              onClick={() => select(b)}
-              ref={(el) => {
-                if (el && b.id === selected && !el.dataset.shown) {
-                  el.dataset.shown = '1';
-                  el.scrollIntoView({ block: 'nearest' });
-                } else if (el && b.id !== selected) delete el.dataset.shown;
-              }}
-            >
-              <div class="row1">
-                <b>
-                  {b.lcsc ?? b.mpn ?? b.value ?? t('未命名')}
-                  {b.source === 'manual' && <span class="src-m">{t('手动')}</span>}
-                </b>
-                {spec && <span class="spec">{spec}</span>}
-                <span class="qty">×{b.qty ?? '?'}</span>
+                </span>
+                <Menu
+                  items={[
+                    {
+                      label: backupBusy === 'backup' ? t('备份中…') : t('备份全部数据'),
+                      icon: 'download',
+                      onClick: backupAll,
+                      disabled: !!backupBusy || running || (!inv.photos.length && !board),
+                      title: t('把照片、料袋、板子和焊接进度全部存成一个 zip，换电脑、重装插件后可以恢复'),
+                    },
+                    {
+                      label: backupBusy === 'restore' ? t('恢复中…') : t('从备份恢复'),
+                      icon: 'upload',
+                      onClick: () => restoreInput.current?.click(),
+                      disabled: !!backupBusy || running,
+                      title: t('从备份 zip 恢复（会替换当前所有数据）'),
+                    },
+                    {
+                      label: t('清空全部'),
+                      icon: 'trash',
+                      danger: true,
+                      onClick: () => void clearEverything(),
+                      disabled: running || (!inv.photos.length && !board),
+                      title: t('清空本地所有照片、料袋、板子和匹配数据'),
+                    },
+                  ]}
+                />
               </div>
-              <div class="row2">{b.mpn ?? b.desc ?? '—'}</div>
-              {inv.photos.length > 1 && <div class="row3">{inv.photos.find((p) => p.id === b.photo)?.name}</div>}
-            </li>
-            );
-          })}
-          {!inv.bags.length && (
-            <li class="empty">
-              <b>{t('还没有料袋')}</b>
-              <p>{t('一张拍 10～20 袋，袋子多就分几张拍，之后可以拼成一张全景。')}</p>
-            </li>
-          )}
-        </ul>
-      </aside>
-
-      <main class="main">
-        {inv.photos.length > 0 && (
-          <nav class="photo-tabs">
-            <button class="pt-all" onClick={() => setPhotosOpen(true)} title={t('全部照片排开看：多选删除、改名')}>
-              <Icon name="grid" /> {t('全部')}{' '}
-              <span class="n">{inv.photos.length}</span>
-            </button>
-            <button class="pt-all" onClick={() => setStitchOpen(true)} disabled={!!photoOp || running || inv.photos.length < 2} title={t('同一张桌面分几次拍的照片拼成一张全景（自动找出能拼的）')}>
-              <Icon name="stitch" /> {t('拼接')}
-            </button>
-            <i class="sep" />
-            {inv.photos.map((p) => (
-              <button
-                key={p.id}
-                class={p.id === current ? 'is-active' : ''}
-                onClick={() => setCurrent(p.id)}
-                onDblClick={() => renamePhoto(p)}
-                title={t('{name}（双击改名）', { name: p.name ?? p.id })}
-                ref={(el) => {
-                  if (el && p.id === current) el.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-                }}
-              >
-                <span class="nm">{p.name ?? p.id}</span> <span class="n">{inv.bags.filter((b) => b.photo === p.id).length}</span>
-                {!!p.unread?.length && <span class="warn" title={t('没读出来的标签')}> +{p.unread.length}?</span>}
-              </button>
-            ))}
-          </nav>
-        )}
-        {(opMsg || (photoOp && !stitchOpen)) && (
-          <div class={`op-msg ${opMsg?.tone ? `is-${opMsg.tone}` : ''}`}>
-            <Icon name={opMsg?.tone === 'ok' ? 'check' : opMsg?.tone === 'err' ? 'alert' : 'refresh'} />
-            <span class="grow">{photoOp && !stitchOpen ? photoOp : opMsg?.text}</span>
-            {!photoOp && (
-              <button class="ghost icon-btn sm" onClick={() => setOpMsg(null)} title={t('关闭')}>
-                <Icon name="x" size={14} />
-              </button>
-            )}
-          </div>
-        )}
-        {stitchHint.length > 0 && !photoOp && !running && !stitchOpen && (
-          <div class="op-msg is-tip">
-            <Icon name="stitch" />
-            <span class="grow">
-              <b>{stitchHint.map((g) => g.map(photoName).join(listSep('、'))).join(listSep('；', '; '))}</b>{' '}
-              {stitchHint.some((g) => photo && g.includes(photo.id) && photo.unread?.length)
-                ? t('有相同的料袋，像是同一张桌面分几次拍的。先拼成一张全景：重复的料袋只留一份，照片边缘没读出的标签多半能补回来，拼完再补录剩下的。')
-                : t('有相同的料袋，像是同一张桌面分几次拍的。先拼成一张全景：重复的料袋只留一份，照片边缘没读出的标签多半能补回来。')}
-            </span>
-            <button class="primary sm" onClick={() => setStitchOpen(true)}>
-              {t('拼接…')}
-            </button>
-            <button class="ghost sm" onClick={() => skipStitch(stitchHint)} title={t('这几张不是同一张桌面，或者就想分开放')}>
-              {t('不用拼')}
-            </button>
-          </div>
-        )}
-        {!opMsg && !photoOp && !!photo?.unread?.length && !draw && !stitchHint.some((g) => g.includes(photo.id)) && (
-          <div class="op-msg is-warn">
-            <Icon name="alert" />
-            <span class="grow">
-              <b>{t('{n} 个标签没读出来', { n: photo.unread.length })}</b>
-              {lan ? t('（橙色虚线框）：点框就地补录，或用手机近拍补上，已发到手机“补拍标签”清单。') : t('（橙色虚线框）：点框就地补录，或用手机近拍补上。')}
-            </span>
-            <button
-              onClick={() => {
-                setLanOpen(true);
-                if (!lan) connectLan();
-              }}
-            >
-              <Icon name="phone" size={14} /> {t('用手机补拍')}
-            </button>
-          </div>
-        )}
-        {photosOpen && (
-          <PhotoManager
-            photos={inv.photos}
-            urls={urls}
-            current={current}
-            bagCount={(id) => inv.bags.filter((b) => b.photo === id).length}
-            busy={photoOp ?? (running ? t('正在识别照片…') : null)}
-            onOpen={(id) => {
-              setCurrent(id);
-              setPhotosOpen(false);
-            }}
-            onRename={renamePhoto}
-            onDelete={removePhotos}
-            onClose={() => setPhotosOpen(false)}
-          />
-        )}
-        {stitchOpen && (
-          <StitchDialog
-            photos={inv.photos}
-            urls={urls}
-            bagCount={(id) => inv.bags.filter((b) => b.photo === id).length}
-            busy={photoOp}
-            onEnsureCodes={ensureCodes}
-            onRun={runStitch}
-            onClose={() => setStitchOpen(false)}
-          />
-        )}
-        {photo && urls[photo.id] ? (
-          <div class="photo-stage">
-          <PhotoView
-            photo={photo}
-            url={urls[photo.id]}
-            bags={[...inv.bags, ...(editing?.isNew ? [editing.bag] : [])].filter((b) => b.photo === photo.id)}
-            selected={selected}
-            highlight={hitSet}
-            onSelect={(id) => {
-              const b = inv.bags.find((x) => x.id === id);
-              if (b) select(b);
-            }}
-            drawing={draw ?? false}
-            onDraw={onDraw}
-            unread={photo.unread}
-            onUnread={(box) => {
-              setDraw(null);
-              tryRegion(newManualBag(photo.id, box), true, labelTextRegion(box));
-            }}
-          />
-            {/* 只对这一张照片的操作，放在照片左上角 */}
-            <div class="photo-float" role="toolbar" aria-label={t('这张照片')}>
-              <button class="ghost icon-btn" title={t('逆时针转 90°')} onClick={() => rotatePhoto(photo, 3)} disabled={!!photoOp || running}>
-                <Icon name="rotL" />
-              </button>
-              <button class="ghost icon-btn" title={t('顺时针转 90°')} onClick={() => rotatePhoto(photo, 1)} disabled={!!photoOp || running}>
-                <Icon name="rotR" />
-              </button>
-              <button
-                class="ghost"
-                title={photo.codes ? t('按标签二维码方向转正') : t('这张照片没有记录二维码位置，请用旋转按钮')}
-                onClick={() => {
-                  const turns = autoTurns(photo);
-                  if (turns) rotatePhoto(photo, turns);
-                  else setOpMsg({ text: t('这张照片已经是正的'), tone: 'ok' });
-                }}
-                disabled={!!photoOp || running || !photo.codes?.length}
-              >
-                <Icon name="wand" /> {t('转正')}
-              </button>
-              <i class="sep" />
-              <button class="ghost icon-btn" title={t('给这张照片改名')} onClick={() => renamePhoto(photo)} disabled={!!photoOp || running}>
-                <Icon name="edit" />
-              </button>
-              <button class="ghost icon-btn danger" title={t('删除这张照片（连同从它识别出的料袋）')} onClick={() => removePhoto(photo)} disabled={!!photoOp || running}>
-                <Icon name="trash" />
-              </button>
-            </div>
-          </div>
-        ) : (
-          <div class="placeholder">
-            <div class="hero">
-              <ShootAnim />
-              <b>{t('把这单的料袋摊在桌上，拍几张照片')}</b>
-              <span class="hero-btns">
+              <div class="side-actions">
                 <button class="primary" onClick={() => fileInput.current?.click()} disabled={running}>
-                  <Icon name="plus" /> {t('添加照片')}
+                  {!running && <Icon name="plus" />}
+                  {running ? t('识别中…') : t('添加照片')}
                 </button>
                 <button
                   onClick={() => {
                     setLanOpen(true);
                     if (!lan) connectLan();
                   }}
+                  title={t('用手机扫码拍照上传')}
                 >
-                  <Icon name="phone" /> {t('用手机拍')}
+                  <Icon name="phone" /> {t('手机拍')}
                 </button>
-              </span>
+                <button
+                  class={draw === 'new' ? 'is-on' : ''}
+                  onClick={async () => {
+                    if (draw === 'new') return setDraw(null);
+                    if (!(await discardOk())) return;
+                    setEditing(null);
+                    setDraw('new');
+                  }}
+                  disabled={running || !photo}
+                  title={t('在照片上框出漏扫的标签，自动放大识别，识别不出就手动填写')}
+                >
+                  <Icon name="scan" />
+                  {draw === 'new' ? t('取消框选') : t('框选补录')}
+                </button>
+              </div>
+              <input
+                ref={fileInput}
+                type="file"
+                accept="image/*"
+                multiple
+                hidden
+                onChange={(e) => {
+                  addPhotos((e.target as HTMLInputElement).files);
+                  (e.target as HTMLInputElement).value = '';
+                }}
+              />
+              {inv.bags.length > 0 && !running && (
+                <div class="next-step">
+                  <span class="grow">{board ? t('下一步：核对料袋和板子位号') : t('下一步：导入要焊的板子')}</span>
+                  <button class="sm soft" onClick={() => setTab(board ? 'board' : 'home')}>
+                    {board ? t('核对匹配') : t('导入板子')} <Icon name="next" size={14} />
+                  </button>
+                </div>
+              )}
+            </header>
+
+            {jobs.length > 0 &&
+              (() => {
+                const left = jobs.filter((j) => j.state !== 'running').length;
+                const live = jobs.find((j) => j.state === 'running');
+                const err = jobs.filter((j) => j.state === 'error').length;
+                const unread = jobs.filter((j) => inv.photos.find((p) => p.id === j.photo)?.unread?.length).length;
+                const sum = [err ? t('{n} 张出错', { n: err }) : '', unread ? t('{n} 张有没读出的标签', { n: unread }) : ''].filter(Boolean).join(' · ');
+                return (
+                  <section class={`jobs-box${jobsOpen ? ' is-open' : ''}`}>
+                    <div class="jobs-head">
+                      <button class="jobs-toggle" onClick={() => setJobsOpen((o) => !o)} aria-expanded={jobsOpen} title={jobsOpen ? t('收起识别结果') : t('展开识别结果')}>
+                        <Icon name="next" size={14} />
+                        <span class="jobs-title">{live ? (left ? t('正在识别（已完成 {n} 张）', { n: left }) : t('正在识别…')) : t('识别结果 · {n} 张', { n: jobs.length })}</span>
+                        {!live && sum && <span class={`jobs-sum${err ? ' is-err' : ''}`}>{sum}</span>}
+                      </button>
+                      {!live && (
+                        <button class="icon-btn sm job-x" title={t('清掉这些识别结果')} onClick={() => setJobs([])}>
+                          <Icon name="x" size={12} />
+                        </button>
+                      )}
+                    </div>
+                    {!jobsOpen && live && <progress class="jobs-bar" max={live.total} value={live.done} />}
+                    {jobsOpen && (
+                      <ul class="jobs">
+                        {jobs.map((j) => {
+                          const ph = inv.photos.find((p) => p.id === j.photo);
+                          return (
+                            <li key={j.photo} class={`job is-${j.state}${j.photo === current ? ' is-current' : ''}`}>
+                              {ph ? (
+                                <button class="job-name link" title={t('打开这张照片')} onClick={() => setCurrent(ph.id)}>
+                                  {ph.name ?? j.name}
+                                </button>
+                              ) : (
+                                <span class="job-name">{j.name}</span>
+                              )}
+                              {j.state !== 'running' && (
+                                <button class="icon-btn sm job-x" title={t('去掉这条')} onClick={() => setJobs((js) => js.filter((x) => x.photo !== j.photo))}>
+                                  <Icon name="x" size={12} />
+                                </button>
+                              )}
+                              {j.state === 'running' ? (
+                                <>
+                                  <progress max={j.total} value={j.done} />
+                                  <span class="job-msg">{t('已找到 {n}', { n: j.found })}</span>
+                                </>
+                              ) : (
+                                <span class="job-msg" title={j.message}>
+                                  {j.message}
+                                </span>
+                              )}
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    )}
+                  </section>
+                );
+              })()}
+
+            {editing && (
+              <BagEditor
+                bag={editing.bag}
+                isNew={editing.isNew}
+                message={edMsg}
+                busy={edBusy}
+                onSave={saveBag}
+                onCancel={() => {
+                  closeEditor();
+                  if (editing.isNew) setSelected(null);
+                }}
+                onDelete={() => deleteBag(editing.bag)}
+                onRebox={() => {
+                  setCurrent(editing.bag.photo);
+                  setDraw('rebox');
+                  setEdMsg({ text: t('在照片上重新拖一个框') });
+                }}
+                onRescan={() => tryRegion(editing.bag, editing.isNew)}
+                onMarkUnread={() => markUnread(editing.bag)}
+                onDropUnread={editing.isNew && isUnreadBox(inv, editing.bag.photo, editing.bag.box) ? () => removeUnread(editing.bag) : undefined}
+                onDirty={(d) => (edDirty.current = d)}
+              />
+            )}
+
+            <div class="search-wrap">
+              <Icon name="search" size={14} />
+              <input class="search" type="search" placeholder={t('搜 C 编号 / 型号，空格分隔多个词')} value={query} onInput={(e) => setQuery((e.target as HTMLInputElement).value)} />
             </div>
-          </div>
-        )}
-      </main>
-    </div>
+
+            <ul class="bag-list">
+              {hits.map((b) => {
+                const sp = bagSpec(b);
+                const spec = sp ? [formatValue(sp), sp.package].filter(Boolean).join(' · ') : '';
+                return (
+                  <li
+                    key={b.id}
+                    class={b.id === selected ? 'is-selected' : ''}
+                    onClick={() => select(b)}
+                    ref={(el) => {
+                      if (el && b.id === selected && !el.dataset.shown) {
+                        el.dataset.shown = '1';
+                        el.scrollIntoView({ block: 'nearest' });
+                      } else if (el && b.id !== selected) delete el.dataset.shown;
+                    }}
+                  >
+                    <div class="row1">
+                      <b>
+                        {b.lcsc ?? b.mpn ?? b.value ?? t('未命名')}
+                        {b.source === 'manual' && <span class="src-m">{t('手动')}</span>}
+                      </b>
+                      {spec && <span class="spec">{spec}</span>}
+                      <span class="qty">×{b.qty ?? '?'}</span>
+                    </div>
+                    <div class="row2">{b.mpn ?? b.desc ?? '—'}</div>
+                    {inv.photos.length > 1 && <div class="row3">{inv.photos.find((p) => p.id === b.photo)?.name}</div>}
+                  </li>
+                );
+              })}
+              {!inv.bags.length && (
+                <li class="empty">
+                  <b>{t('还没有料袋')}</b>
+                  <p>{t('一张拍 10～20 袋，袋子多就分几张拍，之后可以拼成一张全景。')}</p>
+                </li>
+              )}
+            </ul>
+          </aside>
+
+          <main class="main">
+            {inv.photos.length > 0 && (
+              <nav class="photo-tabs">
+                <button class="pt-all" onClick={() => setPhotosOpen(true)} title={t('全部照片排开看：多选删除、改名')}>
+                  <Icon name="grid" /> {t('全部')} <span class="n">{inv.photos.length}</span>
+                </button>
+                <button class="pt-all" onClick={() => setStitchOpen(true)} disabled={!!photoOp || running || inv.photos.length < 2} title={t('同一张桌面分几次拍的照片拼成一张全景（自动找出能拼的）')}>
+                  <Icon name="stitch" /> {t('拼接')}
+                </button>
+                <i class="sep" />
+                {inv.photos.map((p) => (
+                  <button
+                    key={p.id}
+                    class={p.id === current ? 'is-active' : ''}
+                    onClick={() => setCurrent(p.id)}
+                    onDblClick={() => renamePhoto(p)}
+                    title={t('{name}（双击改名）', { name: p.name ?? p.id })}
+                    ref={(el) => {
+                      if (el && p.id === current) el.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+                    }}
+                  >
+                    <span class="nm">{p.name ?? p.id}</span> <span class="n">{inv.bags.filter((b) => b.photo === p.id).length}</span>
+                    {!!p.unread?.length && (
+                      <span class="warn" title={t('没读出来的标签')}>
+                        {' '}
+                        +{p.unread.length}?
+                      </span>
+                    )}
+                  </button>
+                ))}
+              </nav>
+            )}
+            {(opMsg || (photoOp && !stitchOpen)) && (
+              <div class={`op-msg ${opMsg?.tone ? `is-${opMsg.tone}` : ''}`}>
+                <Icon name={opMsg?.tone === 'ok' ? 'check' : opMsg?.tone === 'err' ? 'alert' : 'refresh'} />
+                <span class="grow">{photoOp && !stitchOpen ? photoOp : opMsg?.text}</span>
+                {!photoOp && (
+                  <button class="ghost icon-btn sm" onClick={() => setOpMsg(null)} title={t('关闭')}>
+                    <Icon name="x" size={14} />
+                  </button>
+                )}
+              </div>
+            )}
+            {stitchHint.length > 0 && !photoOp && !running && !stitchOpen && (
+              <div class="op-msg is-tip">
+                <Icon name="stitch" />
+                <span class="grow">
+                  <b>{stitchHint.map((g) => g.map(photoName).join(listSep('、'))).join(listSep('；', '; '))}</b>{' '}
+                  {stitchHint.some((g) => photo && g.includes(photo.id) && photo.unread?.length)
+                    ? t('有相同的料袋，像是同一张桌面分几次拍的。先拼成一张全景：重复的料袋只留一份，照片边缘没读出的标签多半能补回来，拼完再补录剩下的。')
+                    : t('有相同的料袋，像是同一张桌面分几次拍的。先拼成一张全景：重复的料袋只留一份，照片边缘没读出的标签多半能补回来。')}
+                </span>
+                <button class="primary sm" onClick={() => setStitchOpen(true)}>
+                  {t('拼接…')}
+                </button>
+                <button class="ghost sm" onClick={() => skipStitch(stitchHint)} title={t('这几张不是同一张桌面，或者就想分开放')}>
+                  {t('不用拼')}
+                </button>
+              </div>
+            )}
+            {!opMsg && !photoOp && !!photo?.unread?.length && !draw && !stitchHint.some((g) => g.includes(photo.id)) && (
+              <div class="op-msg is-warn">
+                <Icon name="alert" />
+                <span class="grow">
+                  <b>{t('{n} 个标签没读出来', { n: photo.unread.length })}</b>
+                  {lan ? t('（橙色虚线框）：点框就地补录，或用手机近拍补上，已发到手机“补拍标签”清单。') : t('（橙色虚线框）：点框就地补录，或用手机近拍补上。')}
+                </span>
+                <button
+                  onClick={() => {
+                    setLanOpen(true);
+                    if (!lan) connectLan();
+                  }}
+                >
+                  <Icon name="phone" size={14} /> {t('用手机补拍')}
+                </button>
+              </div>
+            )}
+            {photosOpen && (
+              <PhotoManager
+                photos={inv.photos}
+                urls={urls}
+                current={current}
+                bagCount={(id) => inv.bags.filter((b) => b.photo === id).length}
+                busy={photoOp ?? (running ? t('正在识别照片…') : null)}
+                onOpen={(id) => {
+                  setCurrent(id);
+                  setPhotosOpen(false);
+                }}
+                onRename={renamePhoto}
+                onDelete={removePhotos}
+                onClose={() => setPhotosOpen(false)}
+              />
+            )}
+            {stitchOpen && (
+              <StitchDialog
+                photos={inv.photos}
+                urls={urls}
+                bagCount={(id) => inv.bags.filter((b) => b.photo === id).length}
+                busy={photoOp}
+                onEnsureCodes={ensureCodes}
+                onRun={runStitch}
+                onClose={() => setStitchOpen(false)}
+              />
+            )}
+            {photo && urls[photo.id] ? (
+              <div class="photo-stage">
+                <PhotoView
+                  photo={photo}
+                  url={urls[photo.id]}
+                  bags={[...inv.bags, ...(editing?.isNew ? [editing.bag] : [])].filter((b) => b.photo === photo.id)}
+                  selected={selected}
+                  highlight={hitSet}
+                  onSelect={(id) => {
+                    const b = inv.bags.find((x) => x.id === id);
+                    if (b) select(b);
+                  }}
+                  drawing={draw ?? false}
+                  onDraw={onDraw}
+                  unread={photo.unread}
+                  onUnread={(box) => {
+                    setDraw(null);
+                    tryRegion(newManualBag(photo.id, box), true, labelTextRegion(box));
+                  }}
+                />
+                {/* 只对这一张照片的操作，放在照片左上角 */}
+                <div class="photo-float" role="toolbar" aria-label={t('这张照片')}>
+                  <button class="ghost icon-btn" title={t('逆时针转 90°')} onClick={() => rotatePhoto(photo, 3)} disabled={!!photoOp || running}>
+                    <Icon name="rotL" />
+                  </button>
+                  <button class="ghost icon-btn" title={t('顺时针转 90°')} onClick={() => rotatePhoto(photo, 1)} disabled={!!photoOp || running}>
+                    <Icon name="rotR" />
+                  </button>
+                  <button
+                    class="ghost"
+                    title={photo.codes ? t('按标签二维码方向转正') : t('这张照片没有记录二维码位置，请用旋转按钮')}
+                    onClick={() => {
+                      const turns = autoTurns(photo);
+                      if (turns) rotatePhoto(photo, turns);
+                      else setOpMsg({ text: t('这张照片已经是正的'), tone: 'ok' });
+                    }}
+                    disabled={!!photoOp || running || !photo.codes?.length}
+                  >
+                    <Icon name="wand" /> {t('转正')}
+                  </button>
+                  <i class="sep" />
+                  <button class="ghost icon-btn" title={t('给这张照片改名')} onClick={() => renamePhoto(photo)} disabled={!!photoOp || running}>
+                    <Icon name="edit" />
+                  </button>
+                  <button class="ghost icon-btn danger" title={t('删除这张照片（连同从它识别出的料袋）')} onClick={() => removePhoto(photo)} disabled={!!photoOp || running}>
+                    <Icon name="trash" />
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <div class="placeholder">
+                <div class="hero">
+                  <ShootAnim />
+                  <b>{t('把这单的料袋摊在桌上，拍几张照片')}</b>
+                  <span class="hero-btns">
+                    <button class="primary" onClick={() => fileInput.current?.click()} disabled={running}>
+                      <Icon name="plus" /> {t('添加照片')}
+                    </button>
+                    <button
+                      onClick={() => {
+                        setLanOpen(true);
+                        if (!lan) connectLan();
+                      }}
+                    >
+                      <Icon name="phone" /> {t('用手机拍')}
+                    </button>
+                  </span>
+                </div>
+              </div>
+            )}
+          </main>
+        </div>
       )}
       <DialogHost />
     </div>
@@ -2040,7 +2093,6 @@ async function cropThumb(blob: Blob, [x0, y0, x1, y1]: Box, W: number, H: number
   g.strokeRect((x0 - sx) * k, (y0 - sy) * k, (x1 - x0) * k, (y1 - y0) * k);
   return c.toDataURL('image/jpeg', 0.75);
 }
-
 
 /** 框四周各扩 k 倍边长（手画的框常常贴着文字） */
 function padBox([x0, y0, x1, y1]: Box, k: number): Box {

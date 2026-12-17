@@ -1,8 +1,13 @@
+import { useEffect, useRef, useState } from 'preact/hooks';
 import type { Board } from '@schema/types';
 import type { BoardArt } from '../lib/boardArt';
+import type { ImportReport } from '../lib/prodFiles';
 import { KICAD_OFFLINE_MSG } from '../lib/host';
 import { getLang, t } from '../lib/i18n';
 import { Icon } from './Icon';
+import { ExportHelp } from './ExportHelp';
+import { FileKit, type Kind } from './FileKit';
+import { boardSlots, dropState, slotsOf } from './ImportSlots';
 import { Logo } from './Logo';
 import { PhotoAnim, ScanAnim } from './ModeAnim';
 import type { BoardImport } from './useBoardImport';
@@ -150,7 +155,9 @@ export function BoardImportButtons({ bi, again }: { bi: BoardImport; again?: boo
             offline
               ? t(KICAD_OFFLINE_MSG)
               : notPcb
-                ? t('{app}里当前打开的不是 PCB，先切到要焊的 PCB 页面', { app: n })
+                ? t('{app}里当前打开的不是 PCB，先切到要焊的 PCB 页面', {
+                    app: n,
+                  })
                 : name
                   ? t('读取 {app} 里当前打开的 PCB“{name}”：器件、焊盘、板框，并生成板图', { app: n, name })
                   : t('读取 {app} 里当前打开的 PCB：器件、焊盘、板框，并生成板图', { app: n })
@@ -160,9 +167,14 @@ export function BoardImportButtons({ bi, again }: { bi: BoardImport; again?: boo
           {bi.loading ? t('读取中…') : bi.edaOther ? t('换成当前打开的板') : again ? t('重新读取这块板') : t('读取当前打开的 PCB')}
         </button>
       )}
-      <button class={again || bi.eda ? (bi.eda ? 'ghost' : '') : 'primary'} onClick={bi.pickFile} title={t('导入 KiCad 的 .kicad_pcb，或 BagScan 导出的 board.json')}>
+      <button
+        class={again || bi.eda ? (bi.eda ? 'ghost' : '') : 'primary'}
+        onClick={bi.pickFile}
+        disabled={bi.loading}
+        title={t('选生产文件：Gerber + BOM + 坐标文件（可以是压缩包，或文件夹里全选），也可以是 KiCad 的 .kicad_pcb。同一块板子重新导入会保留焊接进度；只选 Gerber 就只换板图。整个文件夹可以直接拖进窗口')}
+      >
         <Icon name="file" />
-        {bi.eda ? t('从文件导入') : again ? t('换一块板子') : t('导入 KiCad 板子文件')}
+        {bi.loading && !bi.eda ? t('读取中…') : bi.eda ? t('从文件导入') : t('导入板子文件')}
       </button>
     </span>
   );
@@ -170,6 +182,17 @@ export function BoardImportButtons({ bi, again }: { bi: BoardImport; again?: boo
 
 /** 首页：第 1 步导入板子，第 2 步选一种取料方式（照片找料 / 扫码焊接） */
 export function HomePage({ board, art, bags, photos, progress, bi, onMode, phoneOn, onPhone, backupBusy, onBackup, onRestore }: Props) {
+  const desk = !bi.eda;
+  // 生产文件三样：没板子时是要放哪几样；生产文件导入的板子是当时放了哪几样、还缺哪样（另一批正等着凑齐时让给下面那块）
+  const kitRef = useRef<HTMLDivElement>(null);
+  /** “这三样怎么导出”帮助：打开时突出还缺的那几样；null = 关着 */
+  const [help, setHelp] = useState<Kind[] | null>(null);
+  const kit = !board ? (desk ? slotsOf(bi.staged?.slots ?? null, { todo: true }) : null) : bi.staged ? null : boardSlots(board, !!art);
+  const drag = kit && bi.dragging && !bi.dragging.boardFile ? dropState(bi.dragging, bi.staged?.slots ?? null, board, bi.eda) : null;
+  // 弹起来时整组要在屏幕里：滚到看得见的位置
+  useEffect(() => {
+    if (drag) kitRef.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  }, [!!drag]);
   return (
     <div class="home">
       <div class="home-inner">
@@ -180,7 +203,7 @@ export function HomePage({ board, art, bags, photos, progress, bi, onMode, phone
             <h1>
               BagScan
               {/* 英文里副标题就是 BagScan 本身，不重复显示 i18n-ignore */}
-              {getLang() === 'zh' && <span>料袋助手</span>/* i18n-ignore */}
+              {getLang() === 'zh' && <span>料袋助手</span> /* i18n-ignore */}
             </h1>
           </div>
           <p class="hh-slogan">
@@ -219,7 +242,7 @@ export function HomePage({ board, art, bags, photos, progress, bi, onMode, phone
             <i class={`step-n${board ? ' is-done' : ''}`}>{board ? <Icon name="check" size={13} /> : 1}</i>
             {board ? t('要焊的板子') : t('导入要焊的板子')}
           </h2>
-          <div class={`home-card board-card${board ? '' : ' is-todo'}`}>
+          <div class={`home-card board-card${board ? '' : ' is-todo'}${kit ? ' has-slots' : ''}`}>
             <span class="bc-icon">
               <Icon name="board" size={24} />
             </span>
@@ -236,21 +259,39 @@ export function HomePage({ board, art, bags, photos, progress, bi, onMode, phone
                 </>
               ) : (
                 <>
-                  <b>{t('两种用法都要先有板子')}</b>
-                  <span>{bi.eda ? t('直接读取 {app} 里当前打开的 PCB，器件位置、板图自动生成。', { app: bi.edaName }) : t('导入 KiCad 的 .kicad_pcb 文件（直接读，不用装插件），或 BagScan 导出的 board.json。')}</span>
+                  <b>{bi.eda ? t('两种用法都要先有板子') : t('把 EDA 导出的生产文件拖进窗口')}</b>
+                  <span>{bi.eda ? t('直接读取 {app} 里当前打开的 PCB，器件位置、板图自动生成。', { app: bi.edaName }) : t('拖到窗口任何地方都行，文件夹、压缩包也可以；KiCad 的 .kicad_pcb 能直接读。')}</span>
                 </>
               )}
             </div>
             <span class="bc-actions">
               <BoardImportButtons bi={bi} again={!!board} />
-              {board && !bi.artBusy && (
+              {board && bi.fromEda && !bi.artBusy && (
                 <button class="ghost" onClick={bi.updateArt}>
                   <Icon name="photo" /> {bi.artLabel}
                 </button>
               )}
             </span>
+            {kit && (
+              // 拖文件进窗口时这组文件图自己弹起来接文件（DropOverlay 只铺一层底），松手或拖走再落回去
+              <div class={`bc-slots${drag ? ' is-lifted' : ''}`} data-drop-kit ref={kitRef}>
+                {drag && (
+                  <b class="kit-drop-title">
+                    <Icon name={bi.dragging!.label ? 'folder' : 'upload'} size={16} />
+                    {bi.dragging!.label ? t('松开导入文件夹“{name}”', { name: bi.dragging!.label }) : t('松开导入板子')}
+                  </b>
+                )}
+                <FileKit slots={drag ? drag.slots : kit} drop={!!drag} onPick={bi.pickFile} onHelp={setHelp} />
+                {drag?.note && <span class="drop-note">{drag.note}</span>}
+              </div>
+            )}
           </div>
+          {board && bi.staged && <StagedLine bi={bi} onHelp={setHelp} />}
+          {help && <ExportHelp focus={help.length < 3 ? help : []} onClose={() => setHelp(null)} />}
+          {!board && bi.staged && <StagedHint bi={bi} />}
           <EdaDocLine bi={bi} board={board} />
+          {bi.folder && <FolderLine bi={bi} />}
+          {bi.report && board?.source.tool === 'csv' && <ImportSummary report={bi.report} onClose={bi.clearReport} />}
           {bi.error && <div class="error">{bi.error}</div>}
         </section>
 
@@ -268,7 +309,16 @@ export function HomePage({ board, art, bags, photos, progress, bi, onMode, phone
                   <span class="mc-tag">{t('料已经收进料盒')}</span>
                 </span>
                 <span class="mc-foot">
-                  <span>{board ? (progress.done ? t('已焊 {done}/{total}', { done: progress.done, total: progress.total }) : t('手机 · 扫码枪 · 输入 C 编号')) : t('先完成第 1 步')}</span>
+                  <span>
+                    {board
+                      ? progress.done
+                        ? t('已焊 {done}/{total}', {
+                            done: progress.done,
+                            total: progress.total,
+                          })
+                        : t('手机 · 扫码枪 · 输入 C 编号')
+                      : t('先完成第 1 步')}
+                  </span>
                   <span class="mc-go">
                     {t('开始')} <Icon name="next" size={14} />
                   </span>
@@ -328,10 +378,81 @@ export function HomePage({ board, art, bags, photos, progress, bi, onMode, phone
         </section>
 
         <footer class="home-foot">
-          <Logo size={16} /> {t('BagScan 料袋助手')} · Apache-2.0 ·{' '}
-          {'宁子希' /* 作者名字，不翻译 i18n-ignore */}
+          <Logo size={16} /> {t('BagScan 料袋助手')} · Apache-2.0 · {'宁子希' /* 作者名字，不翻译 i18n-ignore */}
         </footer>
       </div>
+    </div>
+  );
+}
+
+/** 生产文件导入后：三样文件用了哪些、缺了哪些，怎么对齐的，有什么要注意 */
+function ImportSummary({ report: r, onClose }: { report: ImportReport; onClose: () => void }) {
+  const a = r.align;
+  const how =
+    a?.method === 'pads'
+      ? t('按 Gerber 焊盘自动对齐（{p}% 器件对上）', {
+          p: Math.round((a.score ?? 0) * 100),
+        })
+      : a?.method === 'outline'
+        ? t('按板框估计位置')
+        : '';
+  return (
+    <div class="import-summary">
+      <div class="is-head">
+        <Icon name="check" size={14} />
+        <b>{t('已导入 {n} 个位号', { n: r.total })}</b>
+        <span>{[how, r.withPads ? t('{n} 个配上了焊盘', { n: r.withPads }) : '', r.lcsc ? t('{n} 个有 C 编号', { n: r.lcsc }) : ''].filter(Boolean).join(' · ')}</span>
+        <button class="ghost icon-btn sm" onClick={onClose} title={t('关闭')}>
+          <Icon name="x" size={14} />
+        </button>
+      </div>
+      {r.warnings.map((w) => (
+        <em key={w}>{w}</em>
+      ))}
+    </div>
+  );
+}
+
+/** 板子还没导入：已经收下了 Gerber，还缺表格 */
+function StagedHint({ bi }: { bi: BoardImport }) {
+  return (
+    <div class="staged-line">
+      <Icon name="info" size={14} />
+      <span>{t('已收下 Gerber，还差坐标文件（贴片坐标）和 BOM：拖进来就一起导入')}</span>
+      <button class="ghost sm" onClick={bi.clearStaged}>
+        {t('清空')}
+      </button>
+    </div>
+  );
+}
+
+/** 已经有板子，又拖进来不完整的一批：先收着，告诉用户还缺什么 */
+function StagedLine({ bi, onHelp }: { bi: BoardImport; onHelp: (k: Kind[]) => void }) {
+  return (
+    <div class="staged-box">
+      <div class="staged-line">
+        <Icon name="info" size={14} />
+        <span>{t('收到了新的 Gerber，还差坐标文件和 BOM 才能换板；现在的板子没动')}</span>
+        <button class="ghost sm" onClick={bi.clearStaged}>
+          {t('清空')}
+        </button>
+      </div>
+      <FileKit slots={slotsOf(bi.staged!.slots, { todo: true })} onPick={bi.pickFile} onHelp={onHelp} />
+    </div>
+  );
+}
+
+/** 桌面版：板子来自哪个文件夹；EDA 里重新导出后提示重新导入 */
+function FolderLine({ bi }: { bi: BoardImport }) {
+  const f = bi.folder!;
+  const name = f.path.split(/[\\/]/).filter(Boolean).pop() ?? f.path;
+  return (
+    <div class={`folder-line${f.changed ? ' is-changed' : ''}`} title={f.path}>
+      <Icon name="folder" size={14} />
+      <span>{f.changed ? t('文件夹「{name}」里的生产文件有更新', { name }) : t('来自文件夹「{name}」，重新导出后这里会提示', { name })}</span>
+      <button class={f.changed ? 'primary' : 'ghost'} disabled={bi.loading} onClick={() => void bi.reloadFolder()}>
+        {f.changed ? t('重新导入') : t('重新读取')}
+      </button>
     </div>
   );
 }

@@ -158,6 +158,14 @@ export function createLanRelay(opts) {
     res.setHeader('Access-Control-Allow-Private-Network', 'true');
     if (req.method === 'OPTIONS') return send(res, 204, '');
     const route = url.pathname.slice('/api/lan/'.length);
+    /** 不是 JSON 就回 400（和 Go 助手一样） */
+    const parse = (buf) => {
+      try {
+        return JSON.parse(buf.toString('utf8'));
+      } catch {
+        throw Object.assign(new Error('内容不是 JSON'), { status: 400 });
+      }
+    };
     try {
       if (route === 'info') {
         if (!isLoopback(req)) return send(res, 403, { error: '只能在电脑本机查询' });
@@ -228,7 +236,7 @@ export function createLanRelay(opts) {
       if (route === 'tasks') {
         if (req.method === 'PUT') {
           const buf = await readBody(req, 8 * 1024 * 1024);
-          const n = JSON.parse(buf.toString('utf8')).length;
+          const n = parse(buf).length;
           tasks = blob(buf);
           pcSeen = Date.now();
           bump();
@@ -239,7 +247,7 @@ export function createLanRelay(opts) {
       if (route === 'previews') {
         if (req.method === 'PUT') {
           const buf = await readBody(req, 32 * 1024 * 1024);
-          JSON.parse(buf.toString('utf8'));
+          parse(buf);
           previews = blob(buf);
           bump();
           return send(res, 200, { ok: true });
@@ -251,7 +259,7 @@ export function createLanRelay(opts) {
         if (!/^[a-z]{1,20}$/.test(name)) return send(res, 400, { error: 'name 只能是小写字母' });
         if (req.method === 'PUT') {
           const buf = await readBody(req, 64 * 1024 * 1024);
-          JSON.parse(buf.toString('utf8')); // 不是 JSON 就报错
+          parse(buf);
           const nb = blob(buf);
           const changed = state.get(name)?.tag !== nb.tag;
           state.set(name, nb);
@@ -262,7 +270,7 @@ export function createLanRelay(opts) {
         return sendBlob(req, res, state.get(name) ?? NULL);
       }
       if (route === 'note' && req.method === 'POST') {
-        const n = JSON.parse((await readBody(req, 64 * 1024)).toString('utf8'));
+        const n = parse(await readBody(req, 64 * 1024));
         notes.push({
           n: ++noteN,
           seq: n.seq,
@@ -297,7 +305,7 @@ export function createLanRelay(opts) {
       }
       return send(res, 404, { error: 'not found' });
     } catch (e) {
-      return send(res, 500, {
+      return send(res, e?.status ?? 500, {
         error: e instanceof Error ? e.message : String(e),
       });
     }

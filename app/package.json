@@ -11,9 +11,12 @@
     "test": "vitest run",
     "build:eda": "tsc --noEmit && vite build --mode eda",
     "lan": "tsc --noEmit && vite build && node lan/serve.mjs",
-    "helper": "tsc --noEmit && vite build && node lan/build-helper.mjs"
+    "helper": "tsc --noEmit && vite build && node lan/build-helper.mjs",
+    "build:desktop": "tsc --noEmit && vite build --mode desktop --outDir dist-desktop --emptyOutDir"
   },
   "dependencies": {
+    "@tauri-apps/plugin-process": "^2",
+    "@tauri-apps/plugin-updater": "^2",
     "@tracespace/core": "5.0.0-alpha.0",
     "fflate": "^0.8.4",
     "idb-keyval": "^6.2.1",

@@ -128,5 +128,6 @@
   "看全板": "Fit board",
   "{name} · 红框就是这袋": "{name} · the red box is this bag",
   "关闭（Esc）": "Close (Esc)",
-  "更多操作": "More actions"
+  "更多操作": "More actions",
+  "没认出 Gerber 文件": "No Gerber files recognized"
 }

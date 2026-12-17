@@ -1,0 +1,23 @@
+[package]
+name = "bagscan-relay"
+description = "BagScan 手机连电脑的局域网中转（和 helper/relay.go、app/lan/relay.mjs 同一套接口）"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[[bin]]
+name = "bagscan-relay"
+path = "src/main.rs"
+
+[dependencies]
+axum = { version = "0.8", default-features = false, features = ["http1", "tokio"] }
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "sync", "time"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+serde_urlencoded = "0.7"
+rand = "0.9"
+base64 = "0.22"
+sha1 = "0.10"
+flate2 = "1"
+local-ip-address = "0.6"

@@ -32,7 +32,8 @@ if (rel) {
   const ver = rel.tag_name;
   const date = (rel.published_at || '').slice(0, 10);
   const eext = rel.assets.find((a) => a.name.endsWith('.eext'));
-  const exe = rel.assets.find((a) => a.name.endsWith('.exe'));
+  const exe = rel.assets.find((a) => a.name === 'BagScanHelper.exe');
+  const desktop = rel.assets.find((a) => a.name === 'BagScan-Desktop-Setup.exe');
   const kicad = rel.assets.find((a) => /^bagscan-kicad_v.*\.zip$/.test(a.name));
   html = html.replaceAll('<span class="ver" data-version></span>', `<span class="ver" data-version>${ver}</span>`);
   if (eext) {
@@ -47,10 +48,16 @@ if (rel) {
     html = html.replace(/(data-kicad href=")[^"]*/, `$1${kicad.browser_download_url}`);
     html = html.replace(/(data-kicad-meta>)[^<]*/, `$1${ver} · KiCad 10 · Windows`);
   }
+  if (desktop) {
+    html = html.replace(/(data-desktop href=")[^"]*/, `$1${desktop.browser_download_url}`);
+    html = html.replace(/(data-desktop-meta>)[^<]*/, `$1${ver} · Windows · ${mb(desktop.size)}`);
+  }
   console.log(`最新版本 ${ver}`);
 } else {
   console.log('没取到最新版本，页面用“最新版本”链接');
 }
+// 桌面版还没发布过（最新 Release 里没有安装程序）时不显示下载项，免得点了 404
+if (!rel?.assets?.some((a) => a.name === 'BagScan-Desktop-Setup.exe')) html = html.replace(/<!--desktop-->[\s\S]*?<!--\/desktop-->\s*/, '');
 writeFileSync(join(out, 'index.html'), html);
 cpSync(join(root, 'plugins/jlceda/images/logo.png'), join(assets, 'logo.png'));
 cpSync(join(root, 'plugins/jlceda/images/banner.jpg'), join(assets, 'banner.jpg'));

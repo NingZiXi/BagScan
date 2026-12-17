@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from 'preact/hooks';
 import { renderSVG } from 'uqr';
 import { hostKind } from '../lib/host';
-import { HELPER_DOWNLOAD_URL, helperSupported, lanStatus, phoneUrl, type LanInfo } from '../lib/lan';
+import { inDesktop } from '../lib/desktop';
+import { DESKTOP_DOWNLOAD_URL, HELPER_DOWNLOAD_URL, helperSupported, lanStatus, phoneUrl, type LanInfo } from '../lib/lan';
 import { canSaveHelper, saveHelperInstaller } from '../lib/saveFile';
 import { errText, t } from '../lib/i18n';
 import { Icon } from './Icon';
@@ -104,7 +105,7 @@ export function PhoneDialog({ info, received, tasks, onRetry, onClose }: Props) 
   return (
     <Modal title={t('连接手机')} icon="phone" class="phone-dialog" onClose={onClose}>
         {info === undefined ? (
-          <p>{t('正在连接 BagScan 助手（没在运行的话会自动启动它，稍等几秒）…')}</p>
+          <p>{inDesktop() ? t('正在连接…') : t('正在连接 BagScan 助手（没在运行的话会自动启动它，稍等几秒）…')}</p>
         ) : info === null && !helperSupported() ? (
           <div class="phone-setup">
             <p>
@@ -209,14 +210,24 @@ export function PhoneDialog({ info, received, tasks, onRetry, onClose }: Props) 
                 <div class="phone-help">
                   <b>{keyIssue ? t('手机连不上的原因') : t('手机扫了打不开？')}</b>
                   <ul>
-                    {diag?.firewall === 'missing' && (
-                      <li class="is-key">
-                        {t('BagScan 助手的防火墙放行没加上：再运行一次安装程序，Windows 询问时点“是”。')}
-                        <div>
-                          <HelperDownload label={t('重新下载安装程序')} />
-                        </div>
-                      </li>
-                    )}
+                    {diag?.firewall === 'missing' &&
+                      (inDesktop() ? (
+                        <li class="is-key">
+                          {t('BagScan 的防火墙放行没加上：重新运行一次 BagScan 安装程序（覆盖安装就行），Windows 询问时点“是”。')}
+                          <div>
+                            <a class="button" href={DESKTOP_DOWNLOAD_URL} target="_blank" rel="noreferrer">
+                              <Icon name="download" size={15} /> {t('下载安装程序')}
+                            </a>
+                          </div>
+                        </li>
+                      ) : (
+                        <li class="is-key">
+                          {t('BagScan 助手的防火墙放行没加上：再运行一次安装程序，Windows 询问时点“是”。')}
+                          <div>
+                            <HelperDownload label={t('重新下载安装程序')} />
+                          </div>
+                        </li>
+                      ))}
                     {oldHelper && (
                       <li class="is-key">
                         {t('电脑上运行的是旧版局域网助手（开发用的 pnpm lan）：关掉它的窗口，安装 BagScan 助手。')}

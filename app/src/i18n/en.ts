@@ -3,8 +3,10 @@
 import app from './en/app.json';
 import common from './en/common.json';
 import dialogs from './en/dialogs.json';
+import imp from './en/import.json';
 import lib from './en/lib.json';
 import phone from './en/phone.json';
+import settings from './en/settings.json';
 import work from './en/work.json';
 
-export const EN: Record<string, string> = { ...common, ...lib, ...dialogs, ...work, ...phone, ...app };
+export const EN: Record<string, string> = { ...common, ...lib, ...dialogs, ...work, ...phone, ...app, ...imp, ...settings };

@@ -1,5 +1,11 @@
 # 更新记录
 
+## 未发布
+
+- 新增桌面版（Windows）：给用其他 EDA（Altium、PADS、Eagle、立创EDA 标准版等）的人，不用装插件。在 GitHub Releases 下载 `BagScan-Desktop-Setup.exe` 安装，手机照样能连，不用另装助手。
+- 能导入任何 EDA 导出的生产文件：Gerber + BOM + 坐标文件（贴片坐标）一起拖进来，或者选它们所在的文件夹、压缩包。表格支持 CSV、TSV、KiCad .pos、Eagle .mnt / .mnb、Excel .xlsx，UTF-8、UTF-16、GBK 都能读；坐标单位、Y 轴方向和原点按 Gerber 焊盘自动校准，有 Gerber 时同时生成真实板图。认不出哪列是位号、坐标时，弹出表格让你指定一次。插件里（没打开 PCB 时）也能这样导入。
+- 板图：KiCad 导出全部层时，装配图层（F_Fab / B_Fab）不再被当成钻孔层在板图上打出假孔。
+
 ## 1.0.5
 
 - 界面可以切换中文 / English：顶栏右上角（手机上在页面顶部）点“EN”切到英文，点“中”切回来，选择会记住。没切换过时，嘉立创里跟着嘉立创的界面语言，KiCad 窗口和手机跟着系统语言。BagScan 助手和 KiCad 插件自己弹的对话框跟着 Windows 显示语言。手机页面和 KiCad 窗口由助手提供，要装 1.0.5 的 BagScan 助手才有英文。

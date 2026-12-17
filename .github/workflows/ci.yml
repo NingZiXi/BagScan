@@ -1,4 +1,4 @@
-# 检查：每次推到 main、每个 PR 都跑一遍类型检查、单元测试，并完整构建一次扩展包、KiCad 插件包和助手。
+# 检查：每次推到 main、每个 PR 都跑一遍类型检查、单元测试，并完整构建一次扩展包、KiCad 插件包、助手和桌面版安装程序。
 # 发布流水线（release.yml）也调用这里构建，保证发出去的包和检查过的一样。
 name: 检查
 
@@ -11,6 +11,10 @@ on:
     paths-ignore: ['**.md', 'docs/**', 'site/**', 'LICENSE', '.github/workflows/pages.yml']
   workflow_dispatch:
   workflow_call:
+    secrets:
+      # 桌面版自动更新的签名私钥（tauri signer generate 生成）。只有发布时传进来；平时的检查没有它，就不出更新包
+      TAURI_SIGNING_PRIVATE_KEY:
+        required: false
 
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
@@ -95,5 +99,86 @@ jobs:
             plugins/jlceda/helper/BagScanHelper.exe
             plugins/kicad/build/*.zip
             plugins/kicad/build/*.pcm-metadata.json
+          if-no-files-found: error
+          retention-days: 14
+
+  desktop:
+    name: 桌面版
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 9
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: |
+            app/pnpm-lock.yaml
+            desktop/pnpm-lock.yaml
+
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: helper/go.mod
+          cache: false
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: desktop
+
+      - name: 安装依赖
+        run: |
+          pnpm --dir app install --frozen-lockfile
+          pnpm --dir desktop install --frozen-lockfile
+
+      - name: 版本号和插件一致
+        run: |
+          a=$(node -p "require('./plugins/jlceda/extension.json').version")
+          b=$(node -p "require('./desktop/package.json').version")
+          [ "$a" = "$b" ] || { echo "desktop/package.json 是 $b，extension.json 是 $a"; exit 1; }
+
+      # 三份手机中转（Node 开发服务器、Go 助手、Rust 桌面版）跑同一套接口测试；Go 助手要先有网页才能编译
+      - name: 手机中转接口测试
+        run: |
+          pnpm --dir app build
+          mkdir -p helper/web && cp -r app/dist/. helper/web/
+          node app/lan/protocol-check.mjs
+
+      - name: Rust 检查
+        working-directory: desktop
+        run: |
+          cargo clippy --workspace -- -D warnings
+          cargo test --workspace
+
+      # 有签名私钥（发布时）：顺带给安装包签名，出 .sig，自动更新靠它校验；没有私钥（平时检查、PR）：不出更新包
+      - name: 构建安装程序
+        working-directory: desktop
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ''
+        run: |
+          if [ -n "$TAURI_SIGNING_PRIVATE_KEY" ]; then
+            pnpm build
+            cp target/release/bundle/nsis/BagScan_*_x64-setup.exe.sig BagScan-Desktop-Setup.exe.sig
+          else
+            pnpm build --config '{"bundle":{"createUpdaterArtifacts":false}}'
+          fi
+          cp target/release/bundle/nsis/BagScan_*_x64-setup.exe BagScan-Desktop-Setup.exe
+
+      - name: 上传安装程序
+        uses: actions/upload-artifact@v7
+        with:
+          name: bagscan-desktop
+          path: |
+            desktop/BagScan-Desktop-Setup.exe
+            desktop/BagScan-Desktop-Setup.exe.sig
           if-no-files-found: error
           retention-days: 14

@@ -12,6 +12,8 @@ permissions:
 jobs:
   build:
     uses: ./.github/workflows/ci.yml
+    secrets:
+      TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
 
   release:
     name: 建 Release
@@ -34,7 +36,16 @@ jobs:
           name: bagscan
           path: out
 
-      - name: 建 Release 并上传扩展包、KiCad 插件包和助手
+      - uses: actions/download-artifact@v8
+        with:
+          name: bagscan-desktop
+          path: out
+
+      # 桌面版自动更新读这个文件：版本号、更新说明、安装包地址和签名
+      - name: 生成自动更新信息 latest.json
+        run: node .github/scripts/updater-manifest.mjs "${GITHUB_REF_NAME#v}" "$GITHUB_REPOSITORY" out > out/latest.json
+
+      - name: 建 Release 并上传扩展包、KiCad 插件包、助手和桌面版
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -43,7 +54,7 @@ jobs:
             --title "BagScan ${GITHUB_REF_NAME#v}" \
             --notes-file notes.md \
             --verify-tag \
-            $(find out -name '*.eext' -o -name 'bagscan-kicad_v*.zip' -o -name 'bagscan-kicad_v*.pcm-metadata.json' -o -name 'BagScanHelper.exe')
+            $(find out -name '*.eext' -o -name 'bagscan-kicad_v*.zip' -o -name 'bagscan-kicad_v*.pcm-metadata.json' -o -name 'BagScanHelper.exe' -o -name 'BagScan-Desktop-Setup.exe' -o -name 'BagScan-Desktop-Setup.exe.sig' -o -name 'latest.json')
 
   # Release 建好后在 main 上重新跑一次网站发布，让下载按钮和版本号换成这一版
   # （github-pages 环境只允许 main 发布，所以不能直接在标签上部署）

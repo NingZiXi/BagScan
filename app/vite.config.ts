@@ -6,6 +6,8 @@ import { fileURLToPath, URL } from 'node:url';
 import { createLanRelay } from './lan/relay.mjs';
 
 const here = (p: string) => fileURLToPath(new URL(p, import.meta.url));
+/** 版本号：桌面版和插件同一个版本，以插件的 extension.json 为准（设置 → 关于里显示） */
+const APP_VERSION = (JSON.parse(readFileSync(here('../plugins/jlceda/extension.json'), 'utf8')) as { version: string }).version;
 
 /**
  * 文字识别用的 onnxruntime-web 运行时（wasm 约 15MB）不进仓库：
@@ -71,6 +73,7 @@ export default defineConfig(({ mode }) => {
   return {
     // 相对路径：打包后可直接双击 / 任意子目录托管
     base: './',
+    define: { __APP_VERSION__: JSON.stringify(APP_VERSION) },
     plugins: [preact(), ...(eda ? [viteSingleFile()] : [ortRuntime(), lanRelay()])],
     publicDir: eda ? false : 'public',
     resolve: {

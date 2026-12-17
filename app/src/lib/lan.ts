@@ -3,6 +3,7 @@
 // 手机端：同源访问中转，口令 k 来自二维码里的地址。
 
 import { t } from './i18n';
+import { desktopRelayBase, inDesktop } from './desktop';
 import { inEda, openExternalUrl } from './jlceda';
 
 export interface LanInfo {
@@ -50,7 +51,10 @@ export function helperOutdated(info: LanInfo | null | undefined): string | null 
 }
 
 /** BagScan 助手目前只有 Windows 版（安装、防火墙放行都是 Windows 的做法）；macOS / Linux 上的嘉立创用不了手机功能 */
-export const helperSupported = () => typeof navigator !== 'object' || /Windows/i.test(navigator.userAgent);
+export const helperSupported = () => inDesktop() || typeof navigator !== 'object' || /Windows/i.test(navigator.userAgent);
+
+/** 桌面版安装程序：最新发布里的附件（文件名固定，CI 里改的名） */
+export const DESKTOP_DOWNLOAD_URL = 'https://github.com/NingZiXi/BagScan/releases/latest/download/BagScan-Desktop-Setup.exe';
 
 /** BagScan 助手安装程序：最新发布里的附件（嘉立创里不用它，直接从插件包保存；KiCad 和网页版用这个） */
 export const HELPER_DOWNLOAD_URL = 'https://github.com/NingZiXi/BagScan/releases/latest/download/BagScanHelper.exe';
@@ -118,7 +122,10 @@ async function getJson<T>(url: string, init?: RequestInit, timeout = 4000): Prom
 
 /** 找电脑上的中转：先试当前网页所在的服务器，再试本机的局域网助手 */
 export async function findRelay(): Promise<LanInfo | null> {
-  const bases = location.protocol.startsWith('http') ? ['', `http://localhost:${LAN_PORT}`] : [`http://localhost:${LAN_PORT}`];
+  // 桌面版：只认自己带的中转（不能连到插件的 BagScan 助手上）
+  const desktop = inDesktop() ? await desktopRelayBase().catch(() => null) : null;
+  if (inDesktop() && !desktop) return null;
+  const bases = desktop ? [desktop] : location.protocol.startsWith('http') ? ['', `http://localhost:${LAN_PORT}`] : [`http://localhost:${LAN_PORT}`];
   for (const base of bases) {
     try {
       const info = await getJson<Omit<LanInfo, 'base'>>(`${base}/api/lan/info`, undefined, 2500);

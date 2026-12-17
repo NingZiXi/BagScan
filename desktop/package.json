@@ -1,0 +1,16 @@
+{
+  "name": "bagscan-desktop",
+  "private": true,
+  "version": "1.0.6",
+  "type": "module",
+  "scripts": {
+    "web": "pnpm --dir ../app build:desktop",
+    "dev": "tauri dev",
+    "build": "tauri build",
+    "icons": "tauri icon ../plugins/jlceda/images/logo.png -o src-tauri/icons",
+    "test:relay": "node ../app/lan/protocol-check.mjs"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.9.0"
+  }
+}

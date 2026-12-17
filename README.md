@@ -36,10 +36,12 @@
 <p align="center">
   <a href="https://jlc-ext.com/item/nzxhj/bagscan"><img src="https://img.shields.io/badge/%E5%98%89%E7%AB%8B%E5%88%9BEDA%20%E6%89%A9%E5%B1%95%20%C2%B7%20%E4%B8%8B%E8%BD%BD-e8772e?style=for-the-badge&logo=data:image/svg%2bxml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI+PHBhdGggZmlsbD0id2hpdGUiIGQ9Ik0xMSAzaDJ2MTAuMmwzLjYtMy42IDEuNCAxLjRMMTIgMTdsLTYtNiAxLjQtMS40TDExIDEzLjJ6TTQgMTloMTZ2Mkg0eiIvPjwvc3ZnPg==" alt="下载嘉立创EDA 扩展"></a>
   <a href="https://github.com/NingZiXi/BagScan/releases/latest"><img src="https://img.shields.io/badge/KiCad%20%E6%8F%92%E4%BB%B6%20%C2%B7%20%E4%B8%8B%E8%BD%BD-314cb0?style=for-the-badge&logo=kicad&logoColor=white" alt="下载 KiCad 插件"></a>
+  <a href="https://github.com/NingZiXi/BagScan/releases/latest/download/BagScan-Desktop-Setup.exe"><img src="https://img.shields.io/badge/%E6%A1%8C%E9%9D%A2%E7%89%88%20%C2%B7%20%E5%85%B6%E4%BB%96%20EDA-3a3a3a?style=for-the-badge&logo=windows&logoColor=white" alt="下载桌面版（其他 EDA）"></a>
 </p>
 
 > **嘉立创EDA 扩展**：已上架[嘉立创扩展广场](https://jlc-ext.com/item/nzxhj/bagscan)（搜索 BagScan）。在页面上点“下载”，再到嘉立创EDA 专业版里点“高级 → 扩展 → 扩展管理器 → 导入”安装；[GitHub Releases](https://github.com/NingZiXi/BagScan/releases/latest) 里也是同一个扩展包。用手机时还需要 BagScan 助手，可在扩展面板里下载，也可以[直接下载 BagScanHelper.exe](https://github.com/NingZiXi/BagScan/releases/latest/download/BagScanHelper.exe)（Windows）。<br>
-> **KiCad 插件**（KiCad 10 及以上，目前只有 Windows）：在 [GitHub Releases](https://github.com/NingZiXi/BagScan/releases/latest) 下载 `bagscan-kicad_v版本号.zip`，KiCad 里点“工具 → 扩展内容管理器 → 从文件安装…”选它，再在“设置 → 偏好设置 → 插件”里勾选“启用 KiCad API”（没勾选时工具栏上不会出现按钮）。装好后 PCB 编辑器工具栏上多一个 BagScan 按钮，点它打开料袋助手窗口。KiCad 版要用 [BagScan 助手](https://github.com/NingZiXi/BagScan/releases/latest/download/BagScanHelper.exe)，没装时插件会提示。详见 [plugins/kicad](plugins/kicad/README.md)。
+> **KiCad 插件**（KiCad 10 及以上，目前只有 Windows）：在 [GitHub Releases](https://github.com/NingZiXi/BagScan/releases/latest) 下载 `bagscan-kicad_v版本号.zip`，KiCad 里点“工具 → 扩展内容管理器 → 从文件安装…”选它，再在“设置 → 偏好设置 → 插件”里勾选“启用 KiCad API”（没勾选时工具栏上不会出现按钮）。装好后 PCB 编辑器工具栏上多一个 BagScan 按钮，点它打开料袋助手窗口。KiCad 版要用 [BagScan 助手](https://github.com/NingZiXi/BagScan/releases/latest/download/BagScanHelper.exe)，没装时插件会提示。详见 [plugins/kicad](plugins/kicad/README.md)。<br>
+> **桌面版**（Windows，给用 Altium、PADS、Eagle、立创EDA 标准版等其他 EDA 的人）：[下载 BagScan-Desktop-Setup.exe](https://github.com/NingZiXi/BagScan/releases/latest/download/BagScan-Desktop-Setup.exe) 安装。把 EDA 导出的 Gerber、BOM、坐标文件（贴片坐标）拖进窗口，或者选它们所在的文件夹，就能用；手机照样能连，不用另装助手。详见 [desktop](desktop/README.md)。
 
 <br>
 
@@ -140,6 +142,8 @@
 > [!NOTE]
 > 手机功能要用到 BagScan 助手，目前只有 Windows 版。macOS / Linux 上其余功能都能用：照片用微信、隔空投送传到电脑，扫码用 USB 扫码枪或输入 C 编号。
 
+**用其他 EDA**：装[桌面版](https://github.com/NingZiXi/BagScan/releases/latest/download/BagScan-Desktop-Setup.exe)，在 EDA 里导出生产文件（Gerber、BOM、坐标文件，下单打样贴片时导出的那些），拖进 BagScan 窗口或点“选文件夹”。认不出哪列是位号、坐标时，会让你在表格上指定一次。
+
 拍照建议、常见问题等更多说明见 [使用说明](plugins/jlceda/README.md)。
 
 ## 开发
@@ -156,6 +160,9 @@ cd app && pnpm install && pnpm test        # 网页应用：单元测试
 pnpm helper                                # 构建手机页面并编译 BagScan 助手（输出到 plugins/jlceda/helper/）
 cd ../plugins/jlceda && npm install
 npm run build:all                          # 构建面板并打包扩展，输出 build/dist/bagscan_v*.eext
+cd ../../desktop && pnpm install
+pnpm build                                 # 桌面版（要装 Rust），输出 target/release/bundle/nsis/BagScan_*_x64-setup.exe
+cd ../app && node lan/protocol-check.mjs    # 手机中转接口测试：Node / Go / Rust 三份实现跑同一套检查
 ```
 
 更多见 [plugins/jlceda/DEVELOPMENT.md](plugins/jlceda/DEVELOPMENT.md)。README 里的两张动画由 [docs/readme/make_svgs.py](docs/readme/make_svgs.py) 生成。
@@ -169,13 +176,13 @@ npm run build:all                          # 构建面板并打包扩展，输�
 
 GitHub Actions 会自动检查和发布（见 `.github/workflows/`）：
 
-- **检查**：每次推到 `main`、每个 PR 都跑类型检查、单元测试，并完整构建一次扩展包和助手。构建结果可以在这次运行的页面下载。
-- **发布**：推一个 `v*` 标签就构建并建 GitHub Release，附上扩展包和助手。
+- **检查**：每次推到 `main`、每个 PR 都跑类型检查、单元测试，并完整构建一次扩展包、助手和桌面版安装程序。构建结果可以在这次运行的页面下载。
+- **发布**：推一个 `v*` 标签就构建并建 GitHub Release，附上扩展包、助手和桌面版安装程序。
 - **网站**：改了 `site/` 推到 `main`，或者发了新版本，都会重新发布[官网](https://ningzixi.github.io/BagScan/)。
 
 发版步骤：
 
-1. 改 `plugins/jlceda/extension.json` 的版本号；如果手机页面有改动，同时改 `app/src/lib/lan.ts` 里的 `HELPER_MIN`。
+1. 改 `plugins/jlceda/extension.json` 和 `desktop/package.json` 的版本号（两个要一样）；如果手机页面有改动，同时改 `app/src/lib/lan.ts` 里的 `HELPER_MIN`。
 2. 把 `plugins/jlceda/CHANGELOG.md` 里的 `## 未发布` 改成 `## 新版本号`（没有就新加一段），Release 说明就取这一段。平时改了东西先记在 `## 未发布` 下面。
 3. 提交、推送，再打标签推送：`git tag v1.1.0 && git push origin v1.1.0`。标签和版本号不一致时，发布会停下。
 4. 发布流水线跑完后，从 Release 下载 `bagscan_v<版本>.eext`，到[嘉立创扩展广场](https://ext.lceda.cn/)右上角“扩展管理 → 扩展上传”手动上传，等审核通过后上架。扩展广场没有公开的上传接口，这一步没法自动化；每个新版本都要重新上传、重新审核。商城上的介绍和更新记录取自扩展包里的 `README.md` 和 `CHANGELOG.md`，不用在网页上另填。
@@ -192,10 +199,11 @@ GitHub Actions 会自动检查和发布（见 `.github/workflows/`）：
 | `app/` | 核心网页应用（Preact + Vite），电脑和手机共用，离线可用 |
 | `plugins/jlceda/` | 嘉立创EDA 扩展：嵌入面板，读取当前 PCB、生成真实板图和 3D 器件，在画布上选中器件 |
 | `helper/` | BagScan 助手（Go）：在局域网里转发手机的连接、提供手机页面 |
+| `desktop/` | 桌面版（Tauri 2 + Rust）：给用其他 EDA 的人，窗口里是同一套网页，自带手机中转（[接口说明](docs/phone-protocol.md)） |
 | `plugins/kicad/` | KiCad 插件：PCB 编辑器工具栏按钮，在单独的窗口里打开 BagScan，读取当前板子、生成真实板图和 3D 器件，在 KiCad 里选中器件 |
 | `site/` | [官网](https://ningzixi.github.io/BagScan/)（纯静态页面，`node site/build.mjs` 生成到 `_site/`；推到 main 或发新版本后自动发布到 GitHub Pages） |
 | `shared/schema/` | 共用的数据格式（inventory / board / session） |
-| `docs/` | [项目规划](docs/plan.md)、[技术验证结论](docs/m0-spike.md) |
+| `docs/` | [项目规划](docs/plan.md)、[桌面版规划](docs/desktop-plan.md)、[手机中转接口](docs/phone-protocol.md)、[技术验证结论](docs/m0-spike.md) |
 | `spikes/` | 技术验证脚本 |
 
 </details>

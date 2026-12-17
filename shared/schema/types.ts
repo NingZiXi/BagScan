@@ -87,7 +87,14 @@ export interface Board {
   format: 'bagscan.board';
   version: 1;
   name?: string;
-  source: { tool: 'kicad' | 'jlceda' | 'csv'; toolVersion?: string; file?: string; exportedAt?: string };
+  source: {
+    tool: 'kicad' | 'jlceda' | 'csv';
+    toolVersion?: string;
+    file?: string;
+    exportedAt?: string;
+    /** 生产文件导入（csv）：用到了哪几样文件，首页据此显示还缺什么 */
+    files?: { gerber: number; gerberFrom?: string[]; cpl: string[]; bom: string[] };
+  };
   size?: { w: number; h: number };
   outline?: [number, number][][];
   components: Component[];

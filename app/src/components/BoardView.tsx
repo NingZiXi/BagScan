@@ -73,7 +73,7 @@ export function BoardView({ board, art, side, highlight, done, onPick }: Props) 
     const dpr = Math.min(2, window.devicePixelRatio || 1);
     const cw = Math.round(el.clientWidth * dpr);
     const ch = Math.round(el.clientHeight * dpr);
-    if (c.width !== cw || c.height !== ch) (c.width = cw), (c.height = ch);
+    if (c.width !== cw || c.height !== ch) ((c.width = cw), (c.height = ch));
     const g = c.getContext('2d')!;
     // 与 SVG 的 preserveAspectRatio="xMidYMid meet" 一致
     const k = Math.min(cw / vb.w, ch / vb.h);
@@ -107,7 +107,7 @@ export function BoardView({ board, art, side, highlight, done, onPick }: Props) 
   function draw3d(cw: number, ch: number, k: number, ox: number, oy: number) {
     const c = gl3d.current;
     if (!c || !model || !art) return;
-    if (c.width !== cw || c.height !== ch) (c.width = cw), (c.height = ch);
+    if (c.width !== cw || c.height !== ch) ((c.width = cw), (c.height = ch));
     try {
       if (!r3d.current || r3d.current.r.canvas !== c) r3d.current = { r: new Board3dRenderer(c), key: null };
       const key = [model, side];
@@ -228,9 +228,7 @@ export function BoardView({ board, art, side, highlight, done, onPick }: Props) 
       <svg ref={svg} viewBox={`${vb.x} ${vb.y} ${vb.w} ${vb.h}`} preserveAspectRatio="xMidYMid meet">
         {art && !artSrc && <rect x={bounds[0]} y={bounds[1]} width={bounds[2] - bounds[0]} height={bounds[3] - bounds[1]} rx={1} style={{ fill: MASK_COLORS[color].mask }} />}
         {artUrl ? (
-          <>
-            {comps.some((c) => highlight.has(c.ref)) && <rect class="bv-dim" x={bounds[0] - 1} y={bounds[1] - 1} width={bounds[2] - bounds[0] + 2} height={bounds[3] - bounds[1] + 2} rx={1} />}
-          </>
+          <>{comps.some((c) => highlight.has(c.ref)) && <rect class="bv-dim" x={bounds[0] - 1} y={bounds[1] - 1} width={bounds[2] - bounds[0] + 2} height={bounds[3] - bounds[1] + 2} rx={1} />}</>
         ) : (
           <>
             <rect class="bv-board" x={bounds[0]} y={bounds[1]} width={bounds[2] - bounds[0]} height={bounds[3] - bounds[1]} style={{ fill: MASK_COLORS[color].mask }} />
@@ -257,15 +255,7 @@ export function BoardView({ board, art, side, highlight, done, onPick }: Props) 
               }}
             >
               <title>{[c.ref, c.value, c.footprint].filter(Boolean).join('  ')}</title>
-              <rect
-                class="bv-body"
-                x={b[0] - m}
-                y={b[1] - m}
-                width={b[2] - b[0] + 2 * m}
-                height={b[3] - b[1] + 2 * m}
-                rx={artUrl ? m : 0}
-                style={{ strokeWidth: vb.w * (hl ? (artUrl ? 0.0035 : 0.004) : 0.0015) }}
-              />
+              <rect class="bv-body" x={b[0] - m} y={b[1] - m} width={b[2] - b[0] + 2 * m} height={b[3] - b[1] + 2 * m} rx={artUrl ? m : 0} style={{ strokeWidth: vb.w * (hl ? (artUrl ? 0.0035 : 0.004) : 0.0015) }} />
               {pads && c.pads?.map((p, i) => <PadShape key={i} p={p} X={X} mirror={mirror} />)}
             </g>
           );
@@ -305,39 +295,69 @@ interface ArtSource {
   base: HTMLCanvasElement;
 }
 
-/** 板图 SVG → 已解码的图片 + 整板位图（最长边 4096px）；换面/换板图时重建 */
-function useArtSource(art: BoardArt | null | undefined, side: 'top' | 'bottom', color: MaskColor): ArtSource | null {
-  const [src, setSrc] = useState<ArtSource | null>(null);
-  const shown = useRef<{ art: unknown; side: string } | null>(null);
-  useEffect(() => {
-    // 只换颜色时先留着旧图，新图好了再替换；换板图或换面才清掉
-    if (!shown.current || shown.current.art !== art || shown.current.side !== side) setSrc(null);
-    shown.current = { art, side };
-    if (!art) return;
-    let alive = true;
-    // 给根节点写上固有尺寸（10 px/mm），drawImage 的源坐标就按这个算
-    const [, , vw, vh] = art.viewBox;
-    const w = Math.round(vw * 10);
-    const h = Math.round(vh * 10);
-    const svgText = recolorArt(art[side], color).replace(/^<svg /, `<svg width="${w}" height="${h}" preserveAspectRatio="none" `);
-    const url = URL.createObjectURL(new Blob([svgText], { type: 'image/svg+xml' }));
-    const img = new Image();
-    img.src = url;
-    img
+/**
+ * 板图 SVG → 已解码的图片 + 整板位图（最长边 4096px）。
+ * 这一步很重（1MB 的 SVG 解码、再画成 4096px 位图，几百毫秒），按板图对象 + 面 + 颜色缓存：
+ * 切页面、扫码焊接 / 照片找料来回切时板图组件重新挂上，直接拿现成的，不再重做。板图换了，旧的跟着被回收。
+ */
+const artCache = new WeakMap<BoardArt, Map<string, { ready: Promise<ArtSource | null>; value?: ArtSource | null }>>();
+
+function artEntry(art: BoardArt, side: 'top' | 'bottom', color: MaskColor) {
+  let m = artCache.get(art);
+  if (!m) artCache.set(art, (m = new Map()));
+  const key = side + '|' + color;
+  let e = m.get(key);
+  if (e) return e;
+  // 给根节点写上固有尺寸（10 px/mm），drawImage 的源坐标就按这个算
+  const [, , vw, vh] = art.viewBox;
+  const w = Math.round(vw * 10);
+  const h = Math.round(vh * 10);
+  const svgText = recolorArt(art[side], color).replace(/^<svg /, `<svg width="${w}" height="${h}" preserveAspectRatio="none" `);
+  // 图片在缓存里会一直拿来画（放大时补清晰的那张），网址不回收；板图对象没了它跟着一起被回收
+  const url = URL.createObjectURL(new Blob([svgText], { type: 'image/svg+xml' }));
+  const img = new Image();
+  img.src = url;
+  const entry: { ready: Promise<ArtSource | null>; value?: ArtSource | null } = {
+    ready: img
       .decode()
       .then(() => {
-        if (!alive) return;
         const s = 4096 / Math.max(w, h);
         const base = document.createElement('canvas');
         base.width = Math.round(w * s);
         base.height = Math.round(h * s);
         base.getContext('2d')!.drawImage(img, 0, 0, base.width, base.height);
-        setSrc({ img, w, h, base });
+        return (entry.value = { img, w, h, base });
       })
-      .catch(() => undefined);
+      .catch(() => (entry.value = null)),
+  };
+  m.set(key, entry);
+  return entry;
+}
+
+/** 板子一导入就在空闲时把板图准备好（扫码焊接、核对匹配用的蓝色阻焊、顶面），第一次打开那页也不用等 */
+export function warmBoardArt(art: BoardArt | null | undefined) {
+  if (!art) return;
+  const idle = (window as Window & { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number }).requestIdleCallback;
+  const go = () => void artEntry(art, 'top', 'blue');
+  if (idle) idle(go, { timeout: 2000 });
+  else setTimeout(go, 300);
+}
+
+/** 板图 SVG → 已解码的图片 + 整板位图；有缓存直接用（第一帧就画出来），换面/换板图时重建 */
+function useArtSource(art: BoardArt | null | undefined, side: 'top' | 'bottom', color: MaskColor): ArtSource | null {
+  const [src, setSrc] = useState<ArtSource | null>(() => (art ? (artEntry(art, side, color).value ?? null) : null));
+  const shown = useRef<{ art: unknown; side: string } | null>(null);
+  useEffect(() => {
+    const e = art ? artEntry(art, side, color) : null;
+    // 只换颜色时先留着旧图，新图好了再替换；换板图或换面才清掉
+    if (!e?.value && (!shown.current || shown.current.art !== art || shown.current.side !== side)) setSrc(null);
+    shown.current = { art, side };
+    if (!e) return;
+    if (e.value !== undefined) return void setSrc(e.value);
+    let alive = true;
+    void e.ready.then((v) => alive && setSrc(v));
     return () => {
       alive = false;
-      URL.revokeObjectURL(url);
     };
   }, [art, side, color]);
   return src;
@@ -402,7 +422,7 @@ function placeLabels<T extends { b: Box; text: string }>(items: T[], font: numbe
       // 压住别的标签不行；压住器件尽量少
       if (labels.some((t) => area(c, t) > 0)) continue;
       const cost = bodies.reduce((s, t) => s + area(c, t), 0);
-      if (cost < bestCost - 1e-9) (best = c), (bestCost = cost);
+      if (cost < bestCost - 1e-9) ((best = c), (bestCost = cost));
       if (cost === 0) break;
     }
     if (!best) continue;
