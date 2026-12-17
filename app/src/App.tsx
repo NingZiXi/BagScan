@@ -1,4 +1,4 @@
-import { inDesktop } from './lib/desktop';
+import { desktopIsMac, inDesktop } from './lib/desktop';
 import { checkUpdate, getUpdateVersion, useUpdate } from './lib/update';
 import { loadPrefs } from './lib/prefs';
 import { titleBarDrag, WinControls } from './components/WinControls';
@@ -1458,7 +1458,7 @@ export function App() {
             </span>
             {phoneOn && <i class="dot" />}
           </button>
-          {desk && <WinControls />}
+          {desk && !desktopIsMac() && <WinControls />}
         </span>
       </nav>
       <div class="bars">

@@ -12,6 +12,9 @@ const tauri = (): TauriInternals | undefined => (globalThis as { __TAURI_INTERNA
 /** 在桌面版窗口里 */
 export const inDesktop = () => !!tauri();
 
+/** 桌面版跑在 macOS 上（窗口用系统的红黄绿按钮，见 desktop/src-tauri/tauri.macos.conf.json） */
+export const desktopIsMac = () => inDesktop() && /Macintosh|Mac OS X/.test(navigator.userAgent);
+
 /** 桌面版自带的手机中转地址；没起来返回 null */
 export async function desktopRelayBase(): Promise<string | null> {
   const port = (await tauri()?.invoke('relay_port')) as number | undefined;

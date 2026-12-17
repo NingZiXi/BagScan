@@ -2,6 +2,9 @@
 
 ## 未发布
 
+- 桌面版新增 macOS 版（Apple 芯片和 Intel 都能用，macOS 11 及以上）和 Linux 版（AppImage、deb），都能自动更新。macOS 版没有经过苹果公证，第一次打开被拦时到“系统设置 → 隐私与安全性”里点“仍要打开”，见 [macOS 安装说明](https://github.com/NingZiXi/BagScan/blob/main/desktop/MACOS.md)。这两个系统的版本刚加上，遇到问题请提 issue。
+- 在 macOS、Linux 上的嘉立创里点“连接手机”时，提示可以改用桌面版来用手机（BagScan 助手只有 Windows 版）。
+
 ## 1.0.6
 
 - 新增桌面版（Windows）：给用其他 EDA（Altium、PADS、Eagle、立创EDA 标准版等）的人，不用装插件。在 GitHub Releases 下载 `BagScan-Desktop-Setup.exe` 安装，手机照样能连，不用另装助手。

@@ -6,11 +6,27 @@
 
 ## 安装
 
-Windows 10 / 11：从 [GitHub Releases](https://github.com/NingZiXi/BagScan/releases/latest) 下载 `BagScan-Desktop-Setup.exe` 运行。
+从 [GitHub Releases](https://github.com/NingZiXi/BagScan/releases/latest) 下载对应系统的安装包。装好后有新版本时，BagScan 会提示更新。
+
+**Windows 10 / 11**：`BagScan-Desktop-Setup.exe`
 
 - 装在当前用户下，不需要管理员权限。
 - 安装时 Windows 会问一次“是否允许更改”：这是给 BagScan 加一条防火墙放行规则（只放行 BagScan、只限局域网），手机才能连上电脑。点了“否”也能装完，只是手机连不上；再运行一次安装程序就能补上。
 - 安装程序没有数字签名，Windows SmartScreen 可能提示“已保护你的电脑”：点“更多信息 → 仍要运行”。
+
+**macOS 11 及以上**（Apple 芯片和 Intel 都能用）：`BagScan-Desktop-macOS.dmg`
+
+- 打开 dmg，把 BagScan 拖进“应用程序”再打开。
+- 没有经过苹果公证，第一次打开可能被拦：到“系统设置 → 隐私与安全性”里点“仍要打开”。详见 [macOS 安装说明](MACOS.md)。
+- 第一次连手机时，如果 macOS 问“是否允许 BagScan 接受传入网络连接”，点“允许”。
+
+**Linux**（x86_64）：`BagScan-Desktop-Linux.AppImage` 或 `BagScan-Desktop-Linux.deb`
+
+- AppImage：`chmod +x BagScan-Desktop-Linux.AppImage` 后直接运行，能自动更新。
+- deb（Debian、Ubuntu）：`sudo apt install ./BagScan-Desktop-Linux.deb`，更新时下载新的 deb 再装一次。
+- 开着防火墙（比如 ufw）的话，要放行 BagScan 的手机连接端口 5191–5199（TCP），手机才能连上。
+
+macOS、Linux 版是 1.0.7 新加的，还没在很多机器上用过，遇到问题请[提 issue](https://github.com/NingZiXi/BagScan/issues)，写上系统版本。
 
 ## 导入板子
 
@@ -29,12 +45,12 @@ Windows 10 / 11：从 [GitHub Releases](https://github.com/NingZiXi/BagScan/rele
 
 ## 开发
 
-需要 Node.js 20+、pnpm、Rust（stable，Windows 上用 MSVC 工具链）。
+需要 Node.js 20+、pnpm、Rust（stable，Windows 上用 MSVC 工具链）。Linux 上还要装 Tauri 需要的系统库（`libwebkit2gtk-4.1-dev` 等，见 [Tauri 文档](https://v2.tauri.app/start/prerequisites/#linux)）。
 
 ```bash
 pnpm install
 pnpm dev        # 窗口加载 app 的 vite 开发服务器（5187 端口），改网页即时生效
-pnpm build      # 发布版 + NSIS 安装程序：target/release/bundle/nsis/
+pnpm build      # 发布版 + 安装包：target/release/bundle/（Windows 是 nsis/，macOS 是 dmg/，Linux 是 deb/、appimage/）
 ```
 
 | 目录 | 说明 |
@@ -42,6 +58,7 @@ pnpm build      # 发布版 + NSIS 安装程序：target/release/bundle/nsis/
 | `relay/` | 手机中转（axum）：接口和 BagScan 助手（`helper/relay.go`）一样，见 [docs/phone-protocol.md](../docs/phone-protocol.md)。`cargo run -p bagscan-relay -- --port 5294 --dir <网页目录>` 可以单独跑 |
 | `src-tauri/` | 桌面程序：起中转（5191 端口，被占用时往后找），保存文件、选文件、读文件夹、看文件夹有没有变 |
 | `src-tauri/windows/hooks.nsh` | 安装 / 卸载时加 / 删防火墙规则 |
+| `src-tauri/tauri.macos.conf.json`、`tauri.linux.conf.json` | 各系统和 Windows 不一样的设置：macOS 用系统的红黄绿按钮、打 dmg、临时（ad-hoc）签名；Linux 打 deb 和 AppImage |
 
 窗口里的网页就是 `app/`（`pnpm --dir ../app build:desktop` 构建到 `app/dist-desktop`，含文字识别模型），通过 `app/src/lib/desktop.ts` 调本机功能。
 改手机中转的接口后跑一遍 `node ../app/lan/protocol-check.mjs`，三份实现要一起过。

@@ -54,6 +54,9 @@ export function helperOutdated(info: LanInfo | null | undefined): string | null 
 export const helperSupported = () => inDesktop() || typeof navigator !== 'object' || /Windows/i.test(navigator.userAgent);
 
 /** 桌面版安装程序：最新发布里的附件（文件名固定，CI 里改的名） */
+/** 最新版本的下载页（各系统的桌面版都在这里） */
+export const RELEASES_URL = 'https://github.com/NingZiXi/BagScan/releases/latest';
+/** Windows 桌面版安装程序（防火墙放行没加上时让用户重装） */
 export const DESKTOP_DOWNLOAD_URL = 'https://github.com/NingZiXi/BagScan/releases/latest/download/BagScan-Desktop-Setup.exe';
 
 /** BagScan 助手安装程序：最新发布里的附件（嘉立创里不用它，直接从插件包保存；KiCad 和网页版用这个） */

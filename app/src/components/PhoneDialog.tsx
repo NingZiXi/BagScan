@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'preact/hooks';
 import { renderSVG } from 'uqr';
 import { hostKind } from '../lib/host';
 import { inDesktop } from '../lib/desktop';
-import { DESKTOP_DOWNLOAD_URL, HELPER_DOWNLOAD_URL, helperSupported, lanStatus, phoneUrl, type LanInfo } from '../lib/lan';
+import { DESKTOP_DOWNLOAD_URL, HELPER_DOWNLOAD_URL, RELEASES_URL, helperSupported, lanStatus, phoneUrl, type LanInfo } from '../lib/lan';
 import { canSaveHelper, saveHelperInstaller } from '../lib/saveFile';
 import { errText, t } from '../lib/i18n';
 import { Icon } from './Icon';
@@ -110,7 +110,10 @@ export function PhoneDialog({ info, received, tasks, onRetry, onClose }: Props) 
           <div class="phone-setup">
             <p>
               <b>{t('手机连电脑要用到 BagScan 助手，它目前只有 Windows 版')}</b>
-              {t('，这台电脑上用不了手机扫码和手机拍照。macOS / Linux 版在计划中。')}
+              {t('，所以在这台电脑的嘉立创里用不了手机扫码和手机拍照。想用手机，可以改用 BagScan 桌面版（有 macOS、Linux 版）：在嘉立创里导出 Gerber、BOM、坐标文件，拖进桌面版就行。')}
+              <a href={RELEASES_URL} target="_blank" rel="noreferrer">
+                {t('下载桌面版')}
+              </a>
             </p>
             <p>{t('其余功能都能正常用：')}</p>
             <ul>

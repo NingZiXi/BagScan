@@ -1620,6 +1620,8 @@ button.kit-sheet:focus-visible { outline: 2px solid var(--accent); outline-offse
 .is-desktop body { user-select: none; }
 .is-desktop input, .is-desktop textarea, .is-desktop [contenteditable], .is-desktop .selectable { user-select: text; }
 .is-desktop .topbar { padding-right: 0; }
+/* macOS：左上角留给系统的红黄绿按钮（tauri.macos.conf.json 里 trafficLightPosition 对齐 48px 高的顶栏），右边没有自绘按钮 */
+.is-mac .topbar { padding-left: 80px; padding-right: 12px; }
 .is-desktop .topbar-right { gap: 8px; }
 .win-ctl { display: flex; align-self: stretch; margin-left: 4px; }
 .win-ctl .wc { width: 46px; height: 100%; padding: 0; border: 0; border-radius: 0; background: transparent; color: var(--text-2); transition: background-color .12s, color .12s; }

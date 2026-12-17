@@ -33,7 +33,12 @@ if (rel) {
   const date = (rel.published_at || '').slice(0, 10);
   const eext = rel.assets.find((a) => a.name.endsWith('.eext'));
   const exe = rel.assets.find((a) => a.name === 'BagScanHelper.exe');
-  const desktop = rel.assets.find((a) => a.name === 'BagScan-Desktop-Setup.exe');
+  const desktop = {
+    win: rel.assets.find((a) => a.name === 'BagScan-Desktop-Setup.exe'),
+    mac: rel.assets.find((a) => a.name === 'BagScan-Desktop-macOS.dmg'),
+    linux: rel.assets.find((a) => a.name === 'BagScan-Desktop-Linux.AppImage'),
+    deb: rel.assets.find((a) => a.name === 'BagScan-Desktop-Linux.deb'),
+  };
   const kicad = rel.assets.find((a) => /^bagscan-kicad_v.*\.zip$/.test(a.name));
   html = html.replaceAll('<span class="ver" data-version></span>', `<span class="ver" data-version>${ver}</span>`);
   if (eext) {
@@ -48,16 +53,20 @@ if (rel) {
     html = html.replace(/(data-kicad href=")[^"]*/, `$1${kicad.browser_download_url}`);
     html = html.replace(/(data-kicad-meta>)[^<]*/, `$1${ver} · KiCad 10 · Windows`);
   }
-  if (desktop) {
-    html = html.replace(/(data-desktop href=")[^"]*/, `$1${desktop.browser_download_url}`);
-    html = html.replace(/(data-desktop-meta>)[^<]*/, `$1${ver} · Windows · ${mb(desktop.size)}`);
+  for (const [os, a] of Object.entries(desktop)) {
+    if (a) html = html.replace(new RegExp(`(data-desktop="${os}" href=")[^"]*`), `$1${a.browser_download_url}`);
   }
+  if (desktop.win) html = html.replace(/(data-desktop-meta>)[^<]*/, `$1${ver} · Altium、PADS、Eagle 等`);
   console.log(`最新版本 ${ver}`);
 } else {
   console.log('没取到最新版本，页面用“最新版本”链接');
 }
 // 桌面版还没发布过（最新 Release 里没有安装程序）时不显示下载项，免得点了 404
 if (!rel?.assets?.some((a) => a.name === 'BagScan-Desktop-Setup.exe')) html = html.replace(/<!--desktop-->[\s\S]*?<!--\/desktop-->\s*/, '');
+// macOS、Linux 版从 1.0.7 开始才有：最新 Release 里还没有时，先只显示 Windows 按钮，不显示这两个系统的说明
+else if (!rel.assets.some((a) => a.name === 'BagScan-Desktop-macOS.dmg')) {
+  html = html.replace(/\s*<a class="btn btn-light" data-desktop="(mac|linux)"[^>]*>[^<]*<\/a>/g, '').replace(/<span data-desktop-more>[\s\S]*?<\/span><\/p>/, '</p>');
+}
 writeFileSync(join(out, 'index.html'), html);
 cpSync(join(root, 'plugins/jlceda/images/logo.png'), join(assets, 'logo.png'));
 cpSync(join(root, 'plugins/jlceda/images/banner.jpg'), join(assets, 'banner.jpg'));
