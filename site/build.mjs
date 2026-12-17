@@ -66,7 +66,14 @@ if (!rel?.assets?.some((a) => a.name === 'BagScan-Desktop-Setup.exe')) html = ht
 // macOS、Linux 版从 1.0.7 开始才有：最新 Release 里还没有时，先只显示 Windows 按钮，不显示这两个系统的说明
 else if (!rel.assets.some((a) => a.name === 'BagScan-Desktop-macOS.dmg')) {
   html = html.replace(/\s*<a class="btn btn-light" data-desktop="(mac|linux)"[^>]*>[^<]*<\/a>/g, '').replace(/<span data-desktop-more>[\s\S]*?<\/span><\/p>/, '</p>');
+  // 只有一个按钮时还是原来的样子：名字在左，“下载 .exe”在右
+  html = html.replace('class="dl-item dl-multi"', 'class="dl-item"').replace(/(data-desktop="win"[^>]*>)Windows</, '$1下载 .exe<');
 }
+// 介绍和常见问题里两种说法：发布过 macOS、Linux 版的留 <!--mac-->，还没发布的留 <!--nomac-->（“下个版本推出”）
+const hasMac = !!rel?.assets?.some((a) => a.name === 'BagScan-Desktop-macOS.dmg');
+html = html
+  .replace(hasMac ? /<!--nomac-->[\s\S]*?<!--\/nomac-->/g : /<!--mac-->[\s\S]*?<!--\/mac-->/g, '')
+  .replace(/<!--\/?(no)?mac-->/g, '');
 writeFileSync(join(out, 'index.html'), html);
 cpSync(join(root, 'plugins/jlceda/images/logo.png'), join(assets, 'logo.png'));
 cpSync(join(root, 'plugins/jlceda/images/banner.jpg'), join(assets, 'banner.jpg'));

@@ -18,7 +18,8 @@ fetch(`https://api.github.com/repos/${REPO}/releases/latest`)
     const ver = rel.tag_name;
     const date = (rel.published_at || '').slice(0, 10);
     const eext = rel.assets.find((a) => a.name.endsWith('.eext'));
-    const exe = rel.assets.find((a) => a.name.endsWith('.exe'));
+    // 按名字找：Release 里还有桌面版的 BagScan-Desktop-Setup.exe，不能只看后缀
+    const exe = rel.assets.find((a) => a.name === 'BagScanHelper.exe');
     const kicad = rel.assets.find((a) => /^bagscan-kicad_v.*\.zip$/.test(a.name));
     $$('[data-version]').forEach((el) => (el.textContent = ver));
     if (eext) {
