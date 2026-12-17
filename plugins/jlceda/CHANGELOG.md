@@ -1,6 +1,6 @@
 # 更新记录
 
-## 未发布
+## 1.0.6
 
 - 新增桌面版（Windows）：给用其他 EDA（Altium、PADS、Eagle、立创EDA 标准版等）的人，不用装插件。在 GitHub Releases 下载 `BagScan-Desktop-Setup.exe` 安装，手机照样能连，不用另装助手。
 - 能导入任何 EDA 导出的生产文件：Gerber + BOM + 坐标文件（贴片坐标）一起拖进来（整个导出文件夹、压缩包都行），或者点“导入板子文件”把它们一起选上。表格支持 CSV、TSV、KiCad .pos、Eagle .mnt / .mnb、Excel .xlsx，UTF-8、UTF-16、GBK 都能读；坐标单位、Y 轴方向和原点按 Gerber 焊盘自动校准，有 Gerber 时同时生成真实板图。认不出哪列是位号、坐标时，弹出表格让你指定一次。插件里（没打开 PCB 时）也能这样导入。
