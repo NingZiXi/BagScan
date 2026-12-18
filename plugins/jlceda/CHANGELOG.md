@@ -1,5 +1,7 @@
 # 更新记录
 
+## 未发布
+
 ## 1.0.7
 
 - 桌面版新增 macOS 版（Apple 芯片和 Intel 都能用，macOS 11 及以上）和 Linux 版（AppImage、deb），都能自动更新。macOS 版没有经过苹果公证，第一次打开被拦时到“系统设置 → 隐私与安全性”里点“仍要打开”，见 [macOS 安装说明](https://github.com/NingZiXi/BagScan/blob/main/desktop/MACOS.md)。这两个系统的版本刚加上，遇到问题请提 issue。

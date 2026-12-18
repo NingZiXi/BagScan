@@ -39,7 +39,7 @@ _VENDOR = Path(__file__).resolve().parent / "vendor"
 if _VENDOR.is_dir() and sys.platform == "win32" and sys.version_info[:2] == (3, 11):
     sys.path.insert(0, str(_VENDOR))
 
-VERSION = "1.0.7"
+VERSION = "1.0.8"
 HELPER_MIN = "1.0.4"  # 第一个带 KiCad 接口的助手；助手太旧时提示里写这个版本
 HERE = Path(__file__).resolve().parent
 
