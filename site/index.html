@@ -57,7 +57,7 @@
           <a class="ed-more" href="#download" data-hero-desktop-more>macOS、Linux 版</a>
         </div>
       </div>
-      <p class="facts"><span>免费开源</span><span>Apache-2.0</span><span>嘉立创EDA 专业版 4.1 已测试</span><span><a href="https://jlc-ext.com/item/nzxhj/bagscan">已上架嘉立创扩展广场</a></span><span><a href="#try">不用安装，先在网页上试一试</a></span></p>
+      <p class="facts"><span>免费开源 · Apache-2.0</span><span>嘉立创EDA 专业版 4.1 已测试</span><span><a href="https://jlc-ext.com/item/nzxhj/bagscan">已上架嘉立创扩展广场</a></span></p>
     </div>
     <figure class="bench">
       <svg class="bench-board" data-hero-board role="img" aria-label="开源的 Easyduino RP2040 开发板，C1525 要焊的 11 个位置亮起"></svg>
@@ -100,7 +100,7 @@
       <article>
         <header><h3>扫码焊接</h3><span class="when">料已经收进料盒</span></header>
         <ol class="flow">
-          <li><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="6" height="6" rx="1"/><rect x="14" y="4" width="6" height="6" rx="1"/><rect x="4" y="14" width="6" height="6" rx="1"/><path d="M14 14h2v2M20 14v.01M18 18h2v2M14 20h.01"/></svg><b>拿一袋扫一下</b><span>手机、扫码枪，或输 C 编号</span></li>
+          <li><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="6" height="6" rx="1"/><rect x="14" y="4" width="6" height="6" rx="1"/><rect x="4" y="14" width="6" height="6" rx="1"/><path d="M14 14h2v2M20 14v.01M18 18h2v2M14 20h.01"/></svg><b>拿一袋扫一下</b><span>手机、扫码枪或输入 C 编号</span></li>
           <li><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="8.5" cy="12" r="2"/><circle cx="15" cy="9.5" r="1.5"/><circle cx="15" cy="14.5" r="1.5"/></svg><b>位号全部亮出来</b><span>嘉立创 / KiCad 里同时选中</span></li>
           <li><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg><b>焊完勾掉</b><span>进度记在这块板子上</span></li>
         </ol>
@@ -242,7 +242,7 @@
   <div class="wrap">
     <div class="sec-head">
       <h2>下载</h2>
-      <p class="sub"><!--mac-->扩展包各平台通用；用手机时需要的 BagScan 助手和桌面版都有 Windows、macOS、Linux 版。<!--/mac--><!--nomac-->扩展包各平台通用；用手机时需要的 BagScan 助手和桌面版现在只有 Windows 版，macOS、Linux 版下个版本推出。<!--/nomac--></p>
+      <p class="sub">扩展包各平台通用；用手机时需要的 BagScan 助手和桌面版都有 Windows、macOS、Linux 版。</p>
     </div>
     <div class="dl">
       <div class="dl-main">
@@ -259,33 +259,36 @@
         <p class="tested">已在嘉立创EDA 专业版 4.1 上测试</p>
       </div>
       <div class="dl-side">
-        <div class="dl-item">
-          <div class="dl-name"><b>BagScan 助手</b><span data-helper-meta>用手机时需要</span></div>
-          <div class="dl-btns">
-            <a class="btn btn-light" data-helper href="https://github.com/NingZiXi/BagScan/releases/latest/download/BagScanHelper.exe">Windows</a>
-            <a class="btn btn-light" data-helper-os="mac" href="https://github.com/NingZiXi/BagScan/releases/latest/download/BagScanHelper-macOS.zip">macOS</a>
-            <a class="btn btn-light" data-helper-os="linux" href="https://github.com/NingZiXi/BagScan/releases/latest/download/BagScanHelper-Linux">Linux</a>
-          </div>
-        </div>
         <!--desktop-->
-        <div class="dl-item dl-multi">
-          <div class="dl-name"><b>桌面版 · 其他 EDA</b><span data-desktop-meta>Altium、PADS、Eagle 等</span></div>
+        <div class="dl-item">
+          <div class="dl-head"><div class="dl-name"><b>桌面版</b><span data-desktop-meta>Altium、PADS、Eagle 等其他 EDA</span></div></div>
           <div class="dl-btns">
             <a class="btn btn-light" data-desktop="win" href="https://github.com/NingZiXi/BagScan/releases/latest/download/BagScan-Desktop-Setup.exe">Windows</a>
             <a class="btn btn-light" data-desktop="mac" href="https://github.com/NingZiXi/BagScan/releases/latest/download/BagScan-Desktop-macOS.dmg">macOS</a>
             <a class="btn btn-light" data-desktop="linux" href="https://github.com/NingZiXi/BagScan/releases/latest/download/BagScan-Desktop-Linux.AppImage">Linux</a>
           </div>
+          <p class="dl-note">在 EDA 里导出 Gerber、BOM、坐标文件，拖进窗口就能用，手机直接能连。macOS 第一次打开被拦时见<a href="https://github.com/NingZiXi/BagScan/blob/main/desktop/MACOS.md">安装说明</a>；Linux 另有 <a data-desktop="deb" href="https://github.com/NingZiXi/BagScan/releases/latest/download/BagScan-Desktop-Linux.deb">.deb 包</a>。</p>
         </div>
-        <p class="fine">不用嘉立创、KiCad 也能用：在 EDA 里导出 Gerber、BOM、坐标文件，拖进桌面版窗口。手机照样能连，不用另装助手。<span data-desktop-more>macOS 版第一次打开被拦时，到“系统设置 → 隐私与安全性”里点“仍要打开”（<a href="https://github.com/NingZiXi/BagScan/blob/main/desktop/MACOS.md">安装说明</a>）；Linux 还有 <a data-desktop="deb" href="https://github.com/NingZiXi/BagScan/releases/latest/download/BagScan-Desktop-Linux.deb">.deb 包</a>。</span></p>
         <!--/desktop-->
         <div class="dl-item">
-          <div class="dl-name"><b>KiCad 插件</b><span data-kicad-meta>KiCad 10 · Windows</span></div>
-          <a class="btn btn-light" data-kicad href="https://github.com/NingZiXi/BagScan/releases/latest">下载 .zip</a>
+          <div class="dl-head"><div class="dl-name"><b>BagScan 助手</b><span data-helper-meta>扩展和 KiCad 插件用手机时需要</span></div></div>
+          <div class="dl-btns">
+            <a class="btn btn-light" data-helper href="https://github.com/NingZiXi/BagScan/releases/latest/download/BagScanHelper.exe">Windows</a>
+            <a class="btn btn-light" data-helper-os="mac" href="https://github.com/NingZiXi/BagScan/releases/latest/download/BagScanHelper-macOS.zip">macOS</a>
+            <a class="btn btn-light" data-helper-os="linux" href="https://github.com/NingZiXi/BagScan/releases/latest/download/BagScanHelper-Linux">Linux</a>
+          </div>
+          <p class="dl-note">扩展面板里点“连接手机”也能下载。Windows 提示“已保护你的电脑”时，点“更多信息 → 仍要运行”：安装程序还没有数字签名。</p>
         </div>
-        <p class="fine">KiCad 里点“工具 → 扩展内容管理器 → 从文件安装…”选下载的 zip，“设置 → 偏好设置 → 插件”里勾选“启用 KiCad API”，然后点 PCB 编辑器工具栏上的 BagScan 按钮。KiCad 版需要 BagScan 助手。</p>
-        <p class="fine">Windows 弹出“Windows 已保护你的电脑”时，点“更多信息 → 仍要运行”：助手安装程序还没有数字签名。所有版本见 <a href="https://github.com/NingZiXi/BagScan/releases">GitHub Releases</a>，更新内容见 <a href="https://github.com/NingZiXi/BagScan/blob/main/plugins/jlceda/CHANGELOG.md">更新记录</a>。</p>
+        <div class="dl-item">
+          <div class="dl-head"><div class="dl-name"><b>KiCad 插件</b><span data-kicad-meta>KiCad 10 · Windows</span></div></div>
+          <div class="dl-btns">
+            <a class="btn btn-light" data-kicad href="https://github.com/NingZiXi/BagScan/releases/latest">下载 .zip</a>
+          </div>
+          <p class="dl-note">KiCad 里点“工具 → 扩展内容管理器 → 从文件安装…”，再到“设置 → 偏好设置 → 插件”勾选“启用 KiCad API”。也要装 BagScan 助手。</p>
+        </div>
       </div>
     </div>
+    <p class="dl-foot">所有版本见 <a href="https://github.com/NingZiXi/BagScan/releases">GitHub Releases</a>，每版改了什么见<a href="https://github.com/NingZiXi/BagScan/blob/main/plugins/jlceda/CHANGELOG.md">更新记录</a></p>
   </div>
 </section>
 
@@ -298,7 +301,7 @@
       <details><summary>手机扫码后页面打不开？</summary><p>先确认手机和电脑在同一个 Wi-Fi，并且没开“访客网络 / AP 隔离”。再双击一次助手安装程序，Windows 询问时点“是”，它会重新放行防火墙。连接手机的弹窗等一会儿会按自检结果给出具体原因。</p></details>
       <details><summary>KiCad 里没看到 BagScan 按钮？</summary><p>到“设置 → 偏好设置 → 插件”里勾选“启用 KiCad API”，再重开 PCB 编辑器：没勾选时 KiCad 不显示这类插件的按钮。刚装完插件时 KiCad 要先准备 Python 环境，按钮可能过十几秒才出来。</p></details>
       <details><summary>KiCad 里点按钮提示“连不上 KiCad”？</summary><p>多半是同时开过两个 KiCad，比如单独开了一个 PCB 编辑器，又开了 KiCad 主程序。Windows 上只有最先打开的那个 KiCad 能用插件，后打开的连不上。把 KiCad 全部关掉，只打开一个再点 BagScan 按钮。</p></details>
-      <details><summary>macOS / Linux 能用吗？</summary><p><!--mac-->能用。嘉立创扩展、BagScan 助手、桌面版都有 macOS、Linux 版，手机也能连。助手和桌面版没有经过苹果公证，macOS 第一次打开被拦时，到“系统设置 → 隐私与安全性”里点“仍要打开”（<a href="https://github.com/NingZiXi/BagScan/blob/main/desktop/MACOS.md">安装说明</a>）。KiCad 插件目前只支持 Windows。<!--/mac--><!--nomac-->嘉立创扩展本身能用。手机功能要用到的 BagScan 助手现在只有 Windows 版，KiCad 插件也要靠它，所以 KiCad 版暂时只支持 Windows；其他系统上可以把手机拍的照片用微信、隔空投送传到电脑，扫码用 USB 扫码枪或输入 C 编号。助手和桌面版的 macOS、Linux 版下个版本推出，到时就能连手机。<!--/nomac--></p></details>
+      <details><summary>macOS / Linux 能用吗？</summary><p>能用。嘉立创扩展、BagScan 助手、桌面版都有 macOS、Linux 版，手机也能连。助手和桌面版没有经过苹果公证，macOS 第一次打开被拦时，到“系统设置 → 隐私与安全性”里点“仍要打开”（<a href="https://github.com/NingZiXi/BagScan/blob/main/desktop/MACOS.md">安装说明</a>）。KiCad 插件目前只支持 Windows。</p></details>
       <details><summary>数据会上传吗？</summary><p>不会。识别全部在本机完成，照片、料袋和板子只存在这台电脑上。换电脑时用“备份 / 恢复”把所有东西打成一个 zip 带走。</p></details>
       <details><summary>拼板上有重复的位号？</summary><p>第二个起会显示成 U1·2、U1·3，各自记焊接进度，仍然归到同一袋料。</p></details>
     </div>
