@@ -3,15 +3,11 @@
   "正在保存…": "Saving…",
   "重新保存": "Save again",
   "已保存，到保存的位置双击“BagScan助手安装程序.exe”": "Saved. Double-click the BagScan Helper installer where you saved it",
-  "在嘉立创 EDA 的 BagScan 面板里点这里可以直接下载；开发时在 app 目录运行 pnpm helper 生成（plugins/jlceda/helper/BagScanHelper.exe）。": "In the BagScan panel inside JLCEDA you can download it right here. For development, run pnpm helper in the app folder (plugins/jlceda/helper/BagScanHelper.exe).",
   "连接手机": "Connect phone",
   "正在连接 BagScan 助手（没在运行的话会自动启动它，稍等几秒）…": "Connecting to BagScan Helper (it starts automatically if not running; give it a few seconds)…",
-  "手机连电脑要用到 BagScan 助手，它目前只有 Windows 版": "Connecting a phone needs BagScan Helper, which is Windows-only for now",
-  "，所以在这台电脑的嘉立创里用不了手机扫码和手机拍照。想用手机，可以改用 BagScan 桌面版（有 macOS、Linux 版）：在嘉立创里导出 Gerber、BOM、坐标文件，拖进桌面版就行。": ", so phone scanning and phone photos aren't available in JLCEDA on this computer. To use your phone, switch to the BagScan desktop app (available for macOS and Linux): export Gerber, BOM and placement files from JLCEDA and drop them into the desktop app.",
   "其余功能都能正常用：": "Everything else works as usual:",
   "拍照建库：手机拍的照片用微信、QQ、隔空投送传到电脑，在“照片找料 → 拍照建库”里点“添加照片”；": "Snap bags: send phone photos to this computer (WeChat, QQ, AirDrop), then click \"Add photos\" in Photo Pick > Snap bags;",
   "扫码焊接：用 USB 扫码枪扫料袋，或者直接输入 C 编号；": "Scan & Solder: scan bags with a USB barcode scanner, or type the C number;",
-  "核对匹配、取料焊接都和 Windows 上一样。": "Check matches and Pick & solder work the same as on Windows.",
   "知道了": "Got it",
   "手机连电脑要用到": "Connecting a phone needs",
   "BagScan 助手": "BagScan Helper",
@@ -218,5 +214,9 @@
   "没认出料袋": "No bags found",
   "{n} 个没读出": "{n} unread",
   "照片都删掉了。点“添加照片”或用手机拍，重新建库。": "All photos are deleted. Click \"Add photos\" or shoot with the phone to rebuild the library.",
-  "下载桌面版": "Download the desktop app"
+  "解压下载的 BagScanHelper-macOS.zip，双击 BagScan Helper，按提示安装（需要 macOS 12 及以上）。如果提示无法验证开发者，到“系统设置 → 隐私与安全性”里点“仍要打开”（助手没有经过苹果公证）。": "Unzip the downloaded BagScanHelper-macOS.zip, double-click BagScan Helper and follow the prompts (macOS 12 or later). If macOS says it can't verify the developer, go to System Settings > Privacy & Security and click Open Anyway (the helper is not notarized by Apple).",
+  "给下载的 BagScanHelper-Linux 加上可执行权限（右键 → 属性里勾选“允许作为程序执行”，或在终端里 chmod +x），然后运行它，按提示安装。": "Make the downloaded BagScanHelper-Linux executable (right-click > Properties > Allow executing as program, or chmod +x in a terminal), then run it and follow the prompts.",
+  "手机连电脑要用到 BagScan 助手，它只有 Windows、macOS、Linux 版": "Connecting your phone needs BagScan Helper, which is available for Windows, macOS and Linux only",
+  "，这台设备上用不了手机扫码和手机拍照。": ", so phone scanning and phone photos aren't available on this device.",
+  "核对匹配、取料焊接都能正常用。": "Matching and picking parts work as usual."
 }

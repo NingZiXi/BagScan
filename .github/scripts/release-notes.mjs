@@ -34,7 +34,10 @@ console.log(`## 下载
   - macOS 11 及以上（Apple 芯片和 Intel 都能用）：**BagScan-Desktop-macOS.dmg**。没有经过苹果公证，第一次打开如果被拦，到“系统设置 → 隐私与安全性”里点“仍要打开”，见 [macOS 安装说明](https://github.com/NingZiXi/BagScan/blob/main/desktop/MACOS.md)。
   - Linux（x86_64）：**BagScan-Desktop-Linux.AppImage**（加上可执行权限直接运行，能自动更新）或 **BagScan-Desktop-Linux.deb**（Debian、Ubuntu）。
 - **latest.json**、**BagScan-Desktop-macOS.app.tar.gz** 和各个 **.sig** 文件：桌面版自动更新用的版本信息、更新包和签名，不用下载。
-- **BagScanHelper.exe**：BagScan 助手（Windows），用手机时需要，KiCad 版也需要。嘉立创扩展面板里也能直接下载。
+- **BagScan 助手**：用手机时需要（嘉立创扩展、KiCad 插件）。嘉立创扩展面板里点“连接手机”会给出对应系统的下载。
+  - Windows：**BagScanHelper.exe**（KiCad 插件也要它）
+  - macOS 12 及以上：**BagScanHelper-macOS.zip**，解压后双击 BagScan Helper 安装；没有经过苹果公证，被拦时到“系统设置 → 隐私与安全性”里点“仍要打开”
+  - Linux（x86_64）：**BagScanHelper-Linux**，加上可执行权限后运行
 
 ## 更新内容
 

@@ -1,17 +1,16 @@
 package main
 
-// Windows 相关：对话框、隐藏窗口运行命令、PowerShell、注册表（reg.exe）、防火墙、安装和卸载、自检。
+// Windows 相关：安装位置、对话框、隐藏窗口运行命令、PowerShell、注册表（reg.exe）、防火墙、安装和卸载、自检。
 
 import (
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
-	"io"
 	"log"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"strings"
-	"sync"
 	"syscall"
 	"time"
 	"unicode/utf16"
@@ -31,6 +30,27 @@ const (
 	createNoWin   = 0x08000000
 	detached      = 0x00000008
 )
+
+const exeName = "BagScanHelper.exe"
+
+// 装在 %LOCALAPPDATA%\BagScan\BagScanHelper.exe，日志也在这个目录
+var (
+	appDir = filepath.Join(localAppData(), "BagScan")
+	exe    = filepath.Join(appDir, exeName)
+)
+
+func localAppData() string {
+	if d := os.Getenv("LOCALAPPDATA"); d != "" {
+		return d
+	}
+	h, _ := os.UserHomeDir()
+	return filepath.Join(h, "AppData", "Local")
+}
+
+func isInstalled(self string) bool { return samePath(self, exe) }
+
+// 装好的助手被双击（不是 bagscan:// 拉起的，那个带 --run）：弹“已在后台运行”
+const installedRunIsInteractive = true
 
 var procMessageBox = syscall.NewLazyDLL("user32.dll").NewProc("MessageBoxW")
 
@@ -156,27 +176,6 @@ func copySelf(src string) error {
 	return last
 }
 
-func copyFile(src, dst string) error {
-	in, err := os.Open(src)
-	if err != nil {
-		return err
-	}
-	defer in.Close()
-	tmp := dst + ".new"
-	out, err := os.Create(tmp)
-	if err != nil {
-		return err
-	}
-	if _, err := io.Copy(out, in); err != nil {
-		out.Close()
-		return err
-	}
-	if err := out.Close(); err != nil {
-		return err
-	}
-	return os.Rename(tmp, dst)
-}
-
 func install(self string) {
 	if !askYesNo(fmt.Sprintf(tr("安装 %s %s？\n\n它让手机连到电脑：手机拍照、补标签都靠它。\n装好后不用管它：打开嘉立创里的 BagScan 插件时自动在后台启动（没有窗口），关掉嘉立创后自动退出，不会开机自启。可以在“设置 → 应用”里卸载。",
 		"Install %s %s?\n\nIt lets your phone connect to this PC, and runs the BagScan window for KiCad.\nNothing to manage after installing: it starts in the background (no window) when you open BagScan in JLCEDA or KiCad, quits when the EDA closes, and does not start with Windows. Uninstall it in Settings > Apps."), appName, version)) {
@@ -255,30 +254,6 @@ func uninstall() {
 	}
 }
 
-// 自检：防火墙规则、电脑连着的网络（给面板显示“手机要连哪个 Wi-Fi”）。起 PowerShell 很慢，后台定时刷新。
-type network struct {
-	Name     string `json:"name"`
-	Alias    string `json:"alias"`
-	Category string `json:"category"`
-}
-
-type diagState struct {
-	mu       sync.Mutex
-	Version  string    `json:"version"`
-	Firewall string    `json:"firewall"`
-	Networks []network `json:"networks"`
-}
-
-func newDiag() *diagState {
-	return &diagState{Version: version, Firewall: "unknown", Networks: []network{}}
-}
-
-func (d *diagState) get() any {
-	d.mu.Lock()
-	defer d.mu.Unlock()
-	return map[string]any{"version": d.Version, "firewall": d.Firewall, "networks": d.Networks}
-}
-
 func (d *diagState) refresh() {
 	var nets []network
 	out, err := ps(`$n = @(Get-NetConnectionProfile | Where-Object { $_.IPv4Connectivity -ne 'Disconnected' } | ForEach-Object { @{ name = $_.Name; alias = $_.InterfaceAlias; category = [string]$_.NetworkCategory } }); ConvertTo-Json -Compress -InputObject $n`, false)
@@ -297,13 +272,6 @@ func (d *diagState) refresh() {
 	}
 	d.Firewall = fw
 	d.mu.Unlock()
-}
-
-func (d *diagState) loop() {
-	for {
-		d.refresh()
-		time.Sleep(2 * time.Minute)
-	}
 }
 
 // 嘉立创 EDA 还开着没有（专业版国内版 lceda-pro.exe、海外版 easyeda-pro.exe）
@@ -327,20 +295,4 @@ func edaRunning() bool {
 		}
 	}
 	return false
-}
-
-// EDA 都关掉后自动退出：连续两次（约 40 秒）没看到嘉立创 / KiCad、KiCad 插件也没连着才退，避免重启 EDA 的间隙误退
-func exitWithEda(busy func() bool) {
-	miss := 0
-	for {
-		time.Sleep(20 * time.Second)
-		if edaRunning() || busy() {
-			miss = 0
-			continue
-		}
-		if miss++; miss >= 2 {
-			log.Printf("EDA closed, exiting")
-			os.Exit(0)
-		}
-	}
 }

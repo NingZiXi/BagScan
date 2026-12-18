@@ -39,7 +39,7 @@
   <a href="https://github.com/NingZiXi/BagScan/releases/latest"><img src="https://img.shields.io/badge/%E6%A1%8C%E9%9D%A2%E7%89%88%20%C2%B7%20%E5%85%B6%E4%BB%96%20EDA-3a3a3a?style=for-the-badge" alt="下载桌面版（其他 EDA，Windows / macOS / Linux）"></a>
 </p>
 
-> **嘉立创EDA 扩展**：已上架[嘉立创扩展广场](https://jlc-ext.com/item/nzxhj/bagscan)（搜索 BagScan）。在页面上点“下载”，再到嘉立创EDA 专业版里点“高级 → 扩展 → 扩展管理器 → 导入”安装；[GitHub Releases](https://github.com/NingZiXi/BagScan/releases/latest) 里也是同一个扩展包。用手机时还需要 BagScan 助手，可在扩展面板里下载，也可以[直接下载 BagScanHelper.exe](https://github.com/NingZiXi/BagScan/releases/latest/download/BagScanHelper.exe)（Windows）。<br>
+> **嘉立创EDA 扩展**：已上架[嘉立创扩展广场](https://jlc-ext.com/item/nzxhj/bagscan)（搜索 BagScan）。在页面上点“下载”，再到嘉立创EDA 专业版里点“高级 → 扩展 → 扩展管理器 → 导入”安装；[GitHub Releases](https://github.com/NingZiXi/BagScan/releases/latest) 里也是同一个扩展包。用手机时还需要 BagScan 助手，可在扩展面板里下载，也可以直接下载：[Windows](https://github.com/NingZiXi/BagScan/releases/latest/download/BagScanHelper.exe)、[macOS](https://github.com/NingZiXi/BagScan/releases/latest/download/BagScanHelper-macOS.zip)、[Linux](https://github.com/NingZiXi/BagScan/releases/latest/download/BagScanHelper-Linux)（安装方法见[使用说明](plugins/jlceda/README.md)）。<br>
 > **KiCad 插件**（KiCad 10 及以上，目前只有 Windows）：在 [GitHub Releases](https://github.com/NingZiXi/BagScan/releases/latest) 下载 `bagscan-kicad_v版本号.zip`，KiCad 里点“工具 → 扩展内容管理器 → 从文件安装…”选它，再在“设置 → 偏好设置 → 插件”里勾选“启用 KiCad API”（没勾选时工具栏上不会出现按钮）。装好后 PCB 编辑器工具栏上多一个 BagScan 按钮，点它打开料袋助手窗口。KiCad 版要用 [BagScan 助手](https://github.com/NingZiXi/BagScan/releases/latest/download/BagScanHelper.exe)，没装时插件会提示。详见 [plugins/kicad](plugins/kicad/README.md)。<br>
 > **桌面版**（Windows、macOS、Linux，给用 Altium、PADS、Eagle、立创EDA 标准版等其他 EDA 的人）：下载 [Windows 安装程序](https://github.com/NingZiXi/BagScan/releases/latest/download/BagScan-Desktop-Setup.exe)、[macOS 版](https://github.com/NingZiXi/BagScan/releases/latest/download/BagScan-Desktop-macOS.dmg)（[安装说明](desktop/MACOS.md)）或 [Linux AppImage](https://github.com/NingZiXi/BagScan/releases/latest/download/BagScan-Desktop-Linux.AppImage)。把 EDA 导出的 Gerber、BOM、坐标文件（贴片坐标）拖进窗口，或者点“导入板子文件”选上，就能用；手机照样能连，不用另装助手。详见 [desktop](desktop/README.md)。
 
@@ -140,7 +140,7 @@
 4. 要用手机：点“连接手机”，按提示下载安装 **BagScan 助手**（只需装一次），再用手机扫屏幕上的二维码。
 
 > [!NOTE]
-> 嘉立创扩展、KiCad 插件的手机功能要用到 BagScan 助手，目前只有 Windows 版。macOS / Linux 上其余功能都能用：照片用微信、隔空投送传到电脑，扫码用 USB 扫码枪或输入 C 编号；想用手机，可以改用桌面版（导出生产文件拖进去）。
+> BagScan 助手有 Windows、macOS、Linux 版，嘉立创扩展在这三个系统上都能用手机。KiCad 插件目前只支持 Windows。
 
 **用其他 EDA**：装[桌面版](https://github.com/NingZiXi/BagScan/releases/latest)（Windows、macOS、Linux），在 EDA 里导出生产文件（Gerber、BOM、坐标文件，下单打样贴片时导出的那些），拖进 BagScan 窗口或点“导入板子文件”。认不出哪列是位号、坐标时，会让你在表格上指定一次。
 

@@ -144,7 +144,6 @@ jobs:
             desktop/pnpm-lock.yaml
 
       - uses: actions/setup-go@v7
-        if: runner.os == 'Windows'
         with:
           go-version-file: helper/go.mod
           cache: false
@@ -226,6 +225,16 @@ jobs:
               ;;
           esac
           ls -la dist
+
+      # macOS、Linux 版 BagScan 助手（嘉立创扩展用手机时要它；Windows 版在“测试并构建”里打，随扩展包一起）。
+      # 先把网页打进去，再跑助手的测试（测试编译时也要有网页）
+      - name: 构建并测试 BagScan 助手
+        if: runner.os != 'Windows'
+        run: |
+          pnpm --dir app exec vite build
+          node app/lan/build-helper.mjs --os ${{ runner.os == 'macOS' && 'darwin' || 'linux' }} --out desktop/dist
+          cd helper && go vet . && go test ./...
+          ls -la ../desktop/dist
 
       - name: 上传安装包
         uses: actions/upload-artifact@v7

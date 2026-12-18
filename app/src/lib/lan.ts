@@ -50,17 +50,33 @@ export function helperOutdated(info: LanInfo | null | undefined): string | null 
   return verLess(v, HELPER_MIN) ? v : null;
 }
 
-/** BagScan 助手目前只有 Windows 版（安装、防火墙放行都是 Windows 的做法）；macOS / Linux 上的嘉立创用不了手机功能 */
-export const helperSupported = () => inDesktop() || typeof navigator !== 'object' || /Windows/i.test(navigator.userAgent);
+/** 这台电脑是什么系统（决定下载哪个 BagScan 助手）；手机、平板等没有助手的返回 null */
+export type HelperOs = 'windows' | 'mac' | 'linux';
+export function helperOs(): HelperOs | null {
+  if (typeof navigator !== 'object') return 'windows';
+  const ua = navigator.userAgent;
+  if (/Windows/i.test(ua)) return 'windows';
+  if (/Android|iPhone|iPad/i.test(ua)) return null;
+  if (/Macintosh|Mac OS X/.test(ua)) return 'mac';
+  if (/Linux|X11/.test(ua)) return 'linux';
+  return null;
+}
+
+/** 这台电脑能不能装 BagScan 助手（Windows、macOS、Linux 都有）；桌面版自带中转，不用助手 */
+export const helperSupported = () => inDesktop() || helperOs() !== null;
 
 /** 桌面版安装程序：最新发布里的附件（文件名固定，CI 里改的名） */
-/** 最新版本的下载页（各系统的桌面版都在这里） */
-export const RELEASES_URL = 'https://github.com/NingZiXi/BagScan/releases/latest';
 /** Windows 桌面版安装程序（防火墙放行没加上时让用户重装） */
 export const DESKTOP_DOWNLOAD_URL = 'https://github.com/NingZiXi/BagScan/releases/latest/download/BagScan-Desktop-Setup.exe';
 
-/** BagScan 助手安装程序：最新发布里的附件（嘉立创里不用它，直接从插件包保存；KiCad 和网页版用这个） */
+/** BagScan 助手安装程序：最新发布里的附件（Windows 版在嘉立创里不用它，直接从插件包保存）。macOS 是压缩的 .app，Linux 是程序文件 */
 export const HELPER_DOWNLOAD_URL = 'https://github.com/NingZiXi/BagScan/releases/latest/download/BagScanHelper.exe';
+export function helperDownloadUrl(): string {
+  const os = helperOs();
+  if (os === 'mac') return 'https://github.com/NingZiXi/BagScan/releases/latest/download/BagScanHelper-macOS.zip';
+  if (os === 'linux') return 'https://github.com/NingZiXi/BagScan/releases/latest/download/BagScanHelper-Linux';
+  return HELPER_DOWNLOAD_URL;
+}
 
 export interface InboxItem {
   seq: number;

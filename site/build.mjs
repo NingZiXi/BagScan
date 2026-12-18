@@ -47,7 +47,6 @@ if (rel) {
   }
   if (exe) {
     html = html.replace(/(data-helper href=")[^"]*/, `$1${exe.browser_download_url}`);
-    html = html.replace(/(data-helper-meta>)[^<]*/, `$1Windows · ${mb(exe.size)} · 用手机时需要`);
   }
   if (kicad) {
     html = html.replace(/(data-kicad href=")[^"]*/, `$1${kicad.browser_download_url}`);
@@ -69,11 +68,14 @@ else if (!rel.assets.some((a) => a.name === 'BagScan-Desktop-macOS.dmg')) {
   // 只有一个按钮时还是原来的样子：名字在左，“下载 .exe”在右
   html = html.replace('class="dl-item dl-multi"', 'class="dl-item"').replace(/(data-desktop="win"[^>]*>)Windows</, '$1下载 .exe<');
 }
+// 助手的 macOS、Linux 版也从 1.0.7 开始才有：还没有时只留 Windows，按钮还是“下载 .exe”
+if (!rel?.assets?.some((a) => a.name === 'BagScanHelper-macOS.zip')) {
+  html = html.replace(/\s*<a class="btn btn-light" data-helper-os="(mac|linux)"[^>]*>[^<]*<\/a>/g, '').replace(/(data-helper href="[^"]*">)Windows</, '$1下载 .exe<');
+  html = html.replace(/(data-helper-meta>)[^<]*/, '$1Windows · 用手机时需要');
+} else html = html.replace(/<div class="dl-item">(\s*<div class="dl-name"><b>BagScan 助手)/, '<div class="dl-item dl-multi">$1');
 // 介绍和常见问题里两种说法：发布过 macOS、Linux 版的留 <!--mac-->，还没发布的留 <!--nomac-->（“下个版本推出”）
 const hasMac = !!rel?.assets?.some((a) => a.name === 'BagScan-Desktop-macOS.dmg');
-html = html
-  .replace(hasMac ? /<!--nomac-->[\s\S]*?<!--\/nomac-->/g : /<!--mac-->[\s\S]*?<!--\/mac-->/g, '')
-  .replace(/<!--\/?(no)?mac-->/g, '');
+html = html.replace(hasMac ? /<!--nomac-->[\s\S]*?<!--\/nomac-->/g : /<!--mac-->[\s\S]*?<!--\/mac-->/g, '').replace(/<!--\/?(no)?mac-->/g, '');
 writeFileSync(join(out, 'index.html'), html);
 cpSync(join(root, 'plugins/jlceda/images/logo.png'), join(assets, 'logo.png'));
 cpSync(join(root, 'plugins/jlceda/images/banner.jpg'), join(assets, 'banner.jpg'));

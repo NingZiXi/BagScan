@@ -2,7 +2,8 @@ import { useEffect, useMemo, useState } from 'preact/hooks';
 import { renderSVG } from 'uqr';
 import { hostKind } from '../lib/host';
 import { inDesktop } from '../lib/desktop';
-import { DESKTOP_DOWNLOAD_URL, HELPER_DOWNLOAD_URL, RELEASES_URL, helperSupported, lanStatus, phoneUrl, type LanInfo } from '../lib/lan';
+import { DESKTOP_DOWNLOAD_URL, helperDownloadUrl, helperOs, helperSupported, lanStatus, phoneUrl, type LanInfo } from '../lib/lan';
+import { inEda, openExternalUrl } from '../lib/jlceda';
 import { canSaveHelper, saveHelperInstaller } from '../lib/saveFile';
 import { errText, t } from '../lib/i18n';
 import { Icon } from './Icon';
@@ -45,15 +46,27 @@ export function HelperDownload({ label: labelProp, onSaved }: { label?: string; 
         {typeof st === 'object' && <span class="err">{st.err}</span>}
       </span>
     );
-  return HELPER_DOWNLOAD_URL ? (
-    <a class="button primary" href={HELPER_DOWNLOAD_URL} target="_blank" rel="noreferrer">
+  return (
+    <a class="button primary" href={helperDownloadUrl()} target="_blank" rel="noreferrer" onClick={openInBrowser}>
       <Icon name="download" size={15} /> {label}
     </a>
-  ) : (
-    <span class="muted">
-      {t('在嘉立创 EDA 的 BagScan 面板里点这里可以直接下载；开发时在 app 目录运行 pnpm helper 生成（plugins/jlceda/helper/BagScanHelper.exe）。')}
-    </span>
   );
+}
+
+/** 嘉立创面板里的链接打不开：走客户端的打开网址接口，用系统浏览器下载 */
+function openInBrowser(e: MouseEvent) {
+  if (!inEda()) return;
+  e.preventDefault();
+  void openExternalUrl((e.currentTarget as HTMLAnchorElement).href);
+}
+
+/** 下载后怎么装：每个系统不一样 */
+function HelperInstallStep() {
+  const os = helperOs();
+  if (os === 'mac')
+    return <li>{t('解压下载的 BagScanHelper-macOS.zip，双击 BagScan Helper，按提示安装（需要 macOS 12 及以上）。如果提示无法验证开发者，到“系统设置 → 隐私与安全性”里点“仍要打开”（助手没有经过苹果公证）。')}</li>;
+  if (os === 'linux') return <li>{t('给下载的 BagScanHelper-Linux 加上可执行权限（右键 → 属性里勾选“允许作为程序执行”，或在终端里 chmod +x），然后运行它，按提示安装。')}</li>;
+  return <li>{t('双击保存下来的安装程序；Windows 问“是否允许此应用对你的设备进行更改”时点“是”（只是让手机能连进来）。如果弹出蓝色的“Windows 已保护你的电脑”，点“更多信息”→“仍要运行”（安装程序还没有数字签名）。')}</li>;
 }
 
 /** 等这么久手机还没连上，就给出排查提示 */
@@ -109,17 +122,14 @@ export function PhoneDialog({ info, received, tasks, onRetry, onClose }: Props) 
         ) : info === null && !helperSupported() ? (
           <div class="phone-setup">
             <p>
-              <b>{t('手机连电脑要用到 BagScan 助手，它目前只有 Windows 版')}</b>
-              {t('，所以在这台电脑的嘉立创里用不了手机扫码和手机拍照。想用手机，可以改用 BagScan 桌面版（有 macOS、Linux 版）：在嘉立创里导出 Gerber、BOM、坐标文件，拖进桌面版就行。')}
-              <a href={RELEASES_URL} target="_blank" rel="noreferrer">
-                {t('下载桌面版')}
-              </a>
+              <b>{t('手机连电脑要用到 BagScan 助手，它只有 Windows、macOS、Linux 版')}</b>
+              {t('，这台设备上用不了手机扫码和手机拍照。')}
             </p>
             <p>{t('其余功能都能正常用：')}</p>
             <ul>
               <li>{t('拍照建库：手机拍的照片用微信、QQ、隔空投送传到电脑，在“照片找料 → 拍照建库”里点“添加照片”；')}</li>
               <li>{t('扫码焊接：用 USB 扫码枪扫料袋，或者直接输入 C 编号；')}</li>
-              <li>{t('核对匹配、取料焊接都和 Windows 上一样。')}</li>
+              <li>{t('核对匹配、取料焊接都能正常用。')}</li>
             </ul>
             <button onClick={onClose}>{t('知道了')}</button>
           </div>
@@ -145,7 +155,7 @@ export function PhoneDialog({ info, received, tasks, onRetry, onClose }: Props) 
               <li>
                 <HelperDownload />
               </li>
-              <li>{t('双击保存下来的安装程序；Windows 问“是否允许此应用对你的设备进行更改”时点“是”（只是让手机能连进来）。如果弹出蓝色的“Windows 已保护你的电脑”，点“更多信息”→“仍要运行”（安装程序还没有数字签名）。')}</li>
+              <HelperInstallStep />
               <li>{t('装好后点“已装好，重新连接”')}</li>
             </ol>
             <button onClick={onRetry}>{t('已装好，重新连接')}</button>

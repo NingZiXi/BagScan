@@ -28,7 +28,6 @@ fetch(`https://api.github.com/repos/${REPO}/releases/latest`)
     }
     if (exe) {
       $('[data-helper]').href = exe.browser_download_url;
-      $('[data-helper-meta]').textContent = `Windows · ${mb(exe.size)} · 用手机时需要`;
     }
     if (kicad) {
       $('[data-kicad]').href = kicad.browser_download_url;

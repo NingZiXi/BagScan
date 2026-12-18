@@ -2,6 +2,7 @@
 import { t } from './i18n';
 import { desktopSave, inDesktop } from './desktop';
 import { inEda } from './jlceda';
+import { helperOs } from './lan';
 
 declare const eda: any; // eslint-disable-line @typescript-eslint/no-explicit-any
 
@@ -24,8 +25,8 @@ export async function saveBlob(blob: Blob, name: string): Promise<void> {
 /** 插件包里附带的 BagScan 助手安装程序（app/lan/build-helper.mjs 生成） */
 const HELPER_IN_PLUGIN = 'helper/BagScanHelper.exe';
 
-/** 能不能直接从插件里保存助手安装程序（只有在嘉立创里才行） */
-export const canSaveHelper = () => inEda();
+/** 能不能直接从插件里保存助手安装程序（只有在 Windows 上的嘉立创里才行：插件包里带的是 Windows 版） */
+export const canSaveHelper = () => inEda() && helperOs() === 'windows';
 
 /** 把助手安装程序存到电脑上（弹 EDA 的保存对话框） */
 export async function saveHelperInstaller(): Promise<void> {

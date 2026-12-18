@@ -5,10 +5,22 @@
 //   3. 用 windres 把图标（helper/bagscan.ico）和版本信息编成 rsrc_windows_amd64.syso，go build 会自动带上；没装 windres 就沿用上次生成的
 //   4. 输出到 ../plugins/jlceda/helper/BagScanHelper.exe —— 随插件一起打包，面板里“下载 BagScan 助手”就是保存这个文件
 // 用法：pnpm helper（会先 vite build）。需要装 Go（https://go.dev/dl/）。
+//
+// macOS、Linux 版（不随插件打包，发布时单独上传，插件里给下载链接）：先 vite build，再
+//   node lan/build-helper.mjs --os linux  --out <目录>   → <目录>/BagScanHelper-Linux（x86_64 程序文件）
+//   node lan/build-helper.mjs --os darwin --out <目录>   → <目录>/BagScanHelper-macOS.zip（BagScan Helper.app，通用包，临时签名）
+//     macOS 版要在 Mac 上打（合并两种芯片要 lipo，签名要 codesign）
 import { execFileSync } from 'node:child_process';
-import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { chmodSync, cpSync, existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
+
+const arg = (name) => {
+  const i = process.argv.indexOf(name);
+  return i < 0 ? undefined : process.argv[i + 1];
+};
+const targetOs = arg('--os') ?? 'windows';
+if (!['windows', 'darwin', 'linux'].includes(targetOs)) throw new Error(`--os 只能是 windows、darwin、linux：${targetOs}`);
 
 const here = fileURLToPath(new URL('.', import.meta.url));
 const app = resolve(here, '..');
@@ -37,6 +49,72 @@ const go = goCandidates.find((g) => {
   }
 });
 if (!go) throw new Error('没找到 Go，先安装：https://go.dev/dl/');
+
+if (targetOs !== 'windows') {
+  const outDir = resolve(arg('--out') ?? join(app, 'dist-helper'));
+  mkdirSync(outDir, { recursive: true });
+  const build = (goarch, out) =>
+    execFileSync(go, ['build', '-trimpath', '-ldflags', `-s -w -X main.version=${version}`, '-o', out, '.'], {
+      cwd: src,
+      stdio: 'inherit',
+      env: { ...process.env, GOOS: targetOs, GOARCH: goarch, CGO_ENABLED: '0' },
+    });
+  let out;
+  if (targetOs === 'linux') {
+    out = join(outDir, 'BagScanHelper-Linux');
+    build('amd64', out);
+    chmodSync(out, 0o755);
+  } else {
+    // BagScan Helper.app：两种芯片合成一个程序；Info.plist 登记 bagscan:// 链接，不在程序坞显示（LSUIElement）
+    const work = join(outDir, 'helper-macos');
+    const bundle = join(work, 'BagScan Helper.app');
+    rmSync(work, { recursive: true, force: true });
+    mkdirSync(join(bundle, 'Contents/MacOS'), { recursive: true });
+    mkdirSync(join(bundle, 'Contents/Resources'), { recursive: true });
+    build('arm64', join(work, 'arm64'));
+    build('amd64', join(work, 'amd64'));
+    execFileSync('lipo', ['-create', '-output', join(bundle, 'Contents/MacOS/BagScanHelper'), join(work, 'arm64'), join(work, 'amd64')], { stdio: 'inherit' });
+    cpSync(resolve(app, '../desktop/src-tauri/icons/icon.icns'), join(bundle, 'Contents/Resources/icon.icns'));
+    writeFileSync(
+      join(bundle, 'Contents/Info.plist'),
+      `<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>CFBundleIdentifier</key><string>com.ningzixi.bagscan.helper</string>
+  <key>CFBundleName</key><string>BagScan Helper</string>
+  <key>CFBundleDisplayName</key><string>BagScan Helper</string>
+  <key>CFBundleExecutable</key><string>BagScanHelper</string>
+  <key>CFBundleIconFile</key><string>icon</string>
+  <key>CFBundlePackageType</key><string>APPL</string>
+  <key>CFBundleShortVersionString</key><string>${version}</string>
+  <key>CFBundleVersion</key><string>${version}</string>
+  <key>LSMinimumSystemVersion</key><string>12.0</string>
+  <key>LSUIElement</key><true/>
+  <key>NSHumanReadableCopyright</key><string>Apache-2.0 · 宁子希</string>
+  <key>CFBundleURLTypes</key>
+  <array>
+    <dict>
+      <key>CFBundleURLName</key><string>com.ningzixi.bagscan</string>
+      <key>CFBundleURLSchemes</key><array><string>bagscan</string></array>
+    </dict>
+  </array>
+</dict>
+</plist>
+`,
+    );
+    // 临时（ad-hoc）签名：没有它 Apple 芯片上打不开、下载后提示“已损坏”
+    execFileSync('codesign', ['--force', '--deep', '--sign', '-', bundle], { stdio: 'inherit' });
+    execFileSync('codesign', ['--verify', '--deep', '--strict', '--verbose=2', bundle], { stdio: 'inherit' });
+    out = join(outDir, 'BagScanHelper-macOS.zip');
+    rmSync(out, { force: true });
+    execFileSync('ditto', ['-c', '-k', '--sequesterRsrc', '--keepParent', bundle, out], { stdio: 'inherit' });
+    rmSync(work, { recursive: true, force: true });
+  }
+  console.log(`
+已生成 ${out}（${(statSync(out).size / 1024 / 1024).toFixed(1)} MB，版本 ${version}）`);
+  process.exit(0);
+}
 
 // 图标 + 文件属性里的版本信息（产品名、作者、版本号）
 const syso = join(src, 'rsrc_windows_amd64.syso');

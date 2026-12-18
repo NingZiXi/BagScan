@@ -45,24 +45,10 @@ var webFS embed.FS
 // 对话框和“设置 → 应用”里显示的名字，跟着 Windows 显示语言（windows.go 的 tr）
 var appName = tr("BagScan 助手", "BagScan Helper")
 
-const (
-	ruleName = "BagScan Helper"
-	exeName  = "BagScanHelper.exe"
-)
+const ruleName = "BagScan Helper"
 
-var (
-	appDir = filepath.Join(localAppData(), "BagScan")
-	exe    = filepath.Join(appDir, exeName)
-	logF   = filepath.Join(appDir, "helper.log")
-)
-
-func localAppData() string {
-	if d := os.Getenv("LOCALAPPDATA"); d != "" {
-		return d
-	}
-	h, _ := os.UserHomeDir()
-	return filepath.Join(h, "AppData", "Local")
-}
+// 安装位置 exe、日志目录 appDir 每个系统不一样（os_*.go）
+var logF = filepath.Join(appDir, "helper.log")
 
 func samePath(a, b string) bool {
 	return strings.EqualFold(filepath.Clean(a), filepath.Clean(b))
@@ -114,7 +100,15 @@ func main() {
 	uninst := flag.Bool("uninstall", false, "卸载")
 	port := flag.Int("port", 5190, "端口（测试用）")
 	keep := flag.Bool("keep", false, "嘉立创关掉后也不退出（测试用）")
-	flag.Parse()
+	// 老版本 macOS 从访达打开程序时会多带一个 -psn_… 参数，不认识它的话程序直接退出
+	args := os.Args[1:]
+	for i := 0; i < len(args); i++ {
+		if strings.HasPrefix(args[i], "-psn_") {
+			args = append(args[:i], args[i+1:]...)
+			i--
+		}
+	}
+	_ = flag.CommandLine.Parse(args)
 	stayAlive = *keep
 
 	self, _ := os.Executable()
@@ -123,8 +117,8 @@ func main() {
 		uninstall()
 	case *run:
 		runServer(*port, false)
-	case samePath(self, exe):
-		runServer(*port, true)
+	case isInstalled(self):
+		runServer(*port, installedRunIsInteractive)
 	default:
 		install(self)
 	}
