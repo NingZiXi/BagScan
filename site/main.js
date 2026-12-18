@@ -10,6 +10,25 @@ const onScroll = () => nav.classList.toggle('is-scrolled', scrollY > 8);
 addEventListener('scroll', onScroll, { passive: true });
 onScroll();
 
+/* ---------- 首屏桌面版按钮：按访问者的系统给对应的安装包，其他系统在下载区 ---------- */
+{
+  const ua = navigator.userAgent;
+  const D = 'https://github.com/NingZiXi/BagScan/releases/latest/download/';
+  // iPad 的 Safari 默认也报 Macintosh，靠触摸点数区分
+  const os = /Android|iPhone|iPad/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1) ? null : /Macintosh|Mac OS X/.test(ua) ? 'mac' : /Linux|X11/.test(ua) ? 'linux' : 'win';
+  const pick = { mac: ['BagScan-Desktop-macOS.dmg', '下载 macOS 版', 'Windows、Linux 版'], linux: ['BagScan-Desktop-Linux.AppImage', '下载 Linux 版', 'Windows、macOS 版、.deb 包'] }[os];
+  const btn = $('[data-hero-desktop]');
+  if (!os) {
+    btn.href = '#download';
+    btn.textContent = '下载桌面版';
+    $('[data-hero-desktop-more]').textContent = 'Windows、macOS、Linux 都有';
+  } else if (pick) {
+    btn.href = D + pick[0];
+    btn.textContent = pick[1];
+    $('[data-hero-desktop-more]').textContent = pick[2];
+  }
+}
+
 /* ---------- 最新版本（构建时已经写进页面，这里再刷新一次） ---------- */
 const mb = (n) => `${(n / 1024 / 1024).toFixed(1)} MB`;
 fetch(`https://api.github.com/repos/${REPO}/releases/latest`)

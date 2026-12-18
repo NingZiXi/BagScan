@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>BagScan 料袋助手：随手拿一袋料，扫一下就知道焊在哪</title>
-<meta name="description" content="嘉立创EDA 专业版扩展、KiCad 插件。扫一下立创料袋标签上的二维码，板子上亮出这袋要焊的每一个位号；桌上拍一张照片，要用的那袋直接圈出来。">
+<meta name="description" content="嘉立创EDA 专业版扩展、KiCad 插件，以及给其他 EDA 用的桌面版（Windows、macOS、Linux）。扫一下立创料袋标签上的二维码，板子上亮出这袋要焊的每一个位号；桌上拍一张照片，要用的那袋直接圈出来。">
 <meta property="og:title" content="BagScan 料袋助手">
-<meta property="og:description" content="随手拿一袋料，扫一下就知道焊在哪。嘉立创EDA 扩展、KiCad 插件，开源免费。">
+<meta property="og:description" content="随手拿一袋料，扫一下就知道焊在哪。嘉立创EDA 扩展、KiCad 插件、桌面版，开源免费。">
 <meta property="og:image" content="https://ningzixi.github.io/BagScan/assets/banner.jpg">
 <meta property="og:url" content="https://ningzixi.github.io/BagScan/">
 <meta name="theme-color" content="#f7f4ee">
@@ -40,12 +40,24 @@
   <div class="wrap hero-in">
     <div class="hero-text">
       <h1>随手拿一袋料，<br>扫一下就知道焊在哪</h1>
-      <p class="lead">嘉立创EDA 专业版扩展、KiCad 插件。扫一下立创料袋上的二维码，这袋要焊的位号在板子上全部亮出来。</p>
-      <div class="cta">
-        <a class="btn btn-lg" data-eext href="https://github.com/NingZiXi/BagScan/releases/latest">下载扩展<span class="ver" data-version></span></a>
-        <a class="btn btn-lg btn-quiet" href="#try">先试一试</a>
+      <p class="lead">扫一下立创料袋上的二维码，这袋要焊的位号在板子上全部亮出来。有插件版和桌面版，功能一样，按你用的 EDA 选。</p>
+      <div class="editions">
+        <div class="ed">
+          <span class="ed-for">用嘉立创EDA 专业版、KiCad</span>
+          <b>插件版</b>
+          <p>装进 EDA，扫到的位号在编辑器里直接选中</p>
+          <a class="btn" data-eext href="https://github.com/NingZiXi/BagScan/releases/latest">下载嘉立创扩展<span class="ver" data-version></span></a>
+          <a class="ed-more" href="#download">KiCad 插件、手机助手</a>
+        </div>
+        <div class="ed">
+          <span class="ed-for">用 Altium、PADS、Eagle 等</span>
+          <b>桌面版</b>
+          <p>独立的程序，导出 Gerber、BOM、坐标文件拖进去</p>
+          <a class="btn" data-hero-desktop href="https://github.com/NingZiXi/BagScan/releases/latest/download/BagScan-Desktop-Setup.exe">下载 Windows 版</a>
+          <a class="ed-more" href="#download" data-hero-desktop-more>macOS、Linux 版</a>
+        </div>
       </div>
-      <p class="facts"><span>免费开源</span><span>Apache-2.0</span><span>嘉立创EDA 专业版 4.1 已测试</span><span>KiCad 10 插件</span><span><a href="https://jlc-ext.com/item/nzxhj/bagscan">已上架嘉立创扩展广场</a></span></p>
+      <p class="facts"><span>免费开源</span><span>Apache-2.0</span><span>嘉立创EDA 专业版 4.1 已测试</span><span><a href="https://jlc-ext.com/item/nzxhj/bagscan">已上架嘉立创扩展广场</a></span><span><a href="#try">不用安装，先在网页上试一试</a></span></p>
     </div>
     <figure class="bench">
       <svg class="bench-board" data-hero-board role="img" aria-label="开源的 Easyduino RP2040 开发板，C1525 要焊的 11 个位置亮起"></svg>

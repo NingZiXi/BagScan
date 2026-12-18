@@ -56,6 +56,7 @@ if (rel) {
     if (a) html = html.replace(new RegExp(`(data-desktop="${os}" href=")[^"]*`), `$1${a.browser_download_url}`);
   }
   if (desktop.win) html = html.replace(/(data-desktop-meta>)[^<]*/, `$1${ver} · Altium、PADS、Eagle 等`);
+  if (desktop.win) html = html.replace(/(data-hero-desktop href=")[^"]*/, `$1${desktop.win.browser_download_url}`);
   console.log(`最新版本 ${ver}`);
 } else {
   console.log('没取到最新版本，页面用“最新版本”链接');
