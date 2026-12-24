@@ -327,7 +327,7 @@ export function ScanTab({ hasBoard, onScan, onType, onByRef }: { hasBoard: boole
             <Icon name="scan" size={26} />
           </span>
           <b>{t('扫一袋')}</b>
-          <small>{t('拍标签，看它焊在哪')}</small>
+          <small>{t('扫标签，看它焊在哪')}</small>
         </button>
         <button class="m-act is-shoot" onClick={onByRef} disabled={!hasBoard}>
           <span class="m-act-ic">

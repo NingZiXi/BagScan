@@ -3,10 +3,12 @@ import type { Board } from '@schema/types';
 import type { BoardArt } from '../lib/boardArt';
 import { isKeyError, KEY_FAIL, phoneLoop, phoneState, phoneUpload, QR_TYPE, retry, sendFailText, sendOp, SOLDER_DONE_TASK, SOLDER_TASK, type SolderRef, type SolderState } from '../lib/lan';
 import { decodePhotoQr, qrLabel, warmUpPhotoQr } from '../lib/photoQr';
+import { openLiveScan, useLiveScan } from '../lib/liveScan';
 import { BoardView } from './BoardView';
 import { CodeEntry } from './CodeEntry';
 import { Icon } from './Icon';
 import { errText, t } from '../lib/i18n';
+import { parseLcscQr } from '../lib/lcscQr';
 
 interface BoardPack {
   rev: string;
@@ -44,8 +46,8 @@ const boldNum = (s: string, n: number) => {
  * 手机上的“扫码焊接”：拍一袋料的标签 → 手机读出二维码发给电脑 → 电脑查出它焊在板子哪里 →
  * 手机上显示板子图（标出位置）和位号清单，焊完勾上（和电脑同步）。
  */
-/** shot：首页“扫一袋”已经拍好的标签照片，打开就直接读；manual：一打开就是“输入 C 编号” */
-export function SolderSheet({ k, shot, manual, onClose }: { k: string; shot?: File | null; manual?: boolean; onClose: () => void }) {
+/** shot：首页“扫一袋”已经拍好的标签照片，打开就直接读；text：实时扫码页跳回来带的二维码原文，打开就发；manual：一打开就是“输入 C 编号” */
+export function SolderSheet({ k, shot, text, manual, onClose }: { k: string; shot?: File | null; text?: string | null; manual?: boolean; onClose: () => void }) {
   const [st, setSt] = useState<SolderState | null>(null);
   const [pack, setPack] = useState<BoardPack | null>(null);
   const [phase, setPhase] = useState<Phase>({ kind: 'idle' });
@@ -67,6 +69,10 @@ export function SolderSheet({ k, shot, manual, onClose }: { k: string; shot?: Fi
   useEffect(() => {
     warmUpPhotoQr();
     if (shot) onShot(shot);
+    if (text) {
+      const qr = parseLcscQr(text);
+      void sendText(text, qr ? qrLabel(qr) : t('这袋料'));
+    }
   }, []);
 
   // 电脑上的扫码结果一变就取（旧助手每秒问一次）；板子换了再去取板子
@@ -128,7 +134,14 @@ export function SolderSheet({ k, shot, manual, onClose }: { k: string; shot?: Fi
     setLocal((l) => Object.fromEntries(Object.entries(l).filter(([ref, on]) => all.find((r) => r.ref === ref)?.done !== on)));
   }, [st?.rev]);
 
-  const shoot = () => cam.current?.click();
+  const scan = useLiveScan();
+  const shoot = () => {
+    if (!scan.live) return cam.current?.click();
+    // 结果由扫码页显示，回到这里直接看板子：上一次的失败提示不用留着
+    setPhase({ kind: 'idle' });
+    typedCode.current = '';
+    openLiveScan(k);
+  };
 
   const onShot = async (f: File | undefined) => {
     if (!f) return;
@@ -361,7 +374,7 @@ export function SolderSheet({ k, shot, manual, onClose }: { k: string; shot?: Fi
         {!cur && !busy && !typing && phase.kind !== 'fail' && st?.boardRev && (
           <div class={`so-idle${pack ? ' is-compact' : ''}`}>
             {!pack && <Icon name="scan" size={40} />}
-            <b>{t('拿一袋，拍它的标签')}</b>
+            <b>{t('拿一袋，扫它的标签')}</b>
             <span>{pack ? t('或者点板子上的器件，查它用哪袋') : t('板子图上标出焊哪，焊完点位号勾上')}</span>
           </div>
         )}
@@ -407,6 +420,11 @@ export function SolderSheet({ k, shot, manual, onClose }: { k: string; shot?: Fi
             <button class="ts-link" onClick={() => setTyping('ref')}>
               {t('知道位号？输入位号查')}
             </button>
+            {scan.available && (
+              <button class="ts-link" onClick={() => scan.prefer(scan.live ? 'photo' : 'live')}>
+                {scan.live ? t('实时扫码用不了？改用拍照') : t('改用实时扫码')}
+              </button>
+            )}
           </div>
         )}
       </div>

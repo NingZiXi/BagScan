@@ -1,0 +1,246 @@
+// 实时扫码页：发布在官网 /scan/，由手机上的 BagScan 页面打开（为什么要单独一页，见 src/lib/scanLink.ts）。
+// 画面只在手机上识别，不保存、不上传。
+import { parseLcscQr } from '../src/lib/lcscQr';
+import { readQrTexts } from '../src/lib/photoQr';
+import { backWithScan, readScanParams, type PhoneToScan, type ScanResult, type ScanToPhone } from '../src/lib/scanLink';
+
+const ZH = {
+  aim: '把料袋标签上的二维码放进框里',
+  other: '这不是料袋标签的二维码',
+  same: '这袋刚扫过，换下一袋',
+  start: '正在打开摄像头…',
+  sending: '正在查它焊在哪…',
+  next: '扫下一袋',
+  board: '看板子',
+  back: '返回',
+  retry: '再试一次',
+  close: '关闭',
+  noCam: '摄像头打不开',
+  denied: '没有摄像头权限。在浏览器的网站设置里允许使用摄像头，再点“再试一次”；也可以返回，改用拍照。',
+  busy: '没找到能用的摄像头，或者它正被别的应用占着。可以返回，改用拍照。',
+  old: '这个浏览器不支持实时扫码，返回后改用拍照。',
+  alone: '请从手机上的 BagScan 页面打开',
+  aloneText: '在电脑上的 BagScan 点“连接手机”，用手机扫码打开后，点“扫一袋”。',
+  slow: '已经发给电脑了',
+  slowText: '结果还没回来，返回 BagScan 页面看。',
+};
+const EN: typeof ZH = {
+  aim: 'Fit the QR code on the bag label in the frame',
+  other: 'Not a bag label QR code',
+  same: 'Just scanned this one. Show the next bag',
+  start: 'Starting camera…',
+  sending: 'Finding where it goes…',
+  next: 'Next bag',
+  board: 'View board',
+  back: 'Back',
+  retry: 'Try again',
+  close: 'Close',
+  noCam: "Can't open the camera",
+  denied: 'Camera access is blocked. Allow it in the site settings of your browser and tap Try again, or go back and take a photo instead.',
+  busy: 'No usable camera found, or another app is using it. You can go back and take a photo instead.',
+  old: "This browser can't scan live. Go back and take a photo instead.",
+  alone: 'Open this from BagScan on your phone',
+  aloneText: 'In BagScan on your computer, click Connect phone, scan the code with your phone, then tap Scan a bag.',
+  slow: 'Sent to your computer',
+  slowText: 'No result yet. Go back to the BagScan page to see it.',
+};
+
+const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+const video = $<HTMLVideoElement>('v');
+const card = $('card');
+const params = readScanParams(location.hash);
+const s = (params?.lang ?? (/^zh/i.test(navigator.language) ? 'zh' : 'en')) === 'en' ? EN : ZH;
+const opener = window.opener as Window | null;
+const canPost = !!opener && !!params && !params.nav;
+
+document.documentElement.lang = s === EN ? 'en' : 'zh-CN';
+$('close').setAttribute('aria-label', s.close);
+
+let stream: MediaStream | null = null;
+let scanning = false;
+/** 刚扫过的那袋：点“扫下一袋”时它往往还在镜头前，拿开了再出现才算重新扫 */
+let last = { text: '', seen: 0 };
+let msgId = 0;
+let waiting: { id: number; text: string; timer: number } | null = null;
+
+const tip = (text: string) => ($('tip').textContent = text);
+
+function leave() {
+  stream?.getTracks().forEach((x) => x.stop());
+  // 手机页面开的窗口：关掉就回到它；关不掉（不是脚本开的）就跳回去
+  if (canPost) window.close();
+  if (params) setTimeout(() => location.replace(params.back), canPost ? 400 : 0);
+}
+
+function show(r: ScanResult, main: string, onMain: () => void, back = s.board) {
+  scanning = false;
+  card.dataset.tone = r.tone;
+  $('title').textContent = r.title;
+  $('text').textContent = r.text;
+  $('refs').replaceChildren(
+    ...r.refs.flatMap(([side, refs]) => {
+      const dt = document.createElement('dt');
+      const dd = document.createElement('dd');
+      dt.textContent = side;
+      dd.textContent = refs;
+      return [dt, dd];
+    }),
+  );
+  $('next').textContent = main;
+  $('next').onclick = onMain;
+  $('back').textContent = back;
+  card.hidden = false;
+  tip('');
+}
+
+function resume() {
+  card.hidden = true;
+  document.body.classList.remove('is-hit');
+  if (!stream?.getVideoTracks().some((x) => x.readyState === 'live')) return void start();
+  void video.play().catch(() => undefined);
+  tip(s.aim);
+  last.seen = Date.now();
+  scanning = true;
+}
+
+async function start() {
+  card.hidden = true;
+  tip(s.start);
+  if (!navigator.mediaDevices?.getUserMedia) return show({ tone: 'err', title: s.noCam, text: s.old, refs: [] }, s.back, leave, s.close);
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } } });
+    video.srcObject = stream;
+    await video.play();
+    resume();
+  } catch (e) {
+    const denied = ['NotAllowedError', 'SecurityError'].includes((e as Error).name);
+    show({ tone: 'err', title: s.noCam, text: denied ? s.denied : s.busy, refs: [] }, s.retry, () => void start(), s.back);
+  }
+}
+
+// ---- 识别 ----
+
+type Detector = (c: HTMLCanvasElement) => Promise<string[]>;
+type NativeDetector = { new (o: { formats: string[] }): { detect(c: HTMLCanvasElement): Promise<{ rawValue: string }[]> }; getSupportedFormats(): Promise<string[]> };
+
+/** 安卓 Chrome 自带识别（快）；iPhone 等用 zxing */
+async function detector(): Promise<Detector> {
+  const BD = (window as unknown as { BarcodeDetector?: NativeDetector }).BarcodeDetector;
+  try {
+    if (BD && (await BD.getSupportedFormats()).includes('qr_code')) {
+      const d = new BD({ formats: ['qr_code'] });
+      return async (c) => (await d.detect(c)).map((x) => x.rawValue);
+    }
+  } catch {
+    // 有这个接口但用不了：用 zxing
+  }
+  return readQrTexts;
+}
+
+const canvas = document.createElement('canvas');
+const ctx = canvas.getContext('2d', { willReadFrequently: true })!;
+
+/** 取景框里的画面（四周多留一点）：旁边那袋的码不会被扫进来，小码也有足够的像素 */
+function grab(max: number): boolean {
+  const { videoWidth: vw, videoHeight: vh } = video;
+  if (video.readyState < 2 || !vw) return false;
+  const box = video.getBoundingClientRect();
+  const f = $('frame').getBoundingClientRect();
+  const k = Math.max(box.width / vw, box.height / vh); // object-fit: cover
+  const side = Math.min((f.width * 1.15) / k, vw, vh);
+  const cx = vw / 2 + (f.left + f.width / 2 - box.width / 2) / k;
+  const cy = vh / 2 + (f.top + f.height / 2 - box.height / 2) / k;
+  const x = Math.max(0, Math.min(vw - side, cx - side / 2));
+  const y = Math.max(0, Math.min(vh - side, cy - side / 2));
+  canvas.width = canvas.height = Math.round(Math.min(max, side));
+  ctx.drawImage(video, x, y, side, side, 0, 0, canvas.width, canvas.height);
+  return true;
+}
+
+async function loop() {
+  const detect = await detector();
+  const max = detect === readQrTexts ? 800 : 1200;
+  let otherUntil = 0;
+  for (;;) {
+    await new Promise((r) => setTimeout(r, scanning ? 60 : 200));
+    if (!scanning || document.hidden || !grab(max)) continue;
+    const texts = await detect(canvas).catch(() => [] as string[]);
+    if (!scanning || !texts.length) {
+      if (scanning && otherUntil && Date.now() > otherUntil) {
+        otherUntil = 0;
+        tip(s.aim);
+      }
+      continue;
+    }
+    const now = Date.now();
+    const hits = texts.filter((x) => parseLcscQr(x));
+    if (hits.includes(last.text) && now - last.seen < 1200) last.seen = now;
+    else if (hits.includes(last.text)) last.text = '';
+    const hit = hits.find((x) => x !== last.text);
+    if (hit) onHit(hit);
+    else {
+      otherUntil = now + 1500;
+      tip(hits.length ? s.same : s.other);
+    }
+  }
+}
+
+function onHit(raw: string) {
+  scanning = false;
+  last = { text: raw, seen: Date.now() };
+  const text = raw.trim();
+  document.body.classList.add('is-hit');
+  navigator.vibrate?.(40);
+  video.pause();
+  tip(s.sending);
+  if (!canPost) return location.replace(backWithScan(params!.back, text));
+  const id = ++msgId;
+  const msg: ScanToPhone = { bagscan: 'code', id, text };
+  opener!.postMessage(msg, new URL(params!.back).origin);
+  // 手机页面没回应（被系统停住了、已经关了）：带着内容跳回去
+  waiting = { id, text, timer: window.setTimeout(() => location.replace(backWithScan(params!.back, text)), 2000) };
+}
+
+addEventListener('message', (e) => {
+  const m = e.data as PhoneToScan | null;
+  if (!canPost || e.source !== opener || e.origin !== new URL(params!.back).origin || !waiting || m?.id !== waiting.id) return;
+  clearTimeout(waiting.timer);
+  if (m.bagscan === 'ack') {
+    waiting.timer = window.setTimeout(() => {
+      waiting = null;
+      show({ tone: 'err', title: s.slow, text: s.slowText, refs: [] }, s.next, resume);
+    }, 20000);
+  } else if (m.bagscan === 'result') {
+    waiting = null;
+    navigator.vibrate?.(m.tone === 'ok' ? 60 : [60, 80, 60]);
+    show(m, s.next, resume);
+  }
+});
+
+// 切走再回来：有的手机会把摄像头停掉
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden && scanning) resume();
+});
+
+$('close').onclick = $('back').onclick = leave;
+
+if (params) {
+  void start();
+  void loop();
+} else {
+  show({ tone: 'none', title: 'BagScan', text: s.alone, refs: [] }, s.close, () => window.close());
+  $('back').hidden = $('close').hidden = $('frame').hidden = true;
+  tip(s.aloneText);
+}
+
+if ('serviceWorker' in navigator)
+  void navigator.serviceWorker
+    .register('./sw.js')
+    .then(async () => {
+      // 第一次打开时这些文件是在 sw 接管之前下载的，补进缓存
+      await navigator.serviceWorker.ready;
+      const c = await caches.open('bagscan-scan');
+      const urls = performance.getEntriesByType('resource').map((r) => r.name);
+      await c.addAll([location.pathname, ...urls.filter((u) => u.startsWith(new URL('.', location.href).href) && !u.endsWith('sw.js'))]);
+    })
+    .catch(() => undefined);

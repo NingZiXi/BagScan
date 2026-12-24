@@ -15,5 +15,5 @@
     "baseUrl": ".",
     "paths": { "@schema/*": ["../shared/schema/*"] }
   },
-  "include": ["src", "../shared/schema/*.ts"]
+  "include": ["src", "scan", "../shared/schema/*.ts"]
 }

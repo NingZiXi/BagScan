@@ -1,0 +1,39 @@
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body { position: fixed; inset: 0; overflow: hidden; background: #101113; color: #fff; font: 16px/1.5 system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif; -webkit-tap-highlight-color: transparent; }
+video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+[hidden] { display: none !important; }
+
+/* 取景框：外面压暗，四个角标出范围 */
+#frame { --s: min(72vw, 46vh); position: absolute; left: 50%; top: 40%; width: var(--s); height: var(--s); transform: translate(-50%, -50%); border-radius: 20px; box-shadow: 0 0 0 200vmax rgba(0, 0, 0, .45); }
+#frame i { position: absolute; width: 34px; height: 34px; border: 3px solid #fff; }
+#frame i:nth-child(1) { left: 0; top: 0; border-width: 3px 0 0 3px; border-radius: 20px 0 0; }
+#frame i:nth-child(2) { right: 0; top: 0; border-width: 3px 3px 0 0; border-radius: 0 20px 0 0; }
+#frame i:nth-child(3) { right: 0; bottom: 0; border-width: 0 3px 3px 0; border-radius: 0 0 20px; }
+#frame i:nth-child(4) { left: 0; bottom: 0; border-width: 0 0 3px 3px; border-radius: 0 0 0 20px; }
+body.is-hit #frame i { border-color: #ff8a3d; }
+
+#close { position: absolute; left: max(12px, env(safe-area-inset-left)); top: max(12px, env(safe-area-inset-top)); width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: rgba(0, 0, 0, .5); color: #fff; font-size: 26px; line-height: 1; }
+#tip { position: absolute; left: 24px; right: 24px; top: calc(40% + min(36vw, 23vh) + 20px); margin: 0; text-align: center; font-size: 15px; text-wrap: balance; }
+
+#card { position: absolute; left: 0; right: 0; bottom: 0; max-height: 62vh; overflow: auto; padding: 20px 20px max(20px, env(safe-area-inset-bottom)); border-radius: 20px 20px 0 0; background: #fff; color: #1d1d1f; }
+#title { display: block; font-size: 14px; font-weight: 500; color: #5f6368; overflow-wrap: anywhere; }
+#text { margin: 2px 0 0; font-size: 20px; font-weight: 600; line-height: 1.35; }
+#card[data-tone="maybe"] #text { color: #9a5b00; }
+#card[data-tone="none"] #text { color: #5f6368; }
+#card[data-tone="err"] #text { font-size: 16px; color: #b3261e; }
+#refs { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; margin: 12px 0 0; }
+#refs:empty { display: none; }
+#refs dt { color: #5f6368; font-size: 14px; line-height: 26px; }
+#refs dd { margin: 0; font: 600 18px/26px ui-monospace, Menlo, Consolas, monospace; overflow-wrap: anywhere; }
+.btns { display: grid; grid-template-columns: 1.6fr 1fr; gap: 10px; margin-top: 16px; }
+.btns button { height: 48px; border: 1px solid #dadce0; border-radius: 12px; background: #fff; color: #1d1d1f; font: inherit; font-size: 15px; font-weight: 500; }
+.btns .primary { border-color: #1d1d1f; background: #1d1d1f; color: #fff; }
+@media (prefers-color-scheme: dark) {
+  #card { background: #1f2023; color: #f1f1f1; }
+  #title, #refs dt, #card[data-tone="none"] #text { color: #a5a8ad; }
+  #card[data-tone="maybe"] #text { color: #f3b661; }
+  #card[data-tone="err"] #text { color: #ff9a91; }
+  .btns button { background: transparent; border-color: #45474c; color: #f1f1f1; }
+  .btns .primary { background: #f1f1f1; border-color: #f1f1f1; color: #1d1d1f; }
+}

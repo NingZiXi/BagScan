@@ -12,6 +12,7 @@ import { HeroArt } from './HomePage';
 import { RetakeAnim } from './ModeAnim';
 import { isKeyError, phoneLoop, phoneNotes, phonePing, phonePreviews, phoneState, phoneTasks, phoneUpload, QR_TYPE, READ_PCB_TASK, retry as lanRetry, sendFailText, sendOp, opClock, type FocusState, type LanNote, type LanPreview, type LanTask, type LibState, type PickState, type SolderState } from '../lib/lan';
 import { decodePhotoQr, qrLabel, warmUpPhotoQr } from '../lib/photoQr';
+import { openLiveScan, takeBackScan, useLiveScan } from '../lib/liveScan';
 import { LangSwitch } from './LangSwitch';
 import { errText, t } from '../lib/i18n';
 
@@ -71,7 +72,9 @@ export function MobilePage({ k }: { k: string }) {
   const [sheet, setSheet] = useState<SheetState>({ kind: 'idle' });
   const lastShot = useRef<File | null>(null);
   const [view, setView] = useState<LanTask | null>(null);
-  const [solderOpen, setSolderOpen] = useState(false);
+  /** 实时扫码页跳回来带的二维码原文 */
+  const [solderText, setSolderText] = useState<string | null>(takeBackScan);
+  const [solderOpen, setSolderOpen] = useState(!!solderText);
   /** 首页“扫一袋”拍回来的照片，交给扫码焊接页去读 */
   const [solderShot, setSolderShot] = useState<File | null>(null);
   /** 扫一袋直接从“输入 C 编号”开始（标签二维码糊了） */
@@ -81,6 +84,13 @@ export function MobilePage({ k }: { k: string }) {
     setSolderOpen(true);
   };
   const solderCam = useRef<HTMLInputElement>(null);
+  const liveScan = useLiveScan();
+  /** 扫一袋：能实时扫就开扫码页（焊接页在后面等着显示结果），不能就拍照 */
+  const scanBag = () => {
+    if (hasBoard && !liveScan.live) return solderCam.current?.click();
+    setSolderOpen(true);
+    if (hasBoard) openLiveScan(k);
+  };
   /** 补拍清单页 */
   const [listOpen, setListOpen] = useState(false);
   const files = useRef<Record<number, File | Blob>>({});
@@ -670,7 +680,7 @@ export function MobilePage({ k }: { k: string }) {
           tasks={tasks}
           pendingN={pending.length}
           feed={feed}
-          onScan={() => (hasBoard ? solderCam.current?.click() : setSolderOpen(true))}
+          onScan={scanBag}
           onType={typeCode}
           onShoot={shootBags}
           onAlbum={() => album.current?.click()}
@@ -688,7 +698,7 @@ export function MobilePage({ k }: { k: string }) {
             </button>
           </nav>
           {tool === 'scan' ? (
-            <ScanTab hasBoard={hasBoard} onScan={() => (hasBoard ? solderCam.current?.click() : setSolderOpen(true))} onType={typeCode} onByRef={() => setSolderOpen(true)} />
+            <ScanTab hasBoard={hasBoard} onScan={scanBag} onType={typeCode} onByRef={() => setSolderOpen(true)} />
           ) : tool === null || tab === null ? null : tab === 'lib' ? (
             <LibTab
               lib={lib}
@@ -874,10 +884,12 @@ export function MobilePage({ k }: { k: string }) {
         <SolderSheet
           k={k}
           shot={solderShot}
+          text={solderText}
           manual={solderManual}
           onClose={() => {
             setSolderOpen(false);
             setSolderShot(null);
+            setSolderText(null);
             setSolderManual(false);
           }}
         />

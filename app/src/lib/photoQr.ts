@@ -22,6 +22,13 @@ function loadReader(): Promise<Reader> {
 /** 提前加载解码器（打开补标签页时调用，拍完就不用等下载） */
 export const warmUpPhotoQr = () => loadReader().catch(() => undefined);
 
+/** 画布里的全部二维码原文（实时扫码每帧调一次） */
+export async function readQrTexts(canvas: HTMLCanvasElement): Promise<string[]> {
+  const m = await loadReader();
+  const res = await m.readBarcodes(canvas.getContext('2d')!.getImageData(0, 0, canvas.width, canvas.height), { formats: ['QRCode'], maxNumberOfSymbols: 4, tryHarder: true });
+  return res.filter((r) => r.isValid && r.text).map((r) => r.text);
+}
+
 export interface PhotoQr {
   text: string;
   qr: LcscQr;

@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="referrer" content="no-referrer" />
+    <meta name="robots" content="noindex" />
+    <!-- 只加载自己的文件，也只能连自己：摄像头画面发不出去。unsafe-eval 只是为了让 iOS 15 能跑 WebAssembly -->
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'unsafe-eval'; img-src 'self' data:; media-src 'self' blob: mediastream:; object-src 'none'; base-uri 'none'; form-action 'none'" />
+    <meta name="theme-color" content="#101113" />
+    <title>BagScan</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <video id="v" playsinline muted autoplay></video>
+    <div id="frame" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+    <button id="close" type="button">×</button>
+    <p id="tip" role="status"></p>
+    <section id="card" hidden aria-live="polite">
+      <b id="title"></b>
+      <p id="text"></p>
+      <dl id="refs"></dl>
+      <div class="btns">
+        <button id="next" type="button" class="primary"></button>
+        <button id="back" type="button"></button>
+      </div>
+    </section>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>

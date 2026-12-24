@@ -107,7 +107,7 @@
   "没有完全对上的，{n} 个位号参数相近，确认能代用再焊": "No exact match. {n} ref has close specs; confirm it can substitute before soldering||No exact match. {n} refs have close specs; confirm they can substitute before soldering",
   "这块板子用不到这袋料": "This board doesn't use this bag",
   "编号是手输的：核对一下有没有输错": "Number was typed by hand. Check for typos",
-  "拿一袋，拍它的标签": "Grab a bag and shoot its label",
+  "拿一袋，扫它的标签": "Grab a bag and scan its label",
   "或者点板子上的器件，查它用哪袋": "Or tap a part on the board to find its bag",
   "板子图上标出焊哪，焊完点位号勾上": "The board image shows where to solder. Tap refs to check them off",
   "顶面": "Top",
@@ -152,7 +152,7 @@
   "{n} 种": "{n} part||{n} parts",
   "料袋库里没有这些料。手头有的话点开拍一下加进库；没有的话要去买，或者先不焊。": "These parts aren't in the bag library. If you have them, tap to shoot and add them; otherwise buy them or skip for now.",
   "显示全部 {n} 种": "Show all {n}",
-  "拍标签，看它焊在哪": "Shoot the label, see where it goes",
+  "扫标签，看它焊在哪": "Scan the label, see where it goes",
   "按位号焊": "Solder by ref",
   "板子图上点着勾": "Check off on the board image",
   "二维码糊了扫不上？": "QR code won't scan? ",
@@ -242,5 +242,14 @@
   "已拍 {n} 张": "{n} photo taken||{n} photos taken",
   "有张没发出去": "Some not sent",
   "都发给电脑了": "All sent to PC",
-  "拍完了": "Done"
+  "拍完了": "Done",
+  "实时扫码用不了？改用拍照": "Live scan not working? Use photos",
+  "改用实时扫码": "Use live scan",
+  "没发给电脑": "Not sent to the PC",
+  "电脑上的 BagScan 没开着": "BagScan isn't open on the PC",
+  "打开后会自动查这袋": "This bag is looked up once you open it",
+  "没查到": "Lookup failed",
+  "电脑一直没回应": "No reply from the PC",
+  "看看电脑上的 BagScan 还开着没有": "Check that BagScan is still open there",
+  "焊到 {n} 个位置，还剩 {left} 个": "Goes in {n} spot, {left} left||Goes in {n} spots, {left} left"
 }

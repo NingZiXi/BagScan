@@ -12,6 +12,7 @@
     "build:eda": "tsc --noEmit && vite build --mode eda",
     "lan": "tsc --noEmit && vite build && node lan/serve.mjs",
     "helper": "tsc --noEmit && vite build && node lan/build-helper.mjs",
+    "build:scan": "tsc --noEmit && vite build --mode scan",
     "build:desktop": "tsc --noEmit && vite build --mode desktop --outDir dist-desktop --emptyOutDir"
   },
   "dependencies": {

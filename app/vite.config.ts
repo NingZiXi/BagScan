@@ -70,6 +70,14 @@ export default defineConfig(({ mode }) => {
   // 面板只加载 HTML 本身及其直接引用的文件（不递归），所以 JS/CSS/Worker/wasm 全部内联进一个 index.html，
   // 直接输出到扩展的 iframe 目录。文字识别（模型 + 运行时约 30MB）暂不进面板。
   const eda = mode === 'eda';
+  // --mode scan：官网上的实时扫码页（/scan/），手机页面打开它来用摄像头，见 src/lib/scanLink.ts
+  if (mode === 'scan')
+    return {
+      root: here('./scan'),
+      base: './',
+      resolve: { alias: [{ find: '@schema', replacement: here('../shared/schema') }] },
+      build: { outDir: here('../_site/scan'), emptyOutDir: true, target: 'es2020', modulePreload: { polyfill: false }, assetsInlineLimit: 0 },
+    };
   return {
     // 相对路径：打包后可直接双击 / 任意子目录托管
     base: './',
