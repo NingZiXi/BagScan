@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { Board, Session } from '@schema/types';
 import { kicadPcbToBoard } from '../lib/kicadPcb';
+import { altiumPosToBoard, alignBoardToOutline, decodeText } from '../lib/altium';
 import { liveHost, type HostDoc } from '../lib/host';
-import { artFromGerberZip, modelFromObjZip, type BoardArt } from '../lib/boardArt';
+import { artFromGerberInputs, artFromGerberZip, modelFromObjZip, type BoardArt } from '../lib/boardArt';
 import { uniqueRefs } from '../lib/refs';
 import { boardKey, sameBoard, switchSession } from '../lib/boardSwitch';
 import { loadBoardProgress, saveBoardProgress } from '../lib/store';
@@ -113,19 +114,37 @@ export function useBoardImport({ board, art, session, onBoard, onArt, onSession 
     if (!f) return;
     setError(null);
     try {
-      const text = await f.text();
+      const text = decodeText(await f.arrayBuffer()).replace(/^﻿/, '');
+      const head = text.trimStart();
       let b: Board;
-      if (text.trimStart().startsWith('(kicad_pcb')) b = kicadPcbToBoard(text, f.name);
-      else {
+      if (head.startsWith('(kicad_pcb')) b = kicadPcbToBoard(text, f.name);
+      else if (head.startsWith('{') || head.startsWith('[')) {
         const j = JSON.parse(text);
         if (j.format !== 'bagscan.board') throw new Error(t('JSON 不是 BagScan 板子格式（format 应为 bagscan.board）'));
         // 旧版本导出的 JSON 可能还有重复位号
         b = { ...j, components: uniqueRefs(j.components ?? [], (c: Board['components'][number]) => c.uid ?? '') };
-      }
+      } else b = altiumPosToBoard(text, f.name);
       await applyBoard(b);
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     }
+  };
+
+  /**
+   * 选板图文件（Gerber 压缩包，或一次选中的多个 Gerber / 钻孔文件）→ 渲染板图。
+   * CSV（Altium）板子还没有板框：用板图的外框重新定原点，让器件和板图对齐（不对齐就不导入，免得画错位置）。
+   */
+  const importArt = async (files: File[]) => {
+    const cur = board;
+    await runArt(t('正在渲染板图…'), async () => {
+      const a = await artFromGerberInputs(files, { board: cur?.name, source: files.length === 1 ? files[0].name : files.map((f) => f.name).join(', ') });
+      if (cur?.source.tool === 'csv' && cur.source.rawOrigin) {
+        const nb = alignBoardToOutline(cur, a.viewBox);
+        if (!nb) throw new Error(t('板图外框和 Altium 拣料文件的坐标对不上，板图没有导入：确认板图和 CSV 是同一块板，Altium 里用毫米、绝对坐标导出'));
+        await applyBoard(nb);
+      }
+      return a;
+    });
   };
 
   const fromEda = !!host && board?.source.tool === host.kind;
@@ -138,7 +157,7 @@ export function useBoardImport({ board, art, session, onBoard, onArt, onSession 
       <input
         ref={fileInput}
         type="file"
-        accept=".kicad_pcb,.json"
+        accept=".kicad_pcb,.json,.csv,.txt"
         hidden
         onChange={(e) => {
           importFile((e.target as HTMLInputElement).files?.[0]);
@@ -148,12 +167,13 @@ export function useBoardImport({ board, art, session, onBoard, onArt, onSession 
       <input
         ref={artInput}
         type="file"
-        accept=".zip"
+        accept=".zip,.gbr,.ger,.gtl,.gbl,.gts,.gbs,.gto,.gbo,.gtp,.gbp,.gm1,.gko,.gp1,.gp2,.g1,.g2,.drl,.txt"
+        multiple
         hidden
         onChange={(e) => {
-          const f = (e.target as HTMLInputElement).files?.[0];
-          if (f) runArt(t('正在渲染板图…'), async () => artFromGerberZip(await f.arrayBuffer(), { board: board?.name, source: f.name }));
+          const files = [...((e.target as HTMLInputElement).files ?? [])];
           (e.target as HTMLInputElement).value = '';
+          if (files.length) void importArt(files);
         }}
       />
     </>
@@ -174,6 +194,7 @@ export function useBoardImport({ board, art, session, onBoard, onArt, onSession 
     clearError: () => setError(null),
     readCurrentPcb,
     pickFile: () => fileInput.current?.click(),
+    pickArt: () => artInput.current?.click(),
     updateArt,
     artLabel,
     inputs,

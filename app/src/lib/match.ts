@@ -64,10 +64,13 @@ export function matchBoard(board: Board, bags: Bag[], overrides: Match[] = []): 
   const byId = new Map(bags.map((b) => [b.id, b]));
   const byLcsc = new Map<string, Bag>();
   const byMpn = new Map<string, Bag>();
+  /** 自己从料单打的标签：上面写明的位号 → 那袋 */
+  const byRef = new Map<string, Bag>();
   for (const b of bags) {
     if (b.lcsc && !byLcsc.has(b.lcsc)) byLcsc.set(b.lcsc, b);
     const k = normMpn(b.mpn);
     if (k && !byMpn.has(k)) byMpn.set(k, b);
+    for (const r of b.refs ?? []) if (!byRef.has(r)) byRef.set(r, b);
   }
   const specs = new Map(bags.map((b) => [b.id, bagSpec(b)]));
   const ov = new Map(overrides.map((o) => [o.ref, o]));
@@ -83,6 +86,10 @@ export function matchBoard(board: Board, bags: Bag[], overrides: Match[] = []): 
     }
     if (comp.dnp) return { ...base, status: 'dnp', reason: t('不贴（DNP）') };
 
+    // 自己从料单打的标签：料单上这袋对应的位号直接算对上
+    const rb = byRef.get(comp.ref);
+    if (rb) return { ...base, status: 'matched', bag: rb.id, method: 'bom', reason: t('料单上的位号') };
+
     if (comp.lcsc) {
       const b = byLcsc.get(comp.lcsc.toUpperCase());
       if (b) return { ...base, status: 'matched', bag: b.id, method: 'lcsc', reason: t('C 编号相同 {c}', { c: comp.lcsc }) };
@@ -91,6 +98,19 @@ export function matchBoard(board: Board, bags: Bag[], overrides: Match[] = []): 
     if (km) {
       const b = byMpn.get(km);
       if (b) return { ...base, status: 'matched', bag: b.id, method: 'mpn', reason: t('型号相同 {mpn}', { mpn: b.mpn ?? '' }) };
+    }
+
+    // 自己打的料单标签（不带位号，换项目也能用）：Value 和封装直接一样就算对上（Altium 里 Comment 写法解析不出规格时靠这个）
+    const raw = normRaw(comp.value);
+    if (raw) {
+      const cp = normPkg(comp);
+      for (const b of bags) {
+        if (b.refs?.length) continue; // 带了位号的标签只认上面写的那些位号
+        if (normRaw(b.value) !== raw) continue;
+        const bp = normRaw(b.package);
+        if (cp && bp && cp !== bp && normPkg(b.package) !== cp) continue;
+        return { ...base, status: 'matched', bag: b.id, method: 'value', reason: t('值和封装相同 {desc}', { desc: [b.value, b.package].filter(Boolean).join(' ') }) };
+      }
     }
 
     const cands: Candidate[] = [];
@@ -137,6 +157,15 @@ export function matchBoard(board: Board, bags: Bag[], overrides: Match[] = []): 
     return { ...base, status: 'missing', reason: spec ? t('没有 {spec}', { spec: `${formatValue(spec)}${spec.package ? ' ' + spec.package : ''}` }) : t('没有对应料袋') };
   });
 }
+
+/** 原始写法归一：去首尾空格、小写、连续空格并成一个 */
+const normRaw = (s?: string) => (s ?? '').trim().toLowerCase().replace(/\s+/g, ' ');
+/** 封装归一：能认出英制尺寸码（R0402 / C_0402 → 0402）就用尺寸码，否则用原字符串 */
+const normPkg = (x?: Component | string) => {
+  if (!x) return '';
+  if (typeof x === 'string') return (packageFromFootprint(x) ?? x).trim().toLowerCase();
+  return (packageFromFootprint(x.footprint) ?? (x.footprint ?? '')).trim().toLowerCase();
+};
 
 function commonPrefix(a: string, b: string) {
   let i = 0;

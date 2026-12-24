@@ -25,8 +25,23 @@ export interface LookupResult {
 }
 
 /** 扫码枪/手机读到的原文或手输的 C 编号 → 料袋；都不是返回 null */
+/** 输入法可能把半角标点打成全角（：，｛｝ 等）或夹了空白：统一转成半角再解析 */
+export function normalizeScanText(raw: string): string {
+  let out = '';
+  for (const ch of String(raw ?? '')) {
+    const c = ch.codePointAt(0)!;
+    if (c >= 0xff01 && c <= 0xff5e) out += String.fromCharCode(c - 0xfee0); // 全角 ASCII → 半角
+    else if (c === 0x3000) out += ' ';
+    else if (c === 0x3001) out += ','; // 、
+    else if (c === 0x3002) out += '.';
+    else if (c === 0xfeff || c === 0x200b) continue;
+    else out += ch;
+  }
+  return out.trim();
+}
+
 export function bagFromInput(text: string, inventory: Bag[] = []): Bag | null {
-  const t = text.trim();
+  const t = normalizeScanText(text);
   const fromQr = bagFromQrText(t, '', [0, 0, 0, 0]);
   if (fromQr) return fromQr;
   const m = /^C?(\d{3,9})$/i.exec(t.replace(/\s+/g, ''));
@@ -59,7 +74,7 @@ export function lookupBag(bag: Bag, board: Board, inventory: Bag[] = [], overrid
   };
 
   // 料袋库里人工指定（或确认过）用同一种料的位号
-  const same = (b: Bag) => (bag.lcsc && b.lcsc === bag.lcsc) || (!!bag.mpn && normMpn(b.mpn) === normMpn(bag.mpn));
+  const same = (b: Bag) => b.id === bag.id || (bag.lcsc && b.lcsc === bag.lcsc) || (!!bag.mpn && normMpn(b.mpn) === normMpn(bag.mpn));
   const sameIds = new Set(inventory.filter(same).map((b) => b.id));
   const byRef = new Map(board.components.map((c) => [c.ref, c]));
   for (const o of overrides) {

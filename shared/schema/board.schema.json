@@ -16,7 +16,14 @@
         "tool": { "enum": ["kicad", "jlceda", "csv"] },
         "toolVersion": { "type": "string" },
         "file": { "type": "string" },
-        "exportedAt": { "type": "string", "format": "date-time" }
+        "exportedAt": { "type": "string", "format": "date-time" },
+        "rawOrigin": {
+          "type": "array",
+          "description": "CSV 导入（Altium 拣料文件）：板子坐标 (0,0) 在原始坐标（毫米、Y 向上）里对应的 [x, y]；导入板图时用来对齐板框",
+          "items": { "type": "number" },
+          "minItems": 2,
+          "maxItems": 2
+        }
       }
     },
     "size": {

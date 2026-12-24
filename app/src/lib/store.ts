@@ -20,12 +20,14 @@ export const emptySession = (): Session => ({ format: 'bagscan.session', version
 
 export const loadBoard = () => get<Board>('board', db);
 export const saveBoard = (b: Board) => set('board', b, db);
+export const clearBoard = () => del('board', db);
 export const loadSession = async (): Promise<Session> => (await get<Session>('session', db)) ?? emptySession();
 export const saveSession = (s: Session) => set('session', s, db);
 /** 每块板子各自的进度（换板子时存 / 读回时恢复），按板名区分 */
 /** 每块板子各自的进度；key 用 boardKey(board)（有板名就是板名） */
 export const loadBoardProgress = (key: string) => get<BoardProgress>(`progress:${key}`, db);
 export const saveBoardProgress = (key: string, p: BoardProgress) => set(`progress:${key}`, p, db);
+export const deleteBoardProgress = (key: string) => del(`progress:${key}`, db);
 
 export function savePhotoBlob(id: string, blob: Blob): Promise<void> {
   return set(`photo:${id}`, blob, db);

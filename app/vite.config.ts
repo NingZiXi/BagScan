@@ -1,5 +1,6 @@
 import { defineConfig, type Plugin } from 'vite';
 import preact from '@preact/preset-vite';
+import basicSsl from '@vitejs/plugin-basic-ssl';
 import { viteSingleFile } from 'vite-plugin-singlefile';
 import { createReadStream, readFileSync } from 'node:fs';
 import { fileURLToPath, URL } from 'node:url';
@@ -63,7 +64,7 @@ function lanRelay(): Plugin {
   };
 }
 
-export default defineConfig(({ mode }) => {
+export default defineConfig(({ mode, command }) => {
   // --mode eda：嘉立创EDA 扩展面板用的单文件构建。
   // 面板只加载 HTML 本身及其直接引用的文件（不递归），所以 JS/CSS/Worker/wasm 全部内联进一个 index.html，
   // 直接输出到扩展的 iframe 目录。文字识别（模型 + 运行时约 30MB）暂不进面板。
@@ -71,7 +72,9 @@ export default defineConfig(({ mode }) => {
   return {
     // 相对路径：打包后可直接双击 / 任意子目录托管
     base: './',
-    plugins: [preact(), ...(eda ? [viteSingleFile()] : [ortRuntime(), lanRelay()])],
+    // 开发服务器用自签 HTTPS：手机连过来才是安全环境，浏览器才给摄像头实时预览（实时扫码，不用按快门）。
+    // 第一次打开浏览器会提示证书不受信任，点“高级 → 继续前往”即可。
+    plugins: [preact(), ...(eda ? [viteSingleFile()] : [command === 'serve' ? basicSsl() : null, ortRuntime(), lanRelay()].filter(Boolean))],
     publicDir: eda ? false : 'public',
     resolve: {
       alias: [

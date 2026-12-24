@@ -39,14 +39,43 @@ const SKIP = /drilldrawing|document|flyingprobe|\.(gdd|gdl|json|pdf|csv|xlsx?|md
 /** 内容像 Gerber（%FS / %MO / G04）或 Excellon 钻孔（M48）；压缩包里常夹着说明 txt，不认识的文件会让渲染整体失败 */
 export const looksLikeGerber = (text: string) => /%FS[LT]?[AI]|%MO(MM|IN)|^G04|^M48/m.test(text.slice(0, 4000));
 
+/**
+ * Altium 24+ 的板框（Gerber Board Profile）导出成 xxx.GM，tracespace 只认 GM1、GM2… 或 GKO。
+ * 没有别的板框文件时把 .GM 当成 .GM1，板框才能被认出来。
+ */
+export function normalizeGerberName(name: string, allNames: string[]): string {
+  if (!/\.gm$/i.test(name)) return name;
+  if (allNames.some((n) => /\.(gko|gm\d+)$/i.test(n))) return name;
+  return `${name}1`;
+}
+
+/**
+ * 文件列表 → 板图：一个 .zip（Gerber 压缩包），或者直接选中的多个 Gerber / 钻孔文件
+ * （Altium 导出的是一个文件夹，可一次全选，不用先打包；报告等认不出的文件会跳过）。
+ */
+export async function artFromGerberInputs(inputs: File[], opts: { board?: string; source?: string } = {}): Promise<BoardArt> {
+  if (inputs.length === 1 && /\.zip$/i.test(inputs[0].name)) return artFromGerberZip(await inputs[0].arrayBuffer(), opts);
+  const names = inputs.map((f) => f.name.split('/').pop()!);
+  const files: File[] = [];
+  for (let i = 0; i < inputs.length; i++) {
+    const f = inputs[i];
+    if (/\.zip$/i.test(f.name)) continue;
+    const text = await f.text();
+    if (looksLikeGerber(text)) files.push(new File([text], normalizeGerberName(names[i], names), { type: 'text/plain' }));
+  }
+  if (!files.length) throw new Error(t('没认出板框或铜层，确认是 Gerber 文件'));
+  return artFromGerberFiles(files, opts);
+}
+
 /** zip（Gerber + 钻孔）→ 板图 */
 export async function artFromGerberZip(zip: ArrayBuffer | Uint8Array, opts: { board?: string; source?: string } = {}): Promise<BoardArt> {
   const entries = unzipSync(zip instanceof Uint8Array ? zip : new Uint8Array(zip));
+  const all = Object.keys(entries).map((n) => n.split('/').pop()!);
   const files = Object.entries(entries)
     .filter(([name, data]) => data.length && !name.endsWith('/') && !SKIP.test(name))
     .map(([name, data]) => [name, strFromU8(data)] as const)
     .filter(([, text]) => looksLikeGerber(text))
-    .map(([name, text]) => new File([text], name.split('/').pop()!, { type: 'text/plain' }));
+    .map(([name, text]) => new File([text], normalizeGerberName(name.split('/').pop()!, all), { type: 'text/plain' }));
   if (!files.length) throw new Error(t('压缩包里没有 Gerber 文件'));
   return artFromGerberFiles(files, opts);
 }

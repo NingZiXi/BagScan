@@ -1,0 +1,6 @@
+node_modules/
+stage/
+release/
+build/
+build-main/
+tools/license-private.pem

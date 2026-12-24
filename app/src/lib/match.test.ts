@@ -5,6 +5,64 @@ import { kicadPcbToBoard } from './kicadPcb';
 import { parseLcscQr, bagIdFromQr } from './lcscQr';
 import { matchBoard } from './match';
 
+import type { Board } from '@schema/types';
+import { bomToLabels } from './bomLabels';
+import { bagFromQr } from './scanner';
+
+describe('料单标签（bag.refs）直接对上位号', () => {
+  const board: Board = {
+    format: 'bagscan.board',
+    version: 1,
+    source: { tool: 'csv' },
+    components: [
+      { ref: 'C1', layer: 'top', x: 0, y: 0, value: '16V-104-X7R', footprint: 'C_0402' },
+      { ref: 'C2', layer: 'top', x: 1, y: 0, value: '16V-104-X7R', footprint: 'C_0402' },
+      { ref: 'R1', layer: 'top', x: 2, y: 0, value: '10K-1%', footprint: 'R_0402' },
+      { ref: 'D1', layer: 'top', x: 3, y: 0, value: '16V-104-X7R', footprint: 'C_0402', dnp: true },
+    ],
+  };
+  const labels = bomToLabels('References,Value,Footprint,Quantity\n"C1,C2",16V-104-X7R,C_0402,4\nR1,10K-1%,R_0402,1\nD1,x,C_0402,1\n');
+  const bags = labels.map((l) => bagFromQr(parseLcscQr(l.text)!, 'p', [0, 0, 1, 1]));
+  const res = matchBoard(board, bags);
+  const get = (ref: string) => res.find((r) => r.ref === ref)!;
+
+  it('料单上的位号归那袋（注释是 Altium 写法、规格解不出来也对得上）', () => {
+    expect(get('C1')).toMatchObject({ status: 'matched', bag: bags[0].id, method: 'bom' });
+    expect(get('C2')).toMatchObject({ status: 'matched', bag: bags[0].id, method: 'bom' });
+    expect(get('R1')).toMatchObject({ status: 'matched', bag: bags[1].id, method: 'bom' });
+  });
+
+  it('DNP 位号仍然是 DNP', () => {
+    expect(get('D1').status).toBe('dnp');
+  });
+});
+
+describe('不带位号的料单标签（换项目也能用）按 Value + 封装匹配', () => {
+  const board: Board = {
+    format: 'bagscan.board',
+    version: 1,
+    source: { tool: 'csv' },
+    components: [
+      { ref: 'C1', layer: 'top', x: 0, y: 0, value: '16V-104-X7R', footprint: 'C_0402' },
+      { ref: 'C2', layer: 'top', x: 1, y: 0, value: '16V-104-X7R', footprint: 'C_0402' },
+      { ref: 'R1', layer: 'top', x: 2, y: 0, value: '10K-1%', footprint: 'R_0402' },
+      { ref: 'C3', layer: 'top', x: 3, y: 0, value: '16V-104-X7R', footprint: 'C_0603' },
+    ],
+  };
+  const ls = bomToLabels('References,Value,Footprint,Quantity\nC1 C2,16V-104-X7R,C_0402,4\nR1,10K-1%,R_0402,1\n', { includeRefs: false });
+  const bags = ls.map((l) => bagFromQr(parseLcscQr(l.text)!, 'p', [0, 0, 1, 1]));
+  const res = matchBoard(board, bags);
+  const get = (ref: string) => res.find((r) => r.ref === ref)!;
+  it('值（Comment 原样）和封装都对上就匹配，即使解析不出规格', () => {
+    expect(get('C1')).toMatchObject({ status: 'matched', bag: bags[0].id, method: 'value' });
+    expect(get('C2')).toMatchObject({ status: 'matched', bag: bags[0].id, method: 'value' });
+    expect(get('R1')).toMatchObject({ status: 'matched', bag: bags[1].id, method: 'value' });
+  });
+  it('封装不同不算（C_0603 ≠ 0402）', () => {
+    expect(get('C3').status).not.toBe('matched');
+  });
+});
+
 const L = new URL('../../../_local/', import.meta.url);
 const pcb = new URL('test-boards/soundjoy_rev_a.kicad_pcb', L);
 const qr = new URL('m0-data/qr_found.json', L);

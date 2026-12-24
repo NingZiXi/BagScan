@@ -71,6 +71,11 @@
         "qty": { "type": "integer", "minimum": 0 },
         "value": { "type": "string", "description": "规格值，例如 100nF、10k；来自查库或人工" },
         "package": { "type": "string", "description": "封装，例如 0603、SOT-23-5" },
+        "refs": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "自己从料单打的标签（bs:1）上写明的位号；有它时这袋只和这些位号对应"
+        },
         "desc": { "type": "string" },
         "slot": { "type": "string", "description": "标签上印的立创库位编号，例如 2350-B-D07-004" },
         "note": { "type": "string" }
@@ -86,7 +91,11 @@
         "pc": { "type": "string", "description": "C 编号" },
         "pm": { "type": "string", "description": "厂家型号" },
         "qty": { "type": "integer" },
-        "pdi": { "type": "string", "description": "立创明细 ID，每袋唯一" }
+        "pdi": { "type": "string", "description": "立创明细 ID，每袋唯一" },
+        "bs": { "type": ["string", "number"], "description": "自己从料单打的标签：值为 1" },
+        "val": { "type": "string", "description": "自己打的标签：料单上的 Value" },
+        "fp": { "type": "string", "description": "自己打的标签：料单上的 Footprint" },
+        "refs": { "type": "string", "description": "自己打的标签：料单上的 References（空格分隔）" }
       },
       "additionalProperties": { "type": ["string", "number", "null"] }
     }

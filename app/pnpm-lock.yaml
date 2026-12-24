@@ -36,6 +36,9 @@ importers:
       '@types/node':
         specifier: '22'
         version: 22.20.7
+      '@vitejs/plugin-basic-ssl':
+        specifier: ^2.3.0
+        version: 2.3.0(vite@6.4.6(@types/node@22.20.7))
       typescript:
         specifier: ^5.8.0
         version: 5.9.3
@@ -565,6 +568,12 @@ packages:
 
   '@types/unist@2.0.11':
     resolution: {integrity: sha512-CmBKiL6NNo/OqgmMn95Fk9Whlp2mtvIv+KNpQKN2F4SjvrEesubTRWGYSg+BnWZOnlCaSTU1sMpsBOzgbYhnsA==}
+
+  '@vitejs/plugin-basic-ssl@2.3.0':
+    resolution: {integrity: sha512-bdyo8rB3NnQbikdMpHaML9Z1OZPBu6fFOBo+OtxsBlvMJtysWskmBcnbIDhUqgC8tcxNv/a+BcV5U+2nQMm1OQ==}
+    engines: {node: ^18.0.0 || ^20.0.0 || >=22.0.0}
+    peerDependencies:
+      vite: ^6.0.0 || ^7.0.0 || ^8.0.0
 
   '@vitest/expect@3.2.7':
     resolution: {integrity: sha512-E8eBXaKibuvH2pSZErOjdVb5vF4PbKYcrnluBTYxEk1l/VhhwZg1kZQsdtjq+CsF5CFydf2Rdkz7jDHKSisi3w==}
@@ -1441,6 +1450,10 @@ snapshots:
       undici-types: 6.21.0
 
   '@types/unist@2.0.11': {}
+
+  '@vitejs/plugin-basic-ssl@2.3.0(vite@6.4.6(@types/node@22.20.7))':
+    dependencies:
+      vite: 6.4.6(@types/node@22.20.7)
 
   '@vitest/expect@3.2.7':
     dependencies:

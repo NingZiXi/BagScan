@@ -1,8 +1,12 @@
+import { useState } from 'preact/hooks';
 import type { Board } from '@schema/types';
 import type { BoardArt } from '../lib/boardArt';
 import { KICAD_OFFLINE_MSG } from '../lib/host';
 import { getLang, t } from '../lib/i18n';
+import { ExportHelp } from './ExportHelp';
+import { FileKit, type Kind } from './FileKit';
 import { Icon } from './Icon';
+import { boardSlots, emptySlots, type Slot } from './ImportSlots';
 import { Logo } from './Logo';
 import { PhotoAnim, ScanAnim } from './ModeAnim';
 import type { BoardImport } from './useBoardImport';
@@ -22,6 +26,7 @@ interface Props {
   backupBusy: 'backup' | 'restore' | null;
   onBackup: () => void;
   onRestore: () => void;
+  onClearBoard: () => void;
 }
 
 /** 首页横幅右边的装饰：淡铜色线稿的一小块布线——左边一组总线 45° 拐进芯片，线头都落在引脚、焊盘或过孔上；呼吸的焊盘就是“要焊这里” */
@@ -133,7 +138,7 @@ export function EdaDocLine({ bi, board }: { bi: BoardImport; board?: Board | nul
   );
 }
 
-/** 导入板子的按钮：EDA 里一键读取当前 PCB，网页版选 KiCad 文件 */
+/** 导入板子的按钮：EDA 里一键读取当前 PCB，网页/Altium 版选文件（KiCad、Altium 拣料 CSV、board.json） */
 export function BoardImportButtons({ bi, again }: { bi: BoardImport; again?: boolean }) {
   const n = bi.edaName;
   const offline = !!bi.edaDoc?.offline;
@@ -160,16 +165,25 @@ export function BoardImportButtons({ bi, again }: { bi: BoardImport; again?: boo
           {bi.loading ? t('读取中…') : bi.edaOther ? t('换成当前打开的板') : again ? t('重新读取这块板') : t('读取当前打开的 PCB')}
         </button>
       )}
-      <button class={again || bi.eda ? (bi.eda ? 'ghost' : '') : 'primary'} onClick={bi.pickFile} title={t('导入 KiCad 的 .kicad_pcb，或 BagScan 导出的 board.json')}>
+      <button class={again || bi.eda ? (bi.eda ? 'ghost' : '') : 'primary'} onClick={bi.pickFile} title={t('导入 KiCad 的 .kicad_pcb、Altium 的拣料 CSV（Pick and Place），或 BagScan 导出的 board.json')}>
         <Icon name="file" />
-        {bi.eda ? t('从文件导入') : again ? t('换一块板子') : t('导入 KiCad 板子文件')}
+        {bi.eda ? t('从文件导入') : again ? t('换一块板子') : t('导入板子文件')}
       </button>
     </span>
   );
 }
 
 /** 首页：第 1 步导入板子，第 2 步选一种取料方式（照片找料 / 扫码焊接） */
-export function HomePage({ board, art, bags, photos, progress, bi, onMode, phoneOn, onPhone, backupBusy, onBackup, onRestore }: Props) {
+export function HomePage({ board, art, bags, photos, progress, bi, onMode, phoneOn, onPhone, backupBusy, onBackup, onRestore, onClearBoard }: Props) {
+  // “这三样怎么导出”帮助：打开时突出还缺的那几样；null = 关着
+  const [help, setHelp] = useState<Kind[] | null>(null);
+  // 首页三张纸（Gerber / 坐标文件 / BOM）：有板子按实际导入的显示；没板子三张都等着；EDA 读取的板子不显示
+  const kit = board ? boardSlots(board, art) : bi.eda ? null : emptySlots();
+  const pickSlot = (k: Kind) => {
+    if (!board) return bi.pickFile();
+    if (k === 'gerber') bi.pickArt();
+  };
+  const canPickSlot = (s: Slot) => (!board ? true : s.kind === 'gerber' && s.state === 'missing');
   return (
     <div class="home">
       <div class="home-inner">
@@ -180,7 +194,7 @@ export function HomePage({ board, art, bags, photos, progress, bi, onMode, phone
             <h1>
               BagScan
               {/* 英文里副标题就是 BagScan 本身，不重复显示 i18n-ignore */}
-              {getLang() === 'zh' && <span>料袋助手</span>/* i18n-ignore */}
+              {getLang() === 'zh' && <span>料带寻位</span>/* i18n-ignore */}
             </h1>
           </div>
           <p class="hh-slogan">
@@ -219,7 +233,7 @@ export function HomePage({ board, art, bags, photos, progress, bi, onMode, phone
             <i class={`step-n${board ? ' is-done' : ''}`}>{board ? <Icon name="check" size={13} /> : 1}</i>
             {board ? t('要焊的板子') : t('导入要焊的板子')}
           </h2>
-          <div class={`home-card board-card${board ? '' : ' is-todo'}`}>
+          <div class={`home-card board-card${board ? '' : ' is-todo'}${kit ? ' has-slots' : ''}`}>
             <span class="bc-icon">
               <Icon name="board" size={24} />
             </span>
@@ -237,19 +251,30 @@ export function HomePage({ board, art, bags, photos, progress, bi, onMode, phone
               ) : (
                 <>
                   <b>{t('两种用法都要先有板子')}</b>
-                  <span>{bi.eda ? t('直接读取 {app} 里当前打开的 PCB，器件位置、板图自动生成。', { app: bi.edaName }) : t('导入 KiCad 的 .kicad_pcb 文件（直接读，不用装插件），或 BagScan 导出的 board.json。')}</span>
+                  <span>{bi.eda ? t('直接读取 {app} 里当前打开的 PCB，器件位置、板图自动生成。', { app: bi.edaName }) : t('导入 KiCad 的 .kicad_pcb、Altium 的拣料 CSV（Pick and Place），或 BagScan 导出的 board.json，都不用装插件。')}</span>
                 </>
               )}
             </div>
             <span class="bc-actions">
               <BoardImportButtons bi={bi} again={!!board} />
               {board && !bi.artBusy && (
-                <button class="ghost" onClick={bi.updateArt}>
+                <button class="ghost" onClick={bi.updateArt} title={t('选 Gerber 压缩包，或一次选中导出的全部 Gerber 文件（如 Altium 的 GTL/GBL 和钻孔文件）')}>
                   <Icon name="photo" /> {bi.artLabel}
                 </button>
               )}
+              {board && (
+                <button class="ghost" onClick={onClearBoard} title={t('清空当前板子：回到还没导入板子的状态，这块板的匹配和焊接进度会一起清掉')}>
+                  <Icon name="trash" /> {t('清空')}
+                </button>
+              )}
             </span>
+            {kit && (
+              <div class="bc-slots">
+                <FileKit slots={kit} onPick={pickSlot} canPick={canPickSlot} onHelp={setHelp} />
+              </div>
+            )}
           </div>
+          {help && <ExportHelp focus={help.length < 3 ? help : []} onClose={() => setHelp(null)} />}
           <EdaDocLine bi={bi} board={board} />
           {bi.error && <div class="error">{bi.error}</div>}
         </section>
@@ -326,11 +351,6 @@ export function HomePage({ board, art, bags, photos, progress, bi, onMode, phone
             </span>
           </div>
         </section>
-
-        <footer class="home-foot">
-          <Logo size={16} /> {t('BagScan 料袋助手')} · Apache-2.0 ·{' '}
-          {'宁子希' /* 作者名字，不翻译 i18n-ignore */}
-        </footer>
       </div>
     </div>
   );

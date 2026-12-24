@@ -63,7 +63,7 @@ export async function decodePhotoQr(file: Blob): Promise<PhotoQrResult> {
       for (const r of res) {
         if (!r.isValid || !r.text) continue;
         const qr = parseLcscQr(r.text);
-        if (!qr?.pc) {
+        if (!qr) {
           other = true;
           continue;
         }
@@ -81,4 +81,22 @@ export async function decodePhotoQr(file: Blob): Promise<PhotoQrResult> {
   }
 }
 
-export const qrLabel = (q: LcscQr) => `${q.pc}${q.pm ? ` · ${q.pm}` : ''}${q.qty != null ? ` ×${q.qty}` : ''}`;
+export const qrLabel = (q: LcscQr) => {
+  const head = (typeof q.pc === 'string' && q.pc) || (typeof q.val === 'string' && q.val) || '';
+  const tail = typeof q.pm === 'string' && q.pm && q.pm !== head ? ` · ${q.pm}` : '';
+  return `${head}${tail}${q.qty != null ? ` ×${q.qty}` : ''}`;
+};
+
+/** 实时扫码用：一帧画面（已画进 canvas）里读到的第一个料袋二维码 */
+export async function decodeQrCanvas(canvas: HTMLCanvasElement): Promise<PhotoQr | null> {
+  const m = await loadReader();
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
+  if (!ctx) return null;
+  const res = await m.readBarcodes(ctx.getImageData(0, 0, canvas.width, canvas.height), { formats: ['QRCode'], maxNumberOfSymbols: 4, tryHarder: true });
+  for (const r of res) {
+    if (!r.isValid || !r.text) continue;
+    const qr = parseLcscQr(r.text);
+    if (qr) return { text: qr.raw, qr };
+  }
+  return null;
+}

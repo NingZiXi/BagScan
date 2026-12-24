@@ -10,6 +10,8 @@ export interface LanInfo {
   base: string;
   key: string;
   port: number;
+  /** 桌面版另开的 HTTPS 端口（手机实时扫码用，带本地可信证书）；没有就 null / 不出现 */
+  httpsPort?: number | null;
   ips: { address: string; name: string }[];
   /** 手机上次来访距今毫秒数，没来过为 null（旧版助手没有这项） */
   phoneAgo?: number | null;
@@ -161,10 +163,12 @@ export async function lanStatus(info: LanInfo): Promise<LanInfo> {
   return { ...s, base: info.base };
 }
 
-/** 手机要打开的地址：同源时用当前网页的路径，否则用助手托管的网页 */
+/** 手机要打开的地址：有 HTTPS 端口（桌面版）或电脑页面本身是 HTTPS（开发服务器）就走 HTTPS（实时扫码要安全环境），否则 HTTP */
 export function phoneUrl(info: LanInfo, ip: string): string {
   const path = info.base === '' ? location.pathname : '/';
-  return `http://${ip}:${info.port}${path}?m=${encodeURIComponent(info.key)}`;
+  const https = !!info.httpsPort || (typeof location === 'object' && location.protocol === 'https:');
+  const port = info.httpsPort ?? info.port;
+  return `${https ? 'https' : 'http'}://${ip}:${port}${path}?m=${encodeURIComponent(info.key)}`;
 }
 
 const q = (info: Pick<LanInfo, 'base' | 'key'>, route: string, params: Record<string, string | number> = {}) =>
@@ -267,6 +271,8 @@ export interface SolderState {
     id: number;
     lcsc?: string;
     mpn?: string;
+    /** 料单标签上的规格值（没有 C 编号 / 型号时显示用） */
+    value?: string;
     qty?: number;
     spec?: string;
     /** 不是扫到的袋，而是按位号查到的缺料 / 待确认那组时的说明 */

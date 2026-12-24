@@ -242,5 +242,13 @@
   "已拍 {n} 张": "{n} photo taken||{n} photos taken",
   "有张没发出去": "Some not sent",
   "都发给电脑了": "All sent to PC",
-  "拍完了": "Done"
+  "拍完了": "Done",
+  "把料袋上的二维码放进框里，自动识别": "Put the bag's QR code inside the frame; it scans automatically",
+  "扫到的不是料袋标签的二维码": "That QR code isn't a bag label",
+  "改用拍照": "Take a photo instead",
+  "没有摄像头权限：在浏览器里允许使用摄像头后再试": "No camera permission. Allow the camera in your browser and try again.",
+  "没找到可用的摄像头": "No camera found",
+  "摄像头被别的程序占用了，关掉它再试": "The camera is in use by another app. Close it and try again.",
+  "打不开摄像头：{err}": "Can't open the camera: {err}",
+  "开发服务器用的是自签证书：手机第一次打开会提示“连接不是私密连接”，点“高级”→“继续前往”就好；只有 HTTPS 下手机才能开着摄像头连续扫码。": "The dev server uses a self-signed certificate: the first time your phone opens it you'll see \"Your connection is not private\". Tap \"Advanced\" → \"Proceed\" to continue. Phones can only keep the camera running for live scanning over HTTPS."
 }

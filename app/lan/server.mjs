@@ -20,16 +20,21 @@ const MIME = {
 };
 
 /**
+ * 请求处理函数（不绑端口）：桌面版要同时挂 HTTP（电脑窗口）和 HTTPS（手机实时扫码）两个服务，
+ * 共用同一个中转（同一个口令、同一份状态），所以拆出 handler、传进共享的 relay。
  * @param {{
- *   port: number,
+ *   port: number | (() => number),
  *   readFile: (path: string) => Buffer | Uint8Array | null,
  *   diag?: () => Record<string, unknown>,
- * }} opts  readFile 收到以 / 开头的网页路径（如 /assets/x.js），没有就返回 null
- * @returns {import('node:http').Server}
+ *   extra?: (req: import('node:http').IncomingMessage, res: import('node:http').ServerResponse) => boolean,
+ *   relay?: (req: import('node:http').IncomingMessage, res: import('node:http').ServerResponse, next?: () => void) => void,
+ *   httpsPort?: number | (() => number),
+ * }} opts  readFile 收到以 / 开头的网页路径（如 /assets/x.js），没有就返回 null；extra 返回 true 表示已处理
  */
-export function createLanServer(opts) {
-  const relay = createLanRelay({ port: () => opts.port, diag: opts.diag });
-  const server = createServer((req, res) => {
+export function createLanHandler(opts) {
+  const relay = opts.relay ?? createLanRelay({ port: typeof opts.port === 'function' ? opts.port : () => opts.port, diag: opts.diag, httpsPort: opts.httpsPort });
+  return (req, res) => {
+    if (opts.extra && opts.extra(req, res)) return;
     relay(req, res, () => {
       let path;
       try {
@@ -57,7 +62,15 @@ export function createLanServer(opts) {
       res.setHeader('Cache-Control', path.startsWith('/assets/') ? 'public, max-age=31536000, immutable' : 'no-cache');
       res.end(file);
     });
-  });
+  };
+}
+
+/**
+ * @param {Parameters<typeof createLanHandler>[0]} opts
+ * @returns {import('node:http').Server}
+ */
+export function createLanServer(opts) {
+  const server = createServer(createLanHandler(opts));
   server.on('clientError', (_e, socket) => socket.destroy());
   return server;
 }

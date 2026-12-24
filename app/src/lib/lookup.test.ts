@@ -76,3 +76,14 @@ describe('lookupBag', () => {
     expect(r.refs.map((x) => x.comp.ref)).toEqual(['R4', 'R10']);
   });
 });
+
+describe('扫码枪输入归一化（中文输入法 / 全角标点）', () => {
+  it('全角符号和逗号转成半角后能正常解析料单二维码', () => {
+    const text = '｛bs:1，pdi:bs-x，val:MICRO-SIM-S0HG-180006-03G，fp:S0HG-180006-03G，qty:1｝';
+    const b = bagFromInput(text);
+    expect(b).toMatchObject({ source: 'qr', value: 'MICRO-SIM-S0HG-180006-03G', package: 'S0HG-180006-03G', qty: 1 });
+  });
+  it('被输入法改成中文（not: 偏低）的解析不了，返回 null', () => {
+    expect(bagFromInput('{设备:1，偏低:bs-19yc2qfval:MICRO-SIM-S0HG-180006-03Gqty:1}')).toBeNull();
+  });
+});

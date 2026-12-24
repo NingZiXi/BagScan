@@ -9,6 +9,11 @@ export interface LcscQr {
   pm?: string;
   qty?: number;
   pdi?: string;
+  /** 自己从料单打的标签（bs:1）：规格值（val）、封装（fp）、位号（refs，空格分隔） */
+  bs?: number | string;
+  val?: string;
+  fp?: string;
+  refs?: string;
   [k: string]: string | number | null | undefined;
 }
 
@@ -41,6 +46,8 @@ export interface Bag {
   qty?: number;
   value?: string;
   package?: string;
+  /** 自己从料单打的标签（bs:1）上写明的位号：这袋只对应这些位号 */
+  refs?: string[];
   desc?: string;
   slot?: string;
   note?: string;
@@ -87,13 +94,20 @@ export interface Board {
   format: 'bagscan.board';
   version: 1;
   name?: string;
-  source: { tool: 'kicad' | 'jlceda' | 'csv'; toolVersion?: string; file?: string; exportedAt?: string };
+  source: {
+    tool: 'kicad' | 'jlceda' | 'csv';
+    toolVersion?: string;
+    file?: string;
+    exportedAt?: string;
+    /** CSV 导入（Altium 拣料文件）：板子坐标 (0,0) 在原始坐标（毫米、Y 向上）里对应的点；导入板图时用来对齐板框 */
+    rawOrigin?: [number, number];
+  };
   size?: { w: number; h: number };
   outline?: [number, number][][];
   components: Component[];
 }
 
-export type MatchMethod = 'lcsc' | 'mpn' | 'value' | 'manual';
+export type MatchMethod = 'lcsc' | 'mpn' | 'value' | 'bom' | 'manual';
 
 export interface Match {
   ref: string;

@@ -2,10 +2,12 @@ import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import type { Board } from '@schema/types';
 import type { BoardArt } from '../lib/boardArt';
 import { isKeyError, KEY_FAIL, phoneLoop, phoneState, phoneUpload, QR_TYPE, retry, sendFailText, sendOp, SOLDER_DONE_TASK, SOLDER_TASK, type SolderRef, type SolderState } from '../lib/lan';
-import { decodePhotoQr, qrLabel, warmUpPhotoQr } from '../lib/photoQr';
+import { decodePhotoQr, qrLabel, warmUpPhotoQr, type PhotoQr } from '../lib/photoQr';
+import { canLiveScan } from '../lib/liveQr';
 import { BoardView } from './BoardView';
 import { CodeEntry } from './CodeEntry';
 import { Icon } from './Icon';
+import { LiveScanner } from './LiveScanner';
 import { errText, t } from '../lib/i18n';
 
 interface BoardPack {
@@ -44,11 +46,13 @@ const boldNum = (s: string, n: number) => {
  * 手机上的“扫码焊接”：拍一袋料的标签 → 手机读出二维码发给电脑 → 电脑查出它焊在板子哪里 →
  * 手机上显示板子图（标出位置）和位号清单，焊完勾上（和电脑同步）。
  */
-/** shot：首页“扫一袋”已经拍好的标签照片，打开就直接读；manual：一打开就是“输入 C 编号” */
-export function SolderSheet({ k, shot, manual, onClose }: { k: string; shot?: File | null; manual?: boolean; onClose: () => void }) {
+/** shot：首页“扫一袋”已经拍好的标签照片，打开就直接读；manual：一打开就是“输入 C 编号”；autoScan：打开就开实时扫码（有摄像头流时） */
+export function SolderSheet({ k, shot, manual, autoScan, onClose }: { k: string; shot?: File | null; manual?: boolean; autoScan?: boolean; onClose: () => void }) {
   const [st, setSt] = useState<SolderState | null>(null);
   const [pack, setPack] = useState<BoardPack | null>(null);
   const [phase, setPhase] = useState<Phase>({ kind: 'idle' });
+  /** 实时扫码（摄像头预览，自动识别）开着 */
+  const [live, setLive] = useState(false);
   const [sideOverride, setSideOverride] = useState<'top' | 'bottom' | null>(null);
   /** 勾选后还没等到电脑确认的（先在手机上显示出来，不用等一轮） */
   const [local, setLocal] = useState<Record<string, boolean>>({});
@@ -67,7 +71,8 @@ export function SolderSheet({ k, shot, manual, onClose }: { k: string; shot?: Fi
   useEffect(() => {
     warmUpPhotoQr();
     if (shot) onShot(shot);
-  }, []);
+    else if (autoScan && canLiveScan()) setLive(true);
+  }, [shot]);
 
   // 电脑上的扫码结果一变就取（旧助手每秒问一次）；板子换了再去取板子
   useEffect(() => {
@@ -128,7 +133,20 @@ export function SolderSheet({ k, shot, manual, onClose }: { k: string; shot?: Fi
     setLocal((l) => Object.fromEntries(Object.entries(l).filter(([ref, on]) => all.find((r) => r.ref === ref)?.done !== on)));
   }, [st?.rev]);
 
-  const shoot = () => cam.current?.click();
+  /** 扫一袋 / 扫下一袋：能用实时扫码就开摄像头连续识别，否则用系统相机拍照 */
+  const shoot = () => {
+    if (canLiveScan()) setLive(true);
+    else cam.current?.click();
+  };
+
+  /** 实时扫码识别到了：和拍出二维码一样直接发给电脑 */
+  const onLive = (hit: PhotoQr) => {
+    setLive(false);
+    navigator.vibrate?.(40);
+    lastShot.current = null;
+    typedCode.current = '';
+    void sendText(hit.text, qrLabel(hit.qr));
+  };
 
   const onShot = async (f: File | undefined) => {
     if (!f) return;
@@ -238,6 +256,16 @@ export function SolderSheet({ k, shot, manual, onClose }: { k: string; shot?: Fi
 
   return (
     <div class="ts so">
+      {live && (
+        <LiveScanner
+          onDetect={onLive}
+          onFallback={() => {
+            setLive(false);
+            cam.current?.click();
+          }}
+          onClose={() => setLive(false)}
+        />
+      )}
       {sendErr && (
         <button type="button" class="m-toast" onClick={() => setSendErr(null)}>
           {sendErr}
@@ -246,7 +274,7 @@ export function SolderSheet({ k, shot, manual, onClose }: { k: string; shot?: Fi
       <header class="ts-head">
         <div class="ts-t">
           <span>{t('扫码焊接')}</span>
-          <b>{cur ? `${cur.lcsc ?? ''} ${cur.spec ?? ''}`.trim() || t('这袋料') : st?.boardName ?? t('拍一袋料的标签')}</b>
+          <b>{cur ? `${cur.lcsc ?? cur.value ?? ''} ${cur.spec ?? ''}`.trim() || t('这袋料') : st?.boardName ?? t('拍一袋料的标签')}</b>
         </div>
         <button class="ts-x ghost" onClick={onClose} aria-label={t('关闭')}>
           <Icon name="x" size={20} />

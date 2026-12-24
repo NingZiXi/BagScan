@@ -217,5 +217,7 @@
   "认出 {n} 袋": "{n} bag found||{n} bags found",
   "没认出料袋": "No bags found",
   "{n} 个没读出": "{n} unread",
-  "照片都删掉了。点“添加照片”或用手机拍，重新建库。": "All photos are deleted. Click \"Add photos\" or shoot with the phone to rebuild the library."
+  "照片都删掉了。点“添加照片”或用手机拍，重新建库。": "All photos are deleted. Click \"Add photos\" or shoot with the phone to rebuild the library.",
+  "第一次连手机：先装本地证书（只装一次）": "First time connecting a phone: install the local certificate (one-time)",
+  "手机扫这个小码（或浏览器打开下面的地址）下载证书并安装：Android 在“设置 → 安全 → 加密与凭据 → 安装证书 → CA 证书”；iPhone 下载后到“设置 → 已下载描述文件”安装，再到“关于本机 → 证书信任设置”里打开。装好后再扫上面的配对码，手机就能开摄像头实时扫码。": "Have the phone scan this smaller code (or open the address below in its browser) to download and install the certificate. Android: Settings → Security → Encryption & credentials → Install a certificate → CA certificate. iPhone: install the downloaded profile in Settings → Profile Downloaded, then enable it under General → About → Certificate Trust Settings. After that, scan the pairing code above and the phone can use its camera for live scanning without warnings."
 }

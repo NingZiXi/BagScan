@@ -162,13 +162,16 @@ export function createLanRelay(opts) {
       if (route === 'info') {
         if (!isLoopback(req)) return send(res, 403, { error: '只能在电脑本机查询' });
         pcSeen = Date.now();
-        return send(res, 200, {
+        const info = {
           key,
           port: opts.port(),
           ips: lanAddresses(),
           phoneAgo: phoneSeen ? Date.now() - phoneSeen : null,
           diag: opts.diag?.() ?? null,
-        });
+        };
+        // 桌面版：另外开了一个 HTTPS 端口给手机（实时扫码要安全环境，带本地证书）
+        if (opts.httpsPort) info.httpsPort = typeof opts.httpsPort === 'function' ? opts.httpsPort() : opts.httpsPort;
+        return send(res, 200, info);
       }
       if (url.searchParams.get('k') !== key)
         return send(res, 403, {

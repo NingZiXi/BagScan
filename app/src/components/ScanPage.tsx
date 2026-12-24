@@ -3,6 +3,7 @@ import type { Board, Session } from '@schema/types';
 import type { BoardArt } from '../lib/boardArt';
 import type { LookupResult } from '../lib/lookup';
 import { boardHost, locateTitle } from '../lib/host';
+import { normalizeScanText } from '../lib/lookup';
 import { BoardView } from './BoardView';
 import { t } from '../lib/i18n';
 import { Icon } from './Icon';
@@ -47,6 +48,9 @@ export function ScanPage({ board, art, session, scans, current, onCurrent, onInp
   const [err, setErr] = useState<string | null>(null);
   const [sideOverride, setSideOverride] = useState<'top' | 'bottom' | null>(null);
   const input = useRef<HTMLInputElement>(null);
+  /** 扫码枪不一定带回车：输入框里出现完整的 {...} 二维码内容后稍等一下自动提交 */
+  const autoTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const composing = useRef(false);
   const eda = boardHost(board);
   const soldered = useMemo(() => new Set(session.soldered), [session.soldered]);
   const cur = scans.find((s) => s.id === current) ?? scans[0];
@@ -64,11 +68,21 @@ export function ScanPage({ board, art, session, scans, current, onCurrent, onInp
   const side = sideOverride ?? autoSide;
 
   const submit = (v: string) => {
+    if (autoTimer.current) {
+      clearTimeout(autoTimer.current);
+      autoTimer.current = null;
+    }
     if (!v.trim()) return;
     const e = onInput(v);
     setErr(e);
     if (!e) setText('');
   };
+  useEffect(
+    () => () => {
+      if (autoTimer.current) clearTimeout(autoTimer.current);
+    },
+    [],
+  );
 
   /** 在板子图上点位号换的袋：留在当前这一面（点的就是这面上的器件），不自动翻面 */
   const keepSide = useRef<'top' | 'bottom' | null>(null);
@@ -141,12 +155,29 @@ export function ScanPage({ board, art, session, scans, current, onCurrent, onInp
               value={text}
               placeholder={t('扫码枪扫标签，或输入 C 编号回车')}
               onInput={(e) => {
-                setText((e.target as HTMLInputElement).value);
+                const v = (e.target as HTMLInputElement).value;
+                setText(v);
                 setErr(null);
+                if (autoTimer.current) {
+                  clearTimeout(autoTimer.current);
+                  autoTimer.current = null;
+                }
+                const norm = normalizeScanText(v);
+                // 扫码枪可能不带回车：完整的二维码内容（{...}）出来后自动提交；中文输入法拼字过程中先不提交
+                if (!composing.current && norm.startsWith('{') && norm.endsWith('}') && norm.length > 8) {
+                  autoTimer.current = setTimeout(() => submit(v), 120);
+                }
+              }}
+              onCompositionStart={() => {
+                composing.current = true;
+              }}
+              onCompositionEnd={() => {
+                composing.current = false;
               }}
             />
           </form>
           {err && <p class="scan-err">{err}</p>}
+          <p class="scan-ime">{t('扫码枪像键盘一样打字：扫之前按 Shift 把输入法切到英文，中文输入法会把 { } , : 和字母改成中文。')}</p>
           <button class={phoneOn ? 'scan-phone is-on' : 'scan-phone'} onClick={onPhone}>
             <Icon name="phone" />
             {phoneOn ? t('手机已连接：在手机上点“扫一袋”拍标签') : t('用手机拍标签（扫码连接手机）')}
@@ -156,9 +187,9 @@ export function ScanPage({ board, art, session, scans, current, onCurrent, onInp
         {r ? (
           <div class="scan-result">
             <div class="scan-bag">
-              <b class="mono">{r.bag.lcsc ?? t('无编号')}</b>
+              <b class="mono">{r.bag.lcsc ?? r.bag.value ?? r.bag.mpn ?? t('无编号')}</b>
               {r.bag.qty != null && <span class="qty">×{r.bag.qty}</span>}
-              <div class="mpn">{[r.spec, r.bag.mpn].filter(Boolean).join(' · ') || t('（没有型号信息）')}</div>
+              <div class="mpn">{[r.spec ?? r.bag.value, r.bag.mpn, r.bag.package].filter(Boolean).join(' · ') || t('（没有型号信息）')}</div>
             </div>
             {r.refs.length ? (
               <div class={`scan-verdict${todo.length ? '' : ' is-done'}`}>
@@ -260,7 +291,7 @@ export function ScanPage({ board, art, session, scans, current, onCurrent, onInp
           {r && shown.length > 0 && (
             <div class="pick-card scan-card">
               <b>
-                {r.bag.lcsc} {r.spec ?? r.bag.mpn ?? ''}
+                {[r.bag.lcsc, r.spec ?? r.bag.value ?? r.bag.mpn].filter(Boolean).join(' ')}
               </b>
               <div>{todo.length ? t('还剩 {left} / {total} 个没焊', { left: todo.length, total: shown.length }) : t('{n} 个都焊好了', { n: shown.length })}</div>
               <div class="scan-card-tip">{t('点板子上标红的器件勾焊好；点别的器件换成它用的那袋')}</div>

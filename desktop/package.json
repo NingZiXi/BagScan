@@ -1,0 +1,75 @@
+{
+  "name": "bagscan-desktop",
+  "productName": "BagScan",
+  "version": "1.0.17",
+  "private": true,
+  "description": "BagScan 料带寻位 桌面版",
+  "author": "Lsq",
+  "license": "Apache-2.0",
+  "main": "main.cjs",
+  "scripts": {
+    "prepare:stage": "node scripts/prepare.mjs",
+    "start": "electron .",
+    "start:built": "node scripts/prepare.mjs && electron .",
+    "dist": "node scripts/prepare.mjs && node scripts/obfuscate.mjs && electron-builder --win portable",
+    "dist:dir": "node scripts/prepare.mjs && node scripts/obfuscate.mjs && electron-builder --win dir",
+    "obfuscate": "node scripts/obfuscate.mjs"
+  },
+  "devDependencies": {
+    "electron": "^45.8.1",
+    "electron-builder": "^26.18.0",
+    "javascript-obfuscator": "^5.12.1",
+    "tweetnacl": "^1.0.3"
+  },
+  "build": {
+    "appId": "com.lsq.bagscan",
+    "productName": "BagScan",
+    "copyright": "Lsq",
+    "directories": {
+      "output": "release",
+      "buildResources": "build"
+    },
+    "files": [
+      {
+        "from": "build-main",
+        "to": ".",
+        "filter": [
+          "**/*"
+        ]
+      },
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "stage",
+        "to": "stage"
+      }
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.ico"
+    },
+    "portable": {
+      "artifactName": "BagScan-${version}.exe"
+    },
+    "electronFuses": {
+      "runAsNode": false,
+      "enableCookieEncryption": true,
+      "enableNodeOptionsEnvironmentVariable": false,
+      "enableNodeCliInspectArguments": false,
+      "enableEmbeddedAsarIntegrityValidation": true,
+      "onlyLoadAppFromAsar": true,
+      "grantFileProtocolExtraPrivileges": false
+    }
+  },
+  "dependencies": {
+    "node-forge": "^1.4.5"
+  }
+}

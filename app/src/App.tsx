@@ -1,4 +1,4 @@
-import { sameBoard } from './lib/boardSwitch';
+import { boardKey, sameBoard } from './lib/boardSwitch';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import type { Bag, Board, Box, Inventory, Match, Photo, Session } from '@schema/types';
 import type { BoardArt } from './lib/boardArt';
@@ -15,12 +15,19 @@ import { Icon } from './components/Icon';
 import { Menu } from './components/Menu';
 import { Logo } from './components/Logo';
 import { HelperDownload, PhoneDialog } from './components/PhoneDialog';
+import { SettingsDialog } from './components/SettingsDialog';
+import { WinControls } from './components/WinControls';
+import { desktopStorage, inDesktop } from './lib/desktop';
+import { BomLabelsDialog } from './components/BomLabels';
+import { Modal } from './components/Modal';
+import { LicensePage } from './components/LicensePage';
+import { desktopLicense, type LicInfo } from './lib/license';
 import { ask, askText, DialogHost, toast } from './components/Dialogs';
 import { StitchDialog } from './components/StitchDialog';
 import { PhotoManager } from './components/PhotoManager';
 import { WorkPage } from './components/WorkPage';
 import { ScanPage, type ScanEntry } from './components/ScanPage';
-import { bagFromInput, lookupBag, type LookupResult } from './lib/lookup';
+import { bagFromInput, lookupBag, normalizeScanText, type LookupResult } from './lib/lookup';
 import { refKey } from './lib/kicadPcb';
 import { hostKind } from './lib/host';
 import { rotation } from './lib/geometry';
@@ -81,6 +88,8 @@ import {
   loadPhotoBlob,
   loadSession,
   saveBoard,
+  clearBoard as clearStoredBoard,
+  deleteBoardProgress,
   loadBoardArt,
   saveBoardArt,
   clearBoardArt,
@@ -179,6 +188,24 @@ export function App() {
     if (a) saveBoardArt(a);
     else clearBoardArt();
   };
+  /** 清空当前板子：回到还没导入板子的状态（板图、这块板的匹配和焊接进度一起清掉；料袋库不动） */
+  const onClearBoard = async () => {
+    if (!board) return;
+    const ok = await ask({
+      title: t('清空当前板子？'),
+      body: t('回到还没导入板子的状态，这块板的匹配和焊接进度会一起清掉。料袋库不受影响。'),
+      ok: t('清空'),
+      danger: true,
+    });
+    if (!ok) return;
+    const key = boardKey(board);
+    setBoardState(null);
+    void clearStoredBoard();
+    setArt(null);
+    void deleteBoardProgress(key);
+    setSession((cur) => ({ ...cur, board: undefined, matches: [], picked: [], soldered: [], skipped: [] }));
+    setTab('home');
+  };
   /** 最新的 session：异步流程（手机消息、读 PCB）里用函数式更新，不会拿旧值覆盖掉期间的改动 */
   const sessionRef = useRef(session);
   sessionRef.current = session;
@@ -197,7 +224,12 @@ export function App() {
   /** 扫一袋：成功返回 null，失败返回给人看的原因 */
   const runLookup = (input: string | Bag, from: ScanEntry['from'], phoneSeq?: number): string | null => {
     const bag = typeof input === 'string' ? bagFromInput(input, inv?.bags ?? []) : input;
-    if (!bag) return typeof input === 'string' && input.trim().startsWith('{') ? t('这不是立创料袋标签的二维码') : t('没认出来：扫立创料袋标签，或输入 C 编号（如 C25744）');
+    if (!bag)
+      return typeof input === 'string' && normalizeScanText(input).startsWith('{')
+        ? /[一-鿿]/.test(input)
+          ? t('扫描内容里有中文，可能是中文输入法把字母/标点改掉了：按 Shift 切到英文输入法后再扫一次')
+          : t('这不是料袋标签的二维码')
+        : t('没认出来：扫料袋标签，或输入 C 编号（如 C25744）');
     if (!board) return t('电脑上还没导入板子：先在首页第 1 步导入板子');
     return pushScan(lookupBag(bag, board, inv?.bags ?? [], session.matches), from, phoneSeq);
   };
@@ -242,6 +274,36 @@ export function App() {
   /** undefined = 正在找 / 没开；null = 没找到局域网助手 */
   const [lan, setLan] = useState<LanInfo | null | undefined>(undefined);
   const [lanOpen, setLanOpen] = useState(false);
+  const [bomOpen, setBomOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  // 桌面版：导出文件（标签 xlsx、备份 zip 等）下载完弹提示，告诉用户存到哪了
+  useEffect(() => {
+    const off = desktopStorage()?.onExportSaved?.((info) => toast(t('已保存到 {path}', { path: info.path }), 'ok'));
+    return () => off?.();
+  }, []);
+  /** 桌面版：授权弹窗（点顶栏 Logo 10 次显示，平时不出现） */
+  const [licOpen, setLicOpen] = useState(false);
+  const [licInfo, setLicInfo] = useState<LicInfo | null>(null);
+  const licApi = desktopLicense();
+  const licClicks = useRef({ n: 0, at: 0 });
+  const onHomeClick = () => {
+    setTab('home');
+    if (!licApi) return;
+    const now = Date.now();
+    const s = licClicks.current;
+    if (now - s.at > 4000) s.n = 0;
+    s.at = now;
+    if (++s.n >= 10) {
+      s.n = 0;
+      licApi
+        .info()
+        .then((info) => {
+          setLicInfo(info);
+          setLicOpen(true);
+        })
+        .catch(() => undefined);
+    }
+  };
   const [lanGot, setLanGot] = useState(0);
   const [lanTaskN, setLanTaskN] = useState(0);
   /** 手机最近 15 秒内来过（手机页面每 2.5 秒问一次） */
@@ -402,6 +464,7 @@ export function App() {
             id: cur.id,
             lcsc: cur.result.bag.lcsc,
             mpn: cur.result.bag.mpn,
+            value: cur.result.bag.value,
             qty: cur.result.bag.qty,
             spec: cur.result.spec,
             // 按位号查到的缺料 / 待确认组：告诉手机这组不在料袋库里
@@ -516,7 +579,7 @@ export function App() {
           key: g.key,
           bag: b?.id,
           status: g.status,
-          title: b ? [spec && formatValue(spec), spec?.package].filter(Boolean).join(' · ') || b.mpn || b.lcsc || t('料袋') : g.title ?? '',
+          title: b ? [spec && formatValue(spec), spec?.package].filter(Boolean).join(' · ') || b.value || b.mpn || b.lcsc || t('料袋') : g.title ?? '',
           lcsc: b ? b.lcsc : g.part,
           qty: b?.qty,
           ...where(b),
@@ -1367,10 +1430,11 @@ export function App() {
     setTab('inventory');
   };
 
+  const desk = inDesktop();
   return (
     <div class="shell">
       <nav class="topbar">
-        <button class="logo" onClick={() => setTab('home')} title={t('回到首页')}>
+        <button class="logo" onClick={onHomeClick} title={t('回到首页')}>
           <Logo size={26} /> <span class="word">BagScan</span>
         </button>
         <button class={`board-chip${tab === 'home' ? ' is-active' : ''}${board ? '' : ' is-empty'}`} onClick={() => setTab('home')} title={board ? t('这块板子（点开可重新读取、换板子、更新板图）') : t('先导入要焊的板子')}>
@@ -1396,6 +1460,17 @@ export function App() {
             </span>
           )}
           <LangSwitch />
+          <button class="ghost icon-btn set-btn" onClick={() => setSettingsOpen(true)} title={t('设置')} aria-label={t('设置')}>
+            <Icon name="settings" size={18} />
+          </button>
+          <button
+            class="phone-btn"
+            onClick={() => setBomOpen(true)}
+            title={t('用料单（References / Value / Footprint / Quantity）生成料袋二维码标签，打印后贴到袋子上，手机扫码就能按位号关联板子')}
+          >
+            <Icon name="file" />
+            <span class="hide-sm">{t('料单标签')}</span>
+          </button>
           <button
             class={`phone-btn${phoneOn ? ' is-on' : ''}`}
             onClick={() => {
@@ -1411,6 +1486,7 @@ export function App() {
             </span>
             {phoneOn && <i class="dot" />}
           </button>
+          {desk && <WinControls />}
         </span>
       </nav>
       <div class="bars">
@@ -1465,6 +1541,13 @@ export function App() {
         )}
       </div>
       {lanOpen && <PhoneDialog info={lan} received={lanGot} tasks={lanTaskN} onRetry={connectLan} onClose={() => setLanOpen(false)} />}
+      {bomOpen && <BomLabelsDialog onClose={() => setBomOpen(false)} />}
+      {licOpen && licInfo && (
+        <Modal title={t('软件授权')} icon="file" class="lic-modal" onClose={() => setLicOpen(false)}>
+          <LicensePage info={licInfo} onActivated={() => location.reload()} onClose={() => setLicOpen(false)} />
+        </Modal>
+      )}
+      {settingsOpen && <SettingsDialog onClose={() => setSettingsOpen(false)} />}
       {bi.inputs}
       {/* 恢复备份的文件框放在最外层：首页和拍照建库页都要用 */}
       <input ref={restoreInput} type="file" accept=".zip" hidden onChange={(e) => {
@@ -1489,6 +1572,7 @@ export function App() {
           backupBusy={backupBusy}
           onBackup={backupAll}
           onRestore={() => restoreInput.current?.click()}
+          onClearBoard={() => void onClearBoard()}
         />
       ) : tab === 'board' ? (
         <BoardPage

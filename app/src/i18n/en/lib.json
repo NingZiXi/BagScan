@@ -106,6 +106,9 @@
   "更新板图": "Update board image",
   "生成真实板图": "Generate board image",
   "导入 Gerber 板图": "Import Gerber board image",
+  "不是 Altium 的拣料文件（CSV）：缺少 Designator 或 Mid X / Mid Y 列": "Not an Altium pick-and-place CSV: missing Designator or Mid X / Mid Y columns.",
+  "拣料文件里没有器件": "No components in the pick-and-place file.",
+  "板图外框和 Altium 拣料文件的坐标对不上，板图没有导入：确认板图和 CSV 是同一块板，Altium 里用毫米、绝对坐标导出": "The board outline doesn't match the Altium pick-and-place coordinates, so the board image wasn't imported. Make sure the Gerber and CSV are for the same board, exported in millimeters with absolute coordinates in Altium.",
   "正在渲染板图…": "Rendering board image…",
   "这里有标签但二维码没读出来，点击补录；认错了的可以在补录里删掉这个框": "There's a label here but its QR code wasn't read. Click to add it by hand; if this box is wrong, you can delete it there.",
   "未读出": "Not read",
@@ -128,5 +131,9 @@
   "看全板": "Fit board",
   "{name} · 红框就是这袋": "{name} · the red box is this bag",
   "关闭（Esc）": "Close (Esc)",
-  "更多操作": "More actions"
+  "更多操作": "More actions",
+  "不是料单（CSV）：缺少 References，或 Value / Footprint 列": "Not a BOM CSV: missing References, or Value / Footprint columns.",
+  "料单里没有可用的行（References / Value / Footprint 都是空的）": "No usable rows in the BOM (References / Value / Footprint are all empty).",
+  "料单上的位号": "Ref listed on the BOM label",
+  "值和封装相同 {desc}": "Same value and footprint: {desc}"
 }

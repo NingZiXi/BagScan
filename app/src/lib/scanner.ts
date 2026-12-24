@@ -1,6 +1,7 @@
-import type { Bag, Box, QrMark } from '@schema/types';
+import type { Bag, Box, LcscQr, QrMark } from '@schema/types';
 import { t } from './i18n';
 import { bagIdFromQr, parseLcscQr } from './lcscQr';
+import { packageFromFootprint } from './parts';
 import { createScanWorker } from './workers';
 import type { FoundCode, PoolMessage, PoolRequest, ScanMessage } from './scan.worker';
 import { rescueCandidates } from './scanShared';
@@ -34,11 +35,38 @@ export async function scanRegion(photoId: string, blob: Blob, box: Box): Promise
 }
 
 /** 手动新建一袋（没有二维码或识别不出时） */
-/** 手机实时扫到的二维码原文 → 料袋（放在照片上给定的框里）；不是立创标签返回 null */
+/** 手机实时扫到的二维码原文 → 料袋（放在照片上给定的框里）；不认识的码返回 null */
 export function bagFromQrText(text: string, photo: string, box: Box): Bag | null {
   const qr = parseLcscQr(text);
-  if (!qr?.pc) return null;
-  return { id: bagIdFromQr(qr), photo, box, source: 'qr', qr, lcsc: qr.pc as string, mpn: typeof qr.pm === 'string' ? qr.pm : undefined, qty: qr.qty };
+  return qr ? bagFromQr(qr, photo, box) : null;
+}
+
+/** 二维码解析结果 → 料袋：立创标签带 pc/pm/qty；自己从料单打的标签还带 val/fp/refs */
+export function bagFromQr(qr: LcscQr, photo: string, box: Box): Bag {
+  const str = (v: unknown) => (typeof v === 'string' && v ? v : undefined);
+  const bag: Bag = {
+    id: bagIdFromQr(qr),
+    photo,
+    box,
+    source: 'qr',
+    qr,
+    lcsc: str(qr.pc)?.toUpperCase(),
+    mpn: str(qr.pm),
+    qty: qr.qty,
+  };
+  const val = str(qr.val);
+  if (val) bag.value = val;
+  const fp = str(qr.fp);
+  if (fp) bag.package = packageFromFootprint(fp) ?? fp;
+  const refs = parseQrRefs(qr.refs);
+  if (refs.length) bag.refs = refs;
+  return bag;
+}
+
+/** 料单标签上的位号（空格分隔） */
+export function parseQrRefs(v: unknown): string[] {
+  if (typeof v !== 'string') return [];
+  return [...new Set(v.split(/[\s,;，、]+/).filter(Boolean))];
 }
 
 export function newManualBag(photo: string, box: Box): Bag {
@@ -229,16 +257,7 @@ function toBags(photo: string, width: number, height: number, codes: FoundCode[]
       others.push(c.text);
       continue;
     }
-    bags.push({
-      id: bagIdFromQr(qr),
-      photo,
-      box: labelBoxFromQr(c.corners, width, height),
-      source: 'qr',
-      qr,
-      lcsc: qr.pc as string,
-      mpn: typeof qr.pm === 'string' ? qr.pm : undefined,
-      qty: qr.qty,
-    });
+    bags.push(bagFromQr(qr, photo, labelBoxFromQr(c.corners, width, height)));
   }
   return { width, height, bags, others };
 }
@@ -288,7 +307,15 @@ export function mergeBags(existing: Bag[], incoming: Bag[]): { bags: Bag[]; adde
     dup++;
     const old = out[i];
     if (b.qr && old.source === 'qr' && old.qr?.raw !== b.qr.raw) {
-      out[i] = { ...old, qr: b.qr, lcsc: b.lcsc, mpn: b.mpn };
+      out[i] = {
+        ...old,
+        qr: b.qr,
+        lcsc: b.lcsc,
+        mpn: b.mpn,
+        ...(b.value !== undefined ? { value: b.value } : {}),
+        ...(b.package !== undefined ? { package: b.package } : {}),
+        ...(b.refs !== undefined ? { refs: b.refs } : {}),
+      };
       updated++;
     }
   }

@@ -18,7 +18,7 @@
         "properties": {
           "ref": { "type": "string" },
           "bag": { "type": "string", "description": "inventory.bags[].id" },
-          "method": { "enum": ["lcsc", "mpn", "value", "manual"] },
+          "method": { "enum": ["lcsc", "mpn", "value", "bom", "manual"] },
           "substitute": { "type": "boolean", "description": "替代料（规格不完全一致，人工确认过）" },
           "confirmed": { "type": "boolean" },
           "note": { "type": "string" }

@@ -192,6 +192,7 @@ GitHub Actions 会自动检查和发布（见 `.github/workflows/`）：
 | `app/` | 核心网页应用（Preact + Vite），电脑和手机共用，离线可用 |
 | `plugins/jlceda/` | 嘉立创EDA 扩展：嵌入面板，读取当前 PCB、生成真实板图和 3D 器件，在画布上选中器件 |
 | `helper/` | BagScan 助手（Go）：在局域网里转发手机的连接、提供手机页面 |
+| `desktop/` | [桌面版](desktop/README.md)（BagScan 料带寻位，Windows exe，Electron）：自带窗口 + 内置 HTTP/HTTPS 服务（本地 CA 证书，手机可实时扫码）+ 180 天试用授权，构建 `npm run dist` 出 `BagScan-<版本>.exe` |
 | `plugins/kicad/` | KiCad 插件：PCB 编辑器工具栏按钮，在单独的窗口里打开 BagScan，读取当前板子、生成真实板图和 3D 器件，在 KiCad 里选中器件 |
 | `site/` | [官网](https://ningzixi.github.io/BagScan/)（纯静态页面，`node site/build.mjs` 生成到 `_site/`；推到 main 或发新版本后自动发布到 GitHub Pages） |
 | `shared/schema/` | 共用的数据格式（inventory / board / session） |

@@ -68,6 +68,9 @@ export function PhoneDialog({ info, received, tasks, onRetry, onClose }: Props) 
   const addr = ip ?? cur?.ips[0]?.address;
   const url = cur && addr ? phoneUrl(cur, addr) : '';
   const svg = useMemo(() => (url ? renderSVG(url, { border: 2, ecc: 'M' }) : ''), [url]);
+  /** 桌面版：手机第一次连之前要装本地 CA 证书（走 HTTP 下载，没有证书警告） */
+  const certUrl = cur && cur.httpsPort && addr ? `http://${addr}:${cur.port}/ca.crt` : '';
+  const certSvg = useMemo(() => (certUrl ? renderSVG(certUrl, { border: 2, ecc: 'M' }) : ''), [certUrl]);
 
   // 打开期间轮询助手：手机连上没有、自检结果
   useEffect(() => {
@@ -174,6 +177,23 @@ export function PhoneDialog({ info, received, tasks, onRetry, onClose }: Props) 
                 )}
               </div>
               <PhoneLinkAnim />
+              {url.startsWith('https:') && !cur?.httpsPort && (
+                <p class="phone-cert">
+                  {t('开发服务器用的是自签证书：手机第一次打开会提示“连接不是私密连接”，点“高级”→“继续前往”就好；只有 HTTPS 下手机才能开着摄像头连续扫码。')}
+                </p>
+              )}
+              {cur?.httpsPort && certUrl && (
+                <div class="phone-cert-box">
+                  <b>{t('第一次连手机：先装本地证书（只装一次）')}</b>
+                  <div class="pcb-row">
+                    <div class="phone-qr sm" dangerouslySetInnerHTML={{ __html: certSvg }} />
+                    <div class="pcb-txt">
+                      <p>{t('手机扫这个小码（或浏览器打开下面的地址）下载证书并安装：Android 在“设置 → 安全 → 加密与凭据 → 安装证书 → CA 证书”；iPhone 下载后到“设置 → 已下载描述文件”安装，再到“关于本机 → 证书信任设置”里打开。装好后再扫上面的配对码，手机就能开摄像头实时扫码。')}</p>
+                      <code>{certUrl}</code>
+                    </div>
+                  </div>
+                </div>
+              )}
               <p class="phone-wifi">
                 {wifi ? (
                   <>
