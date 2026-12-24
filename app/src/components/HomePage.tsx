@@ -383,10 +383,6 @@ export function HomePage({ board, art, bags, photos, progress, bi, onMode, phone
             </span>
           </div>
         </section>
-
-        <footer class="home-foot">
-          <Logo size={16} /> {t('BagScan 料袋助手')} · Apache-2.0 · {'宁子希' /* 作者名字，不翻译 i18n-ignore */}
-        </footer>
       </div>
     </div>
   );

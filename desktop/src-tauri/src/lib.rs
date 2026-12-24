@@ -190,7 +190,9 @@ pub fn run() {
         .plugin(tauri_plugin_process::init())
         .setup(|app| {
             let handle = app.handle().clone();
-            let diag = bagscan_relay::diag::Diag::start(env!("CARGO_PKG_VERSION"), FIREWALL_RULE, !cfg!(debug_assertions));
+            // 用程序的版本号（package.json），不用 Cargo.toml 的：网页拿它和 HELPER_MIN 比，旧了会提示升级助手
+            let version = app.package_info().version.to_string();
+            let diag = bagscan_relay::diag::Diag::start(&version, FIREWALL_RULE, !cfg!(debug_assertions));
             let rl = bagscan_relay::Relay::new(Some(Arc::new(move || diag.get())), Some(assets(&handle)));
             let port = match tauri::async_runtime::block_on(bagscan_relay::bind(PORTS)) {
                 Ok(l) => {

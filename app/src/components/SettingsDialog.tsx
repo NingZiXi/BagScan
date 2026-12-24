@@ -11,7 +11,7 @@ import { UpdateCard } from './UpdateUI';
 
 const REPO = 'https://github.com/NingZiXi/BagScan';
 const ISSUES = 'https://github.com/NingZiXi/BagScan/issues';
-const AUTHOR = 'https://github.com/NingZiXi';
+const CONTRIBUTORS = `${REPO}/graphs/contributors`;
 
 /** 用到的开源项目（随应用一起分发的） */
 const OSS: { name: string; license: string; url: string }[] = [
@@ -181,10 +181,10 @@ export function SettingsDialog({ onClose, pane: initial = 'general' }: { onClose
                   {t('提交 Issue')} <Icon name="external" size={13} />
                 </em>
               </a>
-              <a class="st-link" href={AUTHOR} target="_blank" rel="noreferrer" onClick={onLink}>
-                <span>{t('作者')}</span>
+              <a class="st-link" href={CONTRIBUTORS} target="_blank" rel="noreferrer" onClick={onLink}>
+                <span>{t('贡献者')}</span>
                 <em>
-                  {'宁子希' /* 作者名字，不翻译 i18n-ignore */} <Icon name="external" size={13} />
+                  {t('查看名单')} <Icon name="external" size={13} />
                 </em>
               </a>
               <div class="st-link">

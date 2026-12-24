@@ -56,7 +56,6 @@
   "从备份 zip 恢复（会替换当前所有数据）": "Restore from a backup zip (replaces all current data)",
   "恢复中…": "Restoring…",
   "恢复": "Restore",
-  "BagScan 料袋助手": "BagScan",
   "先回首页导入要焊的板子": "Go back to Home and import the board to solder first",
   "这块板没有需要焊的位号": "This board has no refs to solder",
   "取料": "Pick",
