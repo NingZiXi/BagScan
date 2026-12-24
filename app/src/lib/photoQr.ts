@@ -1,4 +1,4 @@
-// 手机上“拍一张就识别”：用系统相机拍的近照，在手机上直接读出立创标签二维码。
+// 手机上“拍一张就识别”：用系统相机拍的近照，在手机上直接读出料袋标签（立创标签、料单标签）二维码。
 // 普通 http 页面也能用（不需要摄像头权限，WebAssembly 也不要求 HTTPS）。
 import wasmUrl from 'zxing-wasm/reader/zxing_reader.wasm?url';
 import type { LcscQr } from '@schema/types';
@@ -28,14 +28,14 @@ export interface PhotoQr {
 }
 
 export interface PhotoQrResult {
-  /** 画面里最靠中间的那个立创标签 */
+  /** 画面里最靠中间的那个料袋标签 */
   hit: PhotoQr | null;
-  /** 读到了二维码但不是立创标签 */
+  /** 读到了二维码但不是料袋标签 */
   other: boolean;
 }
 
 /**
- * 依次试：整张缩到 1600 → 缩到 2600 → 中间一半原图。读到立创标签就停。
+ * 依次试：整张缩到 1600 → 缩到 2600 → 中间一半原图。读到料袋标签就停。
  * 近拍时可能连旁边那袋也拍进去，取离画面中心最近的那个。
  */
 export async function decodePhotoQr(file: Blob): Promise<PhotoQrResult> {
@@ -63,7 +63,7 @@ export async function decodePhotoQr(file: Blob): Promise<PhotoQrResult> {
       for (const r of res) {
         if (!r.isValid || !r.text) continue;
         const qr = parseLcscQr(r.text);
-        if (!qr?.pc) {
+        if (!qr) {
           other = true;
           continue;
         }
@@ -81,4 +81,4 @@ export async function decodePhotoQr(file: Blob): Promise<PhotoQrResult> {
   }
 }
 
-export const qrLabel = (q: LcscQr) => `${q.pc}${q.pm ? ` · ${q.pm}` : ''}${q.qty != null ? ` ×${q.qty}` : ''}`;
+export const qrLabel = (q: LcscQr) => `${[q.pc, q.val, q.fp, q.pm].filter(Boolean).join(' · ')}${q.qty != null ? ` ×${q.qty}` : ''}`;

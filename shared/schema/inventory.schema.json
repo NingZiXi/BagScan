@@ -86,7 +86,11 @@
         "pc": { "type": "string", "description": "C 编号" },
         "pm": { "type": "string", "description": "厂家型号" },
         "qty": { "type": "integer" },
-        "pdi": { "type": "string", "description": "立创明细 ID，每袋唯一" }
+        "pdi": { "type": "string", "description": "立创明细 ID，每袋唯一" },
+        "bs": { "type": "string", "description": "自己按料单打的标签：值为 1" },
+        "k": { "type": "string", "description": "料单标签：种类 R / C / L / FB" },
+        "val": { "type": ["string", "null"], "description": "料单标签：值" },
+        "fp": { "type": ["string", "null"], "description": "料单标签：封装" }
       },
       "additionalProperties": { "type": ["string", "number", "null"] }
     }

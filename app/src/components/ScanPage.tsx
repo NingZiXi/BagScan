@@ -156,9 +156,9 @@ export function ScanPage({ board, art, session, scans, current, onCurrent, onInp
         {r ? (
           <div class="scan-result">
             <div class="scan-bag">
-              <b class="mono">{r.bag.lcsc ?? t('无编号')}</b>
+              <b class="mono">{r.bag.lcsc ?? r.spec ?? t('无编号')}</b>
               {r.bag.qty != null && <span class="qty">×{r.bag.qty}</span>}
-              <div class="mpn">{[r.spec, r.bag.mpn].filter(Boolean).join(' · ') || t('（没有型号信息）')}</div>
+              <div class="mpn">{[r.bag.lcsc && r.spec, r.bag.mpn].filter(Boolean).join(' · ') || (r.spec ? '' : t('（没有型号信息）'))}</div>
             </div>
             {r.refs.length ? (
               <div class={`scan-verdict${todo.length ? '' : ' is-done'}`}>
@@ -220,7 +220,7 @@ export function ScanPage({ board, art, session, scans, current, onCurrent, onInp
                 const left = s.result.refs.filter((x) => !soldered.has(x.comp.ref)).length;
                 return (
                   <li key={s.id} class={s.id === cur?.id ? 'is-selected' : ''} onClick={() => onCurrent(s.id)}>
-                    <b class="mono">{s.result.bag.lcsc}</b>
+                    <b class="mono">{s.result.bag.lcsc ?? s.result.bag.mpn ?? s.result.bag.value}</b>
                     <span class="refs">{s.result.refs.map((x) => x.comp.ref).join(', ') || (s.result.maybe.length ? t('可能代用') : t('用不到'))}</span>
                     <span class={`st${s.result.refs.length && !left ? ' is-done' : ''}`}>{s.result.refs.length ? (left ? t('剩 {n}', { n: left }) : '✓') : ''}</span>
                   </li>

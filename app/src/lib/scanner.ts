@@ -1,6 +1,7 @@
-import type { Bag, Box, QrMark } from '@schema/types';
+import type { Bag, Box, LcscQr, QrMark } from '@schema/types';
 import { t } from './i18n';
 import { bagIdFromQr, parseLcscQr } from './lcscQr';
+import { isOwnLabel, labelPackage } from './match';
 import { createScanWorker } from './workers';
 import type { FoundCode, PoolMessage, PoolRequest, ScanMessage } from './scan.worker';
 import { rescueCandidates } from './scanShared';
@@ -33,14 +34,21 @@ export async function scanRegion(photoId: string, blob: Blob, box: Box): Promise
   return b ? { ...b, box } : null;
 }
 
-/** 手动新建一袋（没有二维码或识别不出时） */
-/** 手机实时扫到的二维码原文 → 料袋（放在照片上给定的框里）；不是立创标签返回 null */
+/** 手机实时扫到的二维码原文 → 料袋（放在照片上给定的框里）；不是料袋标签返回 null */
 export function bagFromQrText(text: string, photo: string, box: Box): Bag | null {
   const qr = parseLcscQr(text);
-  if (!qr?.pc) return null;
-  return { id: bagIdFromQr(qr), photo, box, source: 'qr', qr, lcsc: qr.pc as string, mpn: typeof qr.pm === 'string' ? qr.pm : undefined, qty: qr.qty };
+  return qr ? bagFromQr(qr, photo, box) : null;
 }
 
+/** 二维码 → 料袋。自己打的料单标签多带值和封装 */
+function bagFromQr(qr: LcscQr, photo: string, box: Box): Bag {
+  const str = (v: unknown) => (typeof v === 'string' && v ? v : undefined);
+  const bag: Bag = { id: bagIdFromQr(qr), photo, box, source: 'qr', qr, lcsc: str(qr.pc), mpn: str(qr.pm), qty: qr.qty };
+  if (!isOwnLabel(bag)) return bag;
+  return { ...bag, value: str(qr.val), package: labelPackage(str(qr.fp)) };
+}
+
+/** 手动新建一袋（没有二维码或识别不出时） */
 export function newManualBag(photo: string, box: Box): Bag {
   return { id: `m-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`, photo, box, source: 'manual' };
 }
@@ -229,16 +237,7 @@ function toBags(photo: string, width: number, height: number, codes: FoundCode[]
       others.push(c.text);
       continue;
     }
-    bags.push({
-      id: bagIdFromQr(qr),
-      photo,
-      box: labelBoxFromQr(c.corners, width, height),
-      source: 'qr',
-      qr,
-      lcsc: qr.pc as string,
-      mpn: typeof qr.pm === 'string' ? qr.pm : undefined,
-      qty: qr.qty,
-    });
+    bags.push(bagFromQr(qr, photo, labelBoxFromQr(c.corners, width, height)));
   }
   return { width, height, bags, others };
 }

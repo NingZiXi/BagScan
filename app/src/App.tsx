@@ -72,6 +72,7 @@ import {
 import { planStitch, suggestStitch } from './lib/stitch';
 import { saveBlob } from './lib/saveFile';
 import { buildBackup, describeBackup, parseBackup } from './lib/backup';
+import { BomLabelsDialog } from './components/BomLabels';
 import { SettingsDialog } from './components/SettingsDialog';
 import { useSlideMark } from './components/useSlideMark';
 import { errText, getLang, t } from './lib/i18n';
@@ -104,7 +105,7 @@ const HELPER_FILE = 'BagScan助手安装程序.exe'; // i18n-ignore：显示时 
 /** 列举时的分隔符：中文用顿号 / 逗号，英文用逗号 */
 const listSep = (cn = '，', en = ', ') => (getLang() === 'zh' ? cn : en);
 /** 一袋料的简短说明：C 编号 型号 ×数量 */
-const bagLine = (b: Bag) => `${b.lcsc ?? ''} ${b.mpn ?? ''}${b.qty ? ` ×${b.qty}` : ''}`.trim();
+const bagLine = (b: Bag) => `${b.lcsc ?? ''} ${b.mpn ?? (b.lcsc ? '' : b.value ?? '')}${b.qty ? ` ×${b.qty}` : ''}`.trim();
 const savedTab = (): Tab => {
   const t = localStorage.getItem(TAB_KEY) as Tab | null;
   return t && ['home', 'scan', ...PHOTO_TABS].includes(t) ? t : 'home';
@@ -198,6 +199,9 @@ export function App() {
   };
   const bi = useBoardImport({ board, art, session, onBoard: setBoard, onArt: setArt, onSession: setSession, onDropped: () => setTab('home') });
 
+  /** 打印料袋标签弹窗 */
+  const [labelsOpen, setLabelsOpen] = useState(false);
+
   // ---- 扫码焊接：扫码枪 / 手输 / 手机拍标签 → 板子上标出位号 ----
   const [scans, setScans] = useState<ScanEntry[]>([]);
   const [scanCur, setScanCur] = useState<number | null>(null);
@@ -205,7 +209,7 @@ export function App() {
   /** 扫一袋：成功返回 null，失败返回给人看的原因 */
   const runLookup = (input: string | Bag, from: ScanEntry['from'], phoneSeq?: number): string | null => {
     const bag = typeof input === 'string' ? bagFromInput(input, inv?.bags ?? []) : input;
-    if (!bag) return typeof input === 'string' && input.trim().startsWith('{') ? t('这不是立创料袋标签的二维码') : t('没认出来：扫立创料袋标签，或输入 C 编号（如 C25744）');
+    if (!bag) return typeof input === 'string' && input.trim().startsWith('{') ? t('这不是料袋标签的二维码') : t('没认出来：扫立创料袋标签，或输入 C 编号（如 C25744）');
     if (!board) return t('电脑上还没导入板子：先在首页第 1 步导入板子');
     return pushScan(lookupBag(bag, board, inv?.bags ?? [], session.matches), from, phoneSeq);
   };
@@ -214,7 +218,7 @@ export function App() {
     const bag = result.bag;
     // id 带上时间：开发时热更新会把计数器清零，旧记录还在，纯计数会撞 key
     const entry: ScanEntry = { id: Date.now() * 1000 + (++scanSeq.current % 1000), time: Date.now(), from, result, phoneSeq };
-    setScans((l) => [entry, ...l.filter((x) => x.result.bag.lcsc !== bag.lcsc || !bag.lcsc)].slice(0, 50));
+    setScans((l) => [entry, ...l.filter((x) => (bag.lcsc ? x.result.bag.lcsc !== bag.lcsc : x.result.bag.id !== bag.id))].slice(0, 50));
     setScanCur(entry.id);
     return null;
   };
@@ -1120,13 +1124,13 @@ export function App() {
       const typed = /^C\d{3,9}$/i.test(qrText) ? qrText.toUpperCase() : null;
       const bag = typed ? { ...newManualBag(ph.id, task.box), lcsc: typed } : bagFromQrText(qrText, ph.id, task.box);
       if (!bag) {
-        await lanNote(info, { seq: item.seq, text: t('扫到的不是立创料袋标签的二维码'), tone: 'err' });
+        await lanNote(info, { seq: item.seq, text: t('扫到的不是料袋标签的二维码'), tone: 'err' });
         return;
       }
       const dup = cur.bags.find((b) => b.id === bag.id);
       if (dup) {
         const where = cur.photos.find((p) => p.id === dup.photo)?.name ?? '';
-        const text = t('扫到的是 {lcsc}，它已经在库里了（{where}）。是不是扫错袋了？', { lcsc: dup.lcsc ?? '', where });
+        const text = t('扫到的是 {lcsc}，它已经在库里了（{where}）。是不是扫错袋了？', { lcsc: bagLine(dup), where });
         setOpMsg({ text: t('手机补扫：{text}', { text }), tone: 'err' });
         await lanNote(info, { seq: item.seq, text, tone: 'err' });
         return;
@@ -1509,6 +1513,7 @@ export function App() {
           </div>
         )}
       </div>
+      {labelsOpen && <BomLabelsDialog board={board} onClose={() => setLabelsOpen(false)} />}
       {settingsOpen && <SettingsDialog pane={settingsPane} onClose={() => setSettingsOpen(false)} />}
       {lanOpen && <PhoneDialog info={lan} received={lanGot} tasks={lanTaskN} onRetry={connectLan} onClose={() => setLanOpen(false)} />}
       {bi.inputs}
@@ -1541,6 +1546,7 @@ export function App() {
           backupBusy={backupBusy}
           onBackup={backupAll}
           onRestore={() => restoreInput.current?.click()}
+          onLabels={() => setLabelsOpen(true)}
         />
       ) : tab === 'board' ? (
         <BoardPage inv={inv} board={board} art={art} session={session} onSession={setSession} onLocate={locate} onGoWork={() => setTab('work')} onGoInventory={() => setTab('inventory')} bi={bi} />

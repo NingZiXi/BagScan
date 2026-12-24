@@ -106,7 +106,7 @@ export function TaskSheet({ task, index, total, preview, state, note, hasNext, o
             <>
               <Icon name="alert" size={18} />
               <div>
-                <b>{state.error ? t('识别出错') : state.other ? t('拍到的不是立创料袋标签') : t('没读出二维码')}</b>
+                <b>{state.error ? t('识别出错') : state.other ? t('拍到的不是料袋标签') : t('没读出二维码')}</b>
                 <div class="ts-note">
                   {state.error ??
                     (state.other

@@ -27,6 +27,8 @@ interface Props {
   backupBusy: 'backup' | 'restore' | null;
   onBackup: () => void;
   onRestore: () => void;
+  /** 打印料袋标签 */
+  onLabels: () => void;
 }
 
 /** 首页横幅右边的装饰：淡铜色线稿的一小块布线——左边一组总线 45° 拐进芯片，线头都落在引脚、焊盘或过孔上；呼吸的焊盘就是“要焊这里” */
@@ -181,7 +183,7 @@ export function BoardImportButtons({ bi, again }: { bi: BoardImport; again?: boo
 }
 
 /** 首页：第 1 步导入板子，第 2 步选一种取料方式（照片找料 / 扫码焊接） */
-export function HomePage({ board, art, bags, photos, progress, bi, onMode, phoneOn, onPhone, backupBusy, onBackup, onRestore }: Props) {
+export function HomePage({ board, art, bags, photos, progress, bi, onMode, phoneOn, onPhone, backupBusy, onBackup, onRestore, onLabels }: Props) {
   const desk = !bi.eda;
   // 生产文件三样：没板子时是要放哪几样；生产文件导入的板子是当时放了哪几样、还缺哪样（另一批正等着凑齐时让给下面那块）
   const kitRef = useRef<HTMLDivElement>(null);
@@ -361,6 +363,11 @@ export function HomePage({ board, art, bags, photos, progress, bi, onMode, phone
             <Icon name="phone" size={18} />
             <b>{t('手机当扫码器和相机')}</b>
             <span>{t('和电脑连同一个 Wi-Fi，扫一下就连上。')}</span>
+          </button>
+          <button class="tip" onClick={onLabels}>
+            <Icon name="grid" size={18} />
+            <b>{t('袋子上没有立创标签？')}</b>
+            <span>{t('按板子或料单打印二维码标签，贴上就能扫。')}</span>
           </button>
           <div class="tip">
             <Icon name="check" size={18} />

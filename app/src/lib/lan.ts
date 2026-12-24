@@ -30,7 +30,7 @@ export interface LanDiag {
  * 插件需要的最低助手版本：中转协议有变化（加了新接口）时改成那一版。
  * 插件里带的安装程序和插件同一版本，所以连上的助手比这个旧就提示用户下载插件里的新版安装。
  */
-export const HELPER_MIN = '1.0.5'; // 1.0.5：手机页面有中英文
+export const HELPER_MIN = '1.0.8'; // 1.0.8：手机页面认自己打的料单标签
 
 const verNum = (v: string) => v.split('.').map((x) => parseInt(x, 10) || 0);
 

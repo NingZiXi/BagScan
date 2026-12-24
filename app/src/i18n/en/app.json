@@ -1,5 +1,5 @@
 {
-  "这不是立创料袋标签的二维码": "This isn't an LCSC bag label QR code",
+  "这不是料袋标签的二维码": "This isn't a bag label QR code",
   "没认出来：扫立创料袋标签，或输入 C 编号（如 C25744）": "Not recognized. Scan an LCSC bag label or enter a C number (e.g. C25744)",
   "电脑上还没导入板子：先在首页第 1 步导入板子": "No board on the PC yet. Import one in step 1 on the home page",
   "板子上没有 {ref}": "{ref} is not on the board",
@@ -82,7 +82,7 @@
   "电脑没能识别这张照片（{err}），换个角度再拍": "The PC couldn't process this photo ({err}). Try another angle",
   "照片里没找到立创料袋标签的二维码，靠近一点再拍": "No LCSC bag label QR code in the photo. Move closer and retry",
   "电脑上找不到这张大照片了（可能删了或拼接过），请按新的待补拍列表拍": "This photo is no longer on the PC (deleted or stitched). Follow the updated re-shoot list",
-  "扫到的不是立创料袋标签的二维码": "That's not an LCSC bag label QR code",
+  "扫到的不是料袋标签的二维码": "That's not a bag label QR code",
   "扫到的是 {lcsc}，它已经在库里了（{where}）。是不是扫错袋了？": "Scanned {lcsc}, which is already in the library ({where}). Wrong bag?",
   "手机补扫：{text}": "Phone scan: {text}",
   "补录成功：{c}（手动输入，型号、数量可以在电脑上点这袋补上）。库里已经有一袋 {c}，确认没输错": "Added {c} (typed in; click the bag on the PC to add MPN and qty). The library already has a {c} bag, check for typos",
@@ -229,5 +229,7 @@
   "右侧中部": "middle right",
   "左下角": "bottom left",
   "下方中间": "bottom center",
-  "右下角": "bottom right"
+  "右下角": "bottom right",
+  "袋子上没有立创标签？": "No LCSC label on the bag?",
+  "按板子或料单打印二维码标签，贴上就能扫。": "Print QR labels from the board or a BOM, then stick and scan."
 }

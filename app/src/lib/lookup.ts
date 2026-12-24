@@ -3,7 +3,7 @@
 import type { Bag, Board, Component, Match } from '@schema/types';
 import { t } from './i18n';
 import { refKey } from './kicadPcb';
-import { bagSpec, compSpec, matchBoard } from './match';
+import { bagSpec, compSpec, isOwnLabel, matchBoard } from './match';
 import { formatValue, normMpn } from './parts';
 import { bagFromQrText } from './scanner';
 
@@ -59,7 +59,7 @@ export function lookupBag(bag: Bag, board: Board, inventory: Bag[] = [], overrid
   };
 
   // 料袋库里人工指定（或确认过）用同一种料的位号
-  const same = (b: Bag) => (bag.lcsc && b.lcsc === bag.lcsc) || (!!bag.mpn && normMpn(b.mpn) === normMpn(bag.mpn));
+  const same = (b: Bag) => b.id === bag.id || (bag.lcsc && b.lcsc === bag.lcsc) || (!!bag.mpn && normMpn(b.mpn) === normMpn(bag.mpn));
   const sameIds = new Set(inventory.filter(same).map((b) => b.id));
   const byRef = new Map(board.components.map((c) => [c.ref, c]));
   for (const o of overrides) {
@@ -79,11 +79,13 @@ export function lookupBag(bag: Bag, board: Board, inventory: Bag[] = [], overrid
   const keep = (r: LookupRef) => !taken.has(r.comp.ref) || r.reason === viaLib;
 
   const s = bagSpec(bag);
+  // 料单标签上写的值（芯片、接插件等解不出规格的）：照原样显示
+  const own = isOwnLabel(bag) ? [bag.value, bag.package].filter(Boolean).join(' ') || undefined : undefined;
   return {
     bag,
     refs: refs.filter(keep).sort(byRef_),
     maybe: maybe.filter(keep).sort(byRef_),
-    spec: s ? `${formatValue(s)}${s.package ? ' ' + s.package : ''}` : undefined,
+    spec: s ? `${formatValue(s)}${s.package ? ' ' + s.package : ''}` : own,
   };
 }
 

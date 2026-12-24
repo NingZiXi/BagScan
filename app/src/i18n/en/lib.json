@@ -128,5 +128,11 @@
   "{name} · 红框就是这袋": "{name} · the red box is this bag",
   "关闭（Esc）": "Close (Esc)",
   "更多操作": "More actions",
-  "没认出 Gerber 文件": "No Gerber files recognized"
+  "没认出 Gerber 文件": "No Gerber files recognized",
+  "{name} 不像料单：要有位号列，还要有值、型号或 C 编号列": "{name} doesn't look like a BOM: it needs a designator column plus a value, MPN or C number column",
+  "{name} 里没有能做标签的器件": "No parts in {name} can be made into labels",
+  "BagScan 料袋标签": "BagScan bag labels",
+  "标签上没写封装": "no package on the label",
+  "值和封装相同 {desc}": "Same value and package {desc}",
+  "有一边没写封装": "package missing on one side"
 }

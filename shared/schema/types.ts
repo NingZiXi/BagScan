@@ -9,6 +9,11 @@ export interface LcscQr {
   pm?: string;
   qty?: number;
   pdi?: string;
+  /** 自己按料单打的标签：bs 为 1，k 种类（R / C / L / FB），val 值，fp 封装 */
+  bs?: string;
+  k?: string;
+  val?: string | null;
+  fp?: string | null;
   [k: string]: string | number | null | undefined;
 }
 

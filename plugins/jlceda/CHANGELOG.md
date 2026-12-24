@@ -2,6 +2,8 @@
 
 ## 未发布
 
+- 没有立创标签的袋子（淘宝买的、自己分装的）也能扫了：首页点“袋子上没有立创标签？”，按当前板子或料单（CSV、Excel）生成二维码标签，打印后贴到袋子上。扫码枪、手机、拍照建库都认它，和立创标签一样标出位号；标签上写的是值、封装、型号和 C 编号，换一块板子也能用。也可以导出 Excel 给标签打印机批量打印。嘉立创面板和 macOS 桌面版不能直接打印，会存成网页，用浏览器打开再打。手机扫这种标签要更新到 1.0.8 的 BagScan 助手。感谢 [qoleeqi](https://github.com/qoleeqi) 提供最初的实现（[#2](https://github.com/NingZiXi/BagScan/pull/2)）。
+
 ## 1.0.7
 
 - 桌面版新增 macOS 版（Apple 芯片和 Intel 都能用，macOS 11 及以上）和 Linux 版（AppImage、deb），都能自动更新。macOS 版没有经过苹果公证，第一次打开被拦时到“系统设置 → 隐私与安全性”里点“仍要打开”，见 [macOS 安装说明](https://github.com/NingZiXi/BagScan/blob/main/desktop/MACOS.md)。这两个系统的版本刚加上，遇到问题请提 issue。

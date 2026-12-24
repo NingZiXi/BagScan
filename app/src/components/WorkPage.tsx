@@ -365,7 +365,7 @@ export function WorkPage({ inv, board, art, session, urls, onSession, onGoMatch,
                 <span class="p-name">
                   {x.bag ? (
                     <>
-                      {x.bag.lcsc ?? x.bag.mpn} {sp && <span class="muted">{formatValue(sp)}</span>}
+                      {x.bag.lcsc ?? x.bag.mpn ?? x.bag.value} {sp && <span class="muted">{formatValue(sp)}</span>}
                     </>
                   ) : (
                     <>
@@ -404,7 +404,7 @@ export function WorkPage({ inv, board, art, session, urls, onSession, onGoMatch,
         {g && (
           <div class="work-bar">
             <span class="work-title">
-              <b>{g.bag ? g.bag.lcsc ?? g.bag.mpn : g.title}</b> {spec ? formatValue(spec) : g.part}
+              <b>{g.bag ? g.bag.lcsc ?? g.bag.mpn ?? g.bag.value : g.title}</b> {spec ? formatValue(spec) : g.part}
               {line && (
                 <>
                   {' · '}

@@ -26,10 +26,27 @@ export interface RefMatch {
   spec?: Spec;
 }
 
+/** 自己按料单打的标签（见 bomLabels.ts），不是立创标签 */
+export const isOwnLabel = (b: Bag) => String(b.qr?.bs ?? '') === '1';
+
+/** 比较用的原始写法：小写、空白并成一个 */
+export const normRaw = (s: string | undefined) => (s ?? '').trim().toLowerCase().replace(/\s+/g, ' ');
+
+/** 标签上写的封装：认得出英制尺寸就用尺寸码，否则用去掉库名的封装名 */
+export const labelPackage = (fp: string | undefined): string | undefined => packageFromFootprint(fp) ?? (fp?.slice(fp.indexOf(':') + 1).trim() || undefined);
+
+/** 料单标签的封装和板上的一样吗；有一边没写就说不准（undefined） */
+function sameLabelPackage(b: Bag, c: Component): boolean | undefined {
+  const cp = labelPackage(c.footprint);
+  return cp && b.package ? normRaw(cp) === normRaw(labelPackage(b.package)) : undefined;
+}
+
 /** 料袋规格：人工填写的值/封装优先，否则从 MPN 解码 */
 export function bagSpec(b: Bag): Spec | undefined {
   const dec = specFromMpn(b.mpn);
-  const manual = b.value ? parseBagValue(b.value, `${b.desc ?? ''} ${b.note ?? ''}`, dec?.kind) : undefined;
+  // 料单标签写明了种类，值按板子上的写法解析；没写种类的（晶振 8M、芯片型号）不是阻容，不能当电阻猜
+  const kind = b.qr?.k as Kind | undefined;
+  const manual = isOwnLabel(b) ? parseBoardValue(b.value, kind) : b.value ? parseBagValue(b.value, `${b.desc ?? ''} ${b.note ?? ''}`, dec?.kind) : undefined;
   const base = manual ? { ...dec, ...manual } : dec;
   if (!base) return undefined;
   return { ...base, package: b.package || base.package } as Spec;
@@ -99,15 +116,19 @@ export function matchBoard(board: Board, bags: Bag[], overrides: Match[] = []): 
         const bs = specs.get(b.id);
         if (!bs || bs.kind !== spec.kind) continue;
         const valOk = sameValue(bs.value, spec.value);
-        const pkgOk = !spec.package || !bs.package || bs.package === spec.package;
+        // 料单标签：没有尺寸码的封装（电解、插件）也比名字；标签上没写封装的不敢直接算对上
+        const own = isOwnLabel(b);
+        const noPkg = own && !b.package && !bs.package && !!comp.footprint;
+        const pkgOk = own && b.package ? sameLabelPackage(b, comp) !== false : !spec.package || !bs.package || bs.package === spec.package;
         const voltOk = spec.voltage === undefined || bs.voltage === undefined || bs.voltage >= spec.voltage;
         const tolOk = spec.tolerance === undefined || bs.tolerance === undefined || bs.tolerance <= spec.tolerance;
         const desc = `${formatValue(bs)}${bs.package ? ' ' + bs.package : ''}${bs.voltage ? ' ' + bs.voltage + 'V' : ''}`;
-        if (valOk && pkgOk && voltOk && tolOk) {
+        if (valOk && pkgOk && !noPkg && voltOk && tolOk) {
           cands.push({ bag: b.id, reason: t('规格相同 {desc}', { desc }), score: 100 + (bs.package ? 5 : 0) + (b.qty ?? 0) / 1000, substitute: false });
         } else if (valOk) {
           const why = [
-            !pkgOk && t('封装 {a}≠{b}', { a: bs.package ?? '', b: spec.package ?? '' }),
+            !pkgOk && t('封装 {a}≠{b}', { a: bs.package ?? '', b: spec.package ?? labelPackage(comp.footprint) ?? '' }),
+            noPkg && t('标签上没写封装'),
             !voltOk && t('耐压 {a}V<{b}V', { a: bs.voltage ?? '', b: spec.voltage ?? '' }),
             !tolOk && t('精度 {a}%>{b}%', { a: bs.tolerance ?? '', b: spec.tolerance ?? '' }),
           ]
@@ -117,6 +138,17 @@ export function matchBoard(board: Board, bags: Bag[], overrides: Match[] = []): 
         } else if (spec.kind === 'FB' && (!spec.package || bs.package === spec.package)) {
           cands.push({ bag: b.id, reason: t('同封装磁珠 {desc}（阻抗不同）', { desc }), score: 40, substitute: true });
         }
+      }
+    }
+    // 阻容以外的器件没有规格可比：料单标签上的值和板上写的一样、封装也一样才算对上，封装说不准的要确认
+    const raw = !spec && normRaw(comp.value);
+    if (raw) {
+      for (const b of bags) {
+        if (!isOwnLabel(b) || b.qr?.k || normRaw(b.value) !== raw) continue;
+        const same = sameLabelPackage(b, comp);
+        if (same) cands.push({ bag: b.id, reason: t('值和封装相同 {desc}', { desc: `${b.value} ${b.package}` }), score: 100, substitute: false });
+        else if (same === undefined) cands.push({ bag: b.id, reason: t('值相同但{why}', { why: t('有一边没写封装') }), score: 60, substitute: true });
+        else cands.push({ bag: b.id, reason: t('值相同但{why}', { why: t('封装 {a}≠{b}', { a: b.package ?? '', b: labelPackage(comp.footprint) ?? '' }) }), score: 40, substitute: true });
       }
     }
     // 型号相近（如 ESP32-S3-WROOM-1-N16 ↔ -N8R2）

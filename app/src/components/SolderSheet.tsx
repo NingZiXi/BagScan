@@ -139,7 +139,7 @@ export function SolderSheet({ k, shot, manual, onClose }: { k: string; shot?: Fi
     try {
       const r = await decodePhotoQr(f);
       if (!r.hit) {
-        setPhase({ kind: 'fail', text: r.other ? t('拍到的二维码不是立创料袋标签') : t('没读出标签上的二维码'), canSend: !r.other, hint: t(SHOOT_HINT) });
+        setPhase({ kind: 'fail', text: r.other ? t('拍到的二维码不是料袋标签') : t('没读出标签上的二维码'), canSend: !r.other, hint: t(SHOOT_HINT) });
         return;
       }
       navigator.vibrate?.(40);
