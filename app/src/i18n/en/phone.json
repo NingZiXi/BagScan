@@ -244,6 +244,7 @@
   "都发给电脑了": "All sent to PC",
   "拍完了": "Done",
   "实时扫码用不了？改用拍照": "Live scan not working? Use photos",
+  "实时扫码页没打开（网络太慢），先改用拍照": "Live scan didn't open (slow network). Using photos for now",
   "改用实时扫码": "Use live scan",
   "没发给电脑": "Not sent to the PC",
   "电脑上的 BagScan 没开着": "BagScan isn't open on the PC",

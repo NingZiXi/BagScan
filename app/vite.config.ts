@@ -1,6 +1,7 @@
 import { defineConfig, type Plugin } from 'vite';
 import preact from '@preact/preset-vite';
 import { viteSingleFile } from 'vite-plugin-singlefile';
+import { createHash } from 'node:crypto';
 import { createReadStream, readFileSync } from 'node:fs';
 import { fileURLToPath, URL } from 'node:url';
 import { createLanRelay } from './lan/relay.mjs';
@@ -42,6 +43,29 @@ function dropBundledOrt(): Plugin {
   };
 }
 
+/** 实时扫码页：脚本和样式都并进 index.html（官网在国内很慢，少一次请求就少等几秒），识别程序单独放 */
+function scanPage(): Plugin {
+  return {
+    name: 'bagscan-scan-page',
+    enforce: 'post',
+    generateBundle(_, bundle) {
+      this.emitFile({ type: 'asset', fileName: 'zxing_reader.wasm', source: readFileSync(here('./node_modules/zxing-wasm/dist/reader/zxing_reader.wasm')) });
+      const html = bundle['index.html'] as { source: string };
+      const inline = (kind: 'script' | 'style', tag: RegExp, open: string) => {
+        const [key, f] = Object.entries(bundle).find(([k]) => k.endsWith(kind === 'script' ? 'index.js' : '.css'))!;
+        const code = String(f.type === 'chunk' ? f.code : f.source).replace(/<\/(script|style)/g, '<\\/$1');
+        html.source = html.source
+          .replace(tag, '')
+          .replace(kind === 'script' ? '</body>' : '</head>', () => `<${open}>${code}</${kind}>\n${kind === 'script' ? '</body>' : '</head>'}`)
+          .replace(`{${kind}}`, `'sha256-${createHash('sha256').update(code).digest('base64')}'`);
+        delete bundle[key];
+      };
+      inline('script', /<script type="module"[^>]*><\/script>/, 'script type="module"');
+      inline('style', /<link rel="stylesheet"[^>]*>/, 'style');
+    },
+  };
+}
+
 /** 手机扫码传照片的局域网中转（开发服务器和 vite preview 里也能用；正式用法见 lan/serve.mjs） */
 function lanRelay(): Plugin {
   let port = 5180;
@@ -74,9 +98,10 @@ export default defineConfig(({ mode }) => {
   if (mode === 'scan')
     return {
       root: here('./scan'),
+      plugins: [scanPage()],
       base: './',
       resolve: { alias: [{ find: '@schema', replacement: here('../shared/schema') }] },
-      build: { outDir: here('../_site/scan'), emptyOutDir: true, target: 'es2020', modulePreload: { polyfill: false }, assetsInlineLimit: 0 },
+      build: { outDir: here('../_site/scan'), emptyOutDir: true, target: 'es2020', modulePreload: { polyfill: false }, assetsInlineLimit: 0, rollupOptions: { output: { entryFileNames: 'index.js' } } },
     };
   return {
     // 相对路径：打包后可直接双击 / 任意子目录托管

@@ -2,6 +2,7 @@
 import { useEffect, useState } from 'preact/hooks';
 import { errText, getLang, t } from './i18n';
 import { phoneState, phoneUpload, QR_TYPE, SOLDER_TASK, type SolderRef, type SolderState } from './lan';
+import { readerWasm } from './photoQr';
 import { readBackScan, scanPageUrl, type PhoneToScan, type ScanResult, type ScanToPhone } from './scanLink';
 
 export const SCAN_PAGE: string = import.meta.env.VITE_SCAN_PAGE || 'https://ningzixi.github.io/BagScan/scan/';
@@ -26,43 +27,45 @@ const write = (s: 'localStorage' | 'sessionStorage', k: string, v: string) => {
   }
 };
 
-/** 手机打得开扫码页吗：先试着连一下，连不上就只给拍照 */
-let probe: Promise<boolean> | null = null;
-const reachable = () =>
-  (probe ??= read('localStorage', SEEN)
-    ? Promise.resolve(true)
-    : new Promise<boolean>((ok) => {
-        setTimeout(() => ok(false), 8000);
-        fetch(SCAN_PAGE, { cache: 'no-store', referrerPolicy: 'no-referrer' }).then(
-          (r) => ok(r.ok),
-          () => ok(false),
-        );
-      }).then((ok) => {
-        if (!ok) probe = null; // 下次打开再试
-        return ok;
-      }));
-
+/** 手机打得开扫码页吗：先试着连一下，太慢或连不上就只给拍照（官网在国外，国内常常很慢） */
+let available = !!read('localStorage', SEEN);
+/** 扫码页打开了却一直没加载出来 */
+let failed = false;
+let probing = false;
 const subs = new Set<() => void>();
+const changed = () => subs.forEach((f) => f());
 
-/** live：点“扫一袋”用实时扫码；available：能用实时扫码（可以切换） */
+function probe() {
+  if (available || probing) return;
+  probing = true;
+  const ctl = new AbortController();
+  const timer = setTimeout(() => ctl.abort(), 6000);
+  fetch(SCAN_PAGE, { method: 'HEAD', cache: 'no-store', referrerPolicy: 'no-referrer', signal: ctl.signal })
+    .then((r) => {
+      available = r.ok;
+      changed();
+    })
+    .catch(() => undefined)
+    .finally(() => {
+      clearTimeout(timer);
+      probing = false;
+    });
+}
+
+/** live：点“扫一袋”用实时扫码；available：能用实时扫码（可以切换）；failed：刚才没打开，改成拍照了 */
 export function useLiveScan() {
-  const [available, setAvailable] = useState(false);
-  const [photo, setPhoto] = useState(read('localStorage', PREF) === 'photo');
+  const [, tick] = useState(0);
   useEffect(() => {
-    let on = true;
-    void reachable().then((ok) => on && setAvailable(ok));
-    const f = () => setPhoto(read('localStorage', PREF) === 'photo');
+    const f = () => tick((n) => n + 1);
     subs.add(f);
-    return () => {
-      on = false;
-      subs.delete(f);
-    };
+    if (!failed) probe();
+    return () => void subs.delete(f);
   }, []);
   const prefer = (by: 'photo' | 'live') => {
     write('localStorage', PREF, by);
-    subs.forEach((f) => f());
+    changed();
   };
-  return { available, live: available && !photo, prefer };
+  return { available, live: available && read('localStorage', PREF) !== 'photo', failed, prefer };
 }
 
 /** 扫码页跳回来时带的内容；取一次就从地址里去掉（刷新页面不会再发一遍） */
@@ -75,7 +78,9 @@ export function takeBackScan(): string | null {
   return text;
 }
 
+const OPEN_MS = 20000;
 let win: Window | null = null;
+let openTimer = 0;
 let listening = false;
 
 /** 打开扫码页。必须在点击里直接调用，不然会被当成弹窗拦掉 */
@@ -89,17 +94,35 @@ export function openLiveScan(k: string): void {
       addEventListener('message', (e) => void onMessage(e, k));
     }
     win = window.open(url(false), 'bagscan-scan');
-    if (win) return win.focus();
+    if (win) {
+      const opened = Date.now();
+      clearTimeout(openTimer);
+      openTimer = window.setTimeout(() => {
+        // 这个页面在后台被停住过，计时不准
+        if (Date.now() - opened > OPEN_MS + 3000) return;
+        win?.close();
+        available = false;
+        failed = true;
+        write('localStorage', SEEN, '');
+        changed();
+      }, OPEN_MS);
+      return win.focus();
+    }
   }
   location.assign(url(true));
 }
 
 async function onMessage(e: MessageEvent, k: string) {
   const m = e.data as ScanToPhone | null;
-  if (e.origin !== SCAN_ORIGIN || !win || e.source !== win || m?.bagscan !== 'code' || typeof m.text !== 'string') return;
+  if (e.origin !== SCAN_ORIGIN || !win || e.source !== win || !m) return;
   const reply = (r: PhoneToScan) => win?.postMessage(r, SCAN_ORIGIN);
+  if (m.bagscan === 'ready') {
+    clearTimeout(openTimer);
+    return write('localStorage', SEEN, '1');
+  }
+  if (m.bagscan === 'need') return reply({ bagscan: 'wasm', bytes: await readerWasm() });
+  if (m.bagscan !== 'code' || typeof m.text !== 'string') return;
   reply({ bagscan: 'ack', id: m.id });
-  write('localStorage', SEEN, '1');
   const res = await lookup(k, m.text.slice(0, 2000)).catch((err): ScanResult => ({ tone: 'err', title: t('没发给电脑'), text: errText(err), refs: [] }));
   reply({ bagscan: 'result', id: m.id, ...res });
 }

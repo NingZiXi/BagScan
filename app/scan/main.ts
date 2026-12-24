@@ -1,8 +1,8 @@
 // 实时扫码页：发布在官网 /scan/，由手机上的 BagScan 页面打开（为什么要单独一页，见 src/lib/scanLink.ts）。
 // 画面只在手机上识别，不保存、不上传。
 import { parseLcscQr } from '../src/lib/lcscQr';
-import { readQrTexts } from '../src/lib/photoQr';
 import { backWithScan, readScanParams, type PhoneToScan, type ScanResult, type ScanToPhone } from '../src/lib/scanLink';
+import { CACHE, zxingDetector } from './decoder';
 
 const ZH = {
   aim: '把料袋标签上的二维码放进框里',
@@ -15,6 +15,8 @@ const ZH = {
   back: '返回',
   retry: '再试一次',
   close: '关闭',
+  noReader: '识别程序没下载下来',
+  noReaderText: '手机连不上 BagScan 官网，返回后改用拍照。',
   noCam: '摄像头打不开',
   denied: '没有摄像头权限。在浏览器的网站设置里允许使用摄像头，再点“再试一次”；也可以返回，改用拍照。',
   busy: '没找到能用的摄像头，或者它正被别的应用占着。可以返回，改用拍照。',
@@ -35,6 +37,8 @@ const EN: typeof ZH = {
   back: 'Back',
   retry: 'Try again',
   close: 'Close',
+  noReader: "Couldn't load the QR reader",
+  noReaderText: "The phone can't reach the BagScan site. Go back and take a photo instead.",
   noCam: "Can't open the camera",
   denied: 'Camera access is blocked. Allow it in the site settings of your browser and tap Try again, or go back and take a photo instead.',
   busy: 'No usable camera found, or another app is using it. You can go back and take a photo instead.',
@@ -44,6 +48,9 @@ const EN: typeof ZH = {
   slow: 'Sent to your computer',
   slowText: 'No result yet. Go back to the BagScan page to see it.',
 };
+
+/** 页面原文，存进缓存用：不用为了缓存再从官网下一遍 */
+const page = `<!doctype html>\n${document.documentElement.outerHTML}`;
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const video = $<HTMLVideoElement>('v');
@@ -63,6 +70,7 @@ let last = { text: '', seen: 0 };
 let msgId = 0;
 let waiting: { id: number; text: string; timer: number } | null = null;
 
+const post = (m: ScanToPhone) => opener!.postMessage(m, new URL(params!.back).origin);
 const tip = (text: string) => ($('tip').textContent = text);
 
 function leave() {
@@ -123,18 +131,31 @@ async function start() {
 type Detector = (c: HTMLCanvasElement) => Promise<string[]>;
 type NativeDetector = { new (o: { formats: string[] }): { detect(c: HTMLCanvasElement): Promise<{ rawValue: string }[]> }; getSupportedFormats(): Promise<string[]> };
 
+let onWasm: ((b: ArrayBuffer) => void) | null = null;
+/** 手机页面在局域网里有同一份识别程序，让它传过来；它没回应就算了 */
+const wasmFromPhone = () =>
+  canPost
+    ? new Promise<ArrayBuffer | null>((ok) => {
+        onWasm = ok;
+        setTimeout(() => ok(null), 5000);
+        post({ bagscan: 'need' });
+      })
+    : Promise.resolve(null);
+
+let native = false;
 /** 安卓 Chrome 自带识别（快）；iPhone 等用 zxing */
 async function detector(): Promise<Detector> {
   const BD = (window as unknown as { BarcodeDetector?: NativeDetector }).BarcodeDetector;
   try {
     if (BD && (await BD.getSupportedFormats()).includes('qr_code')) {
       const d = new BD({ formats: ['qr_code'] });
+      native = true;
       return async (c) => (await d.detect(c)).map((x) => x.rawValue);
     }
   } catch {
     // 有这个接口但用不了：用 zxing
   }
-  return readQrTexts;
+  return zxingDetector(wasmFromPhone);
 }
 
 const canvas = document.createElement('canvas');
@@ -158,8 +179,13 @@ function grab(max: number): boolean {
 }
 
 async function loop() {
-  const detect = await detector();
-  const max = detect === readQrTexts ? 800 : 1200;
+  let detect: Detector;
+  try {
+    detect = await detector();
+  } catch {
+    return show({ tone: 'err', title: s.noReader, text: s.noReaderText, refs: [] }, s.back, leave, s.close);
+  }
+  const max = native ? 1200 : 800;
   let otherUntil = 0;
   for (;;) {
     await new Promise((r) => setTimeout(r, scanning ? 60 : 200));
@@ -195,15 +221,16 @@ function onHit(raw: string) {
   tip(s.sending);
   if (!canPost) return location.replace(backWithScan(params!.back, text));
   const id = ++msgId;
-  const msg: ScanToPhone = { bagscan: 'code', id, text };
-  opener!.postMessage(msg, new URL(params!.back).origin);
+  post({ bagscan: 'code', id, text });
   // 手机页面没回应（被系统停住了、已经关了）：带着内容跳回去
   waiting = { id, text, timer: window.setTimeout(() => location.replace(backWithScan(params!.back, text)), 2000) };
 }
 
 addEventListener('message', (e) => {
   const m = e.data as PhoneToScan | null;
-  if (!canPost || e.source !== opener || e.origin !== new URL(params!.back).origin || !waiting || m?.id !== waiting.id) return;
+  if (!canPost || e.source !== opener || e.origin !== new URL(params!.back).origin || !m) return;
+  if (m.bagscan === 'wasm') return onWasm?.(m.bytes);
+  if (!waiting || m.id !== waiting.id) return;
   clearTimeout(waiting.timer);
   if (m.bagscan === 'ack') {
     waiting.timer = window.setTimeout(() => {
@@ -225,6 +252,7 @@ document.addEventListener('visibilitychange', () => {
 $('close').onclick = $('back').onclick = leave;
 
 if (params) {
+  if (canPost) post({ bagscan: 'ready' });
   void start();
   void loop();
 } else {
@@ -236,11 +264,6 @@ if (params) {
 if ('serviceWorker' in navigator)
   void navigator.serviceWorker
     .register('./sw.js')
-    .then(async () => {
-      // 第一次打开时这些文件是在 sw 接管之前下载的，补进缓存
-      await navigator.serviceWorker.ready;
-      const c = await caches.open('bagscan-scan');
-      const urls = performance.getEntriesByType('resource').map((r) => r.name);
-      await c.addAll([location.pathname, ...urls.filter((u) => u.startsWith(new URL('.', location.href).href) && !u.endsWith('sw.js'))]);
-    })
+    // 第一次打开时页面是在 sw 接管之前下载的，补进缓存
+    .then(async () => (await caches.open(CACHE)).put(new URL('.', location.href).href, new Response(page, { headers: { 'Content-Type': 'text/html; charset=utf-8' } })))
     .catch(() => undefined);

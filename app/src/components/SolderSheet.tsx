@@ -420,6 +420,7 @@ export function SolderSheet({ k, shot, text, manual, onClose }: { k: string; sho
             <button class="ts-link" onClick={() => setTyping('ref')}>
               {t('知道位号？输入位号查')}
             </button>
+            {scan.failed && <p class="so-tip">{t('实时扫码页没打开（网络太慢），先改用拍照')}</p>}
             {scan.available && (
               <button class="ts-link" onClick={() => scan.prefer(scan.live ? 'photo' : 'live')}>
                 {scan.live ? t('实时扫码用不了？改用拍照') : t('改用实时扫码')}
