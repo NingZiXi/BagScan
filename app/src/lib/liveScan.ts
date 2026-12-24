@@ -129,14 +129,15 @@ async function onMessage(e: MessageEvent, k: string) {
 
 async function lookup(k: string, text: string): Promise<ScanResult> {
   const { seq, pcOnline } = await phoneUpload(k, new Blob([text], { type: QR_TYPE }), SOLDER_TASK);
-  if (!pcOnline) return { tone: 'err', title: t('电脑上的 BagScan 没开着'), text: t('打开后会自动查这袋'), refs: [] };
-  const end = Date.now() + 15000;
+  // 电脑页面在后台时也可能报没开着：等几秒，真没结果再说
+  const end = Date.now() + (pcOnline ? 15000 : 6000);
   while (Date.now() < end) {
     const s = await phoneState<SolderState>(k, 'solder').catch(() => null);
     if (s?.current?.seq === seq) return describe(s.current);
     if (s?.error?.seq === seq) return { tone: 'err', title: t('没查到'), text: s.error.text, refs: [] };
     await new Promise((r) => setTimeout(r, 250));
   }
+  if (!pcOnline) return { tone: 'err', title: t('电脑上的 BagScan 没开着'), text: t('打开后会自动查这袋'), refs: [] };
   return { tone: 'err', title: t('电脑一直没回应'), text: t('看看电脑上的 BagScan 还开着没有'), refs: [] };
 }
 
