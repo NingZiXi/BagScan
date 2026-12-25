@@ -3,6 +3,7 @@
 import { parseLcscQr } from '../src/lib/lcscQr';
 import { backWithScan, readScanParams, type PhoneToScan, type ScanResult, type ScanToPhone } from '../src/lib/scanLink';
 import { CACHE, zxingDetector } from './decoder';
+import { sharpen } from './sharpen';
 
 const ZH = {
   aim: '把料袋标签上的二维码放进框里',
@@ -126,21 +127,26 @@ try {
   // 存不了就每次从 2 倍开始
 }
 
+type Caps = { zoom?: { min: number; max: number }; focusMode?: string[] };
+const capsOf = (track: MediaStreamTrack) => (track.getCapabilities?.() ?? {}) as Caps;
+const focus = (track: MediaStreamTrack) => (capsOf(track).focusMode?.includes('continuous') ? { focusMode: 'continuous' } : {});
+
 /** 先用摄像头自己的变焦（细节更多），不支持或倍数不够的部分放大画面 */
 async function applyZoom() {
   $('zoom').textContent = `${zoom}×`;
   const track = stream?.getVideoTracks()[0];
   if (!track) return;
-  const range = (track.getCapabilities?.() as { zoom?: { min: number; max: number } } | undefined)?.zoom;
+  const range = capsOf(track).zoom;
   let real = 1;
   if (range && range.max > 1) {
     const want = Math.max(range.min, Math.min(range.max, zoom));
+    const set = { zoom: want, ...focus(track) } as object;
     const before = track.getSettings().width ?? 0;
     try {
-      await track.applyConstraints({ advanced: [{ zoom: want } as MediaTrackConstraintSet] });
+      await track.applyConstraints({ advanced: [set] });
       real = want;
       // 有的浏览器只设变焦会把画面尺寸丢回默认的
-      if ((track.getSettings().width ?? 0) < before) await track.applyConstraints({ ...SIZE, advanced: [{ zoom: want } as MediaTrackConstraintSet] });
+      if ((track.getSettings().width ?? 0) < before) await track.applyConstraints({ ...SIZE, advanced: [set] });
     } catch {
       // 设不了：全靠放大画面
     }
@@ -160,12 +166,40 @@ $('zoom').onclick = () => {
 
 /** 一定要后置摄像头；电脑等没有后置的，有什么用什么 */
 async function openCamera() {
-  const open = (facingMode: ConstrainDOMString) => navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode, ...SIZE } });
+  const open = (which: MediaTrackConstraints) => navigator.mediaDevices.getUserMedia({ audio: false, video: { ...which, ...SIZE } });
+  let got: MediaStream;
   try {
-    return await open({ exact: 'environment' });
+    got = await open({ facingMode: { exact: 'environment' } });
   } catch (e) {
     if ((e as Error).name !== 'OverconstrainedError') throw e;
-    return open({ ideal: 'environment' });
+    return open({ facingMode: { ideal: 'environment' } });
+  }
+  // 安卓有几颗后置镜头时，浏览器可能给的是不能对焦的广角；编号最小的那颗是主摄（名字像 camera2 0, facing back）
+  const no = (label: string) => Number(/(\d+), facing back/.exec(label)?.[1] ?? NaN);
+  const now = no(got.getVideoTracks()[0].label);
+  if (Number.isNaN(now)) return got;
+  const main = (await navigator.mediaDevices.enumerateDevices()).filter((d) => no(d.label) < now).sort((a, b) => no(a.label) - no(b.label))[0];
+  if (!main) return got;
+  got.getTracks().forEach((x) => x.stop());
+  return open({ deviceId: { exact: main.deviceId } }).catch(() => open({ facingMode: { exact: 'environment' } }));
+}
+
+type Still = { takePhoto(o?: object): Promise<Blob>; getPhotoCapabilities(): Promise<{ imageWidth?: { max: number }; imageHeight?: { max: number } }> };
+let still: { cam: Still; opts: object } | null = null;
+
+/** 能拍照的话，视频里读不出来时拍一张：分辨率和原相机一样，比视频画面细得多 */
+async function prepareStill() {
+  still = null;
+  const IC = (window as unknown as { ImageCapture?: new (t: MediaStreamTrack) => Still }).ImageCapture;
+  const track = stream?.getVideoTracks()[0];
+  if (!IC || !track) return;
+  try {
+    const cam = new IC(track);
+    if (!cam.takePhoto) return;
+    const c = await cam.getPhotoCapabilities();
+    still = { cam, opts: c.imageWidth?.max && c.imageHeight?.max ? { imageWidth: c.imageWidth.max, imageHeight: c.imageHeight.max } : {} };
+  } catch {
+    // 拍不了：只用视频画面
   }
 }
 
@@ -179,6 +213,7 @@ async function start() {
     await video.play();
     $('zoom').hidden = false;
     await applyZoom();
+    await prepareStill();
     resume();
   } catch (e) {
     const denied = ['NotAllowedError', 'SecurityError'].includes((e as Error).name);
@@ -221,22 +256,55 @@ async function detector(): Promise<Detector> {
 const canvas = document.createElement('canvas');
 const ctx = canvas.getContext('2d', { willReadFrequently: true })!;
 
-/** 取景框里的画面（四周多留一点）：旁边那袋的码不会被扫进来。轮流取三种：整个框、框中间不缩小、框中间再放大一倍，远处的小码靠后两种 */
-function grab(max: number, pass: number): boolean {
+/**
+ * 取景框里的画面（四周多留一点）：旁边那袋的码不会被扫进来。
+ * 轮流取三种：整个框、框中间不缩小、框中间放大一倍再锐化，远处的小码靠后两种。photo 是同一时刻拍的照片，没有就用视频画面
+ */
+function grab(max: number, pass: number, photo?: ImageBitmap): boolean {
   const { videoWidth: vw, videoHeight: vh } = video;
   if (video.readyState < 2 || !vw) return false;
   const box = video.getBoundingClientRect();
   const f = $('frame').getBoundingClientRect();
   const k = Math.max(box.width / vw, box.height / vh); // object-fit: cover
-  const whole = Math.min((f.width * 1.15) / k, vw, vh);
+  // 照片通常比视频画面高一些（4:3 和 16:9），中心是同一点
+  const w = photo?.width ?? vw;
+  const h = photo?.height ?? vh;
+  const m = Math.min(w / vw, h / vh);
+  const whole = Math.min((f.width * 1.15 * m) / k, w, h);
   const side = pass === 0 ? whole : Math.min(pass === 1 ? max : max / 2, whole);
-  const cx = vw / 2 + (f.left + f.width / 2 - box.left - box.width / 2) / k;
-  const cy = vh / 2 + (f.top + f.height / 2 - box.top - box.height / 2) / k;
-  const x = Math.max(0, Math.min(vw - side, cx - side / 2));
-  const y = Math.max(0, Math.min(vh - side, cy - side / 2));
+  const cx = w / 2 + ((f.left + f.width / 2 - box.left - box.width / 2) * m) / k;
+  const cy = h / 2 + ((f.top + f.height / 2 - box.top - box.height / 2) * m) / k;
+  const x = Math.max(0, Math.min(w - side, cx - side / 2));
+  const y = Math.max(0, Math.min(h - side, cy - side / 2));
   canvas.width = canvas.height = Math.round(Math.min(max, pass === 2 ? side * 2 : side));
-  ctx.drawImage(video, x, y, side, side, 0, 0, canvas.width, canvas.height);
+  ctx.drawImage(photo ?? video, x, y, side, side, 0, 0, canvas.width, canvas.height);
+  if (pass === 2) {
+    const img = ctx.getImageData(0, 0, canvas.width, canvas.height);
+    sharpen(img.data, img.width, img.height);
+    ctx.putImageData(img, 0, 0);
+  }
   return true;
+}
+
+/** 拍一张来识别；拍不成就不再用拍照 */
+async function fromPhoto(detect: Detector, max: number): Promise<string[]> {
+  let bmp: ImageBitmap;
+  try {
+    bmp = await createImageBitmap(await still!.cam.takePhoto(still!.opts));
+  } catch {
+    still = null;
+    return [];
+  }
+  try {
+    for (let pass = 0; pass < 3; pass++) {
+      if (!scanning || !grab(max, pass, bmp)) break;
+      const texts = await detect(canvas).catch(() => [] as string[]);
+      if (texts.length) return texts;
+    }
+    return [];
+  } finally {
+    bmp.close();
+  }
 }
 
 async function loop() {
@@ -249,10 +317,18 @@ async function loop() {
   const max = native ? 1200 : 800;
   let otherUntil = 0;
   let pass = 0;
+  /** 上次读到东西、或者拍完照的时间 */
+  let quiet = Date.now();
   for (;;) {
     await new Promise((r) => setTimeout(r, scanning ? 60 : 200));
+    if (!scanning) quiet = Date.now();
     if (!scanning || document.hidden || !grab(max, (pass = (pass + 1) % 3))) continue;
-    const texts = await detect(canvas).catch(() => [] as string[]);
+    let texts = await detect(canvas).catch(() => [] as string[]);
+    if (texts.length) quiet = Date.now();
+    else if (scanning && still && Date.now() - quiet > 1200) {
+      texts = await fromPhoto(detect, max);
+      quiet = Date.now();
+    }
     if (!scanning || !texts.length) {
       if (scanning && otherUntil && Date.now() > otherUntil) {
         otherUntil = 0;
