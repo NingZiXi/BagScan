@@ -6,10 +6,11 @@ import { readerWasm } from './photoQr';
 import { readBackScan, scanPageUrl, type PhoneToScan, type ScanResult, type ScanToPhone } from './scanLink';
 
 /**
- * 扫码页放了几份，哪份先连上用哪份（GitHub 在国内很慢）。
+ * 扫码页放了几份，哪份先连上用哪份（GitHub 在国内很慢，Netlify 快得多）。
+ * Netlify 那份不会自动更新：改了 app/scan/ 后，把 pnpm build:scan 出来的 _site/scan 重新传到它的 bagscan-scan 项目。
  * 这里只能写自己管着的地址：打开时会把手机页面的口令带过去。
  */
-const PAGES: string[] = (import.meta.env.VITE_SCAN_PAGE || 'https://ningzixi.github.io/BagScan/scan/').split(',');
+const PAGES: string[] = (import.meta.env.VITE_SCAN_PAGE || 'https://bagscan-scan.netlify.app/,https://ningzixi.github.io/BagScan/scan/').split(',');
 
 const PREF = 'bagscan.scanBy';
 const NAV = 'bagscan.scanNav';
