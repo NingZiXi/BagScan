@@ -208,6 +208,13 @@ GitHub Actions 会自动检查和发布（见 `.github/workflows/`）：
 
 </details>
 
+## 贡献者
+
+- [宁子希](https://github.com/NingZiXi)：发起和维护
+- [qoleeqi](https://github.com/qoleeqi)：料袋标签打印、手机实时扫码的想法和最初实现（[#2](https://github.com/NingZiXi/BagScan/pull/2)）
+
+欢迎提 PR，最好一个功能一个。
+
 ## 许可证
 
 [Apache-2.0](LICENSE) · 作者 宁子希
