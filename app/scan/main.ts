@@ -2,7 +2,7 @@
 // 画面只在手机上识别，不保存、不上传。
 import { parseLcscQr } from '../src/lib/lcscQr';
 import { backWithScan, readScanParams, type PhoneToScan, type ScanResult, type ScanToPhone } from '../src/lib/scanLink';
-import { CACHE, zxingDetector } from './decoder';
+import { place, zxingDetector, type Found } from './decoder';
 import { sharpen } from './sharpen';
 
 const ZH = {
@@ -112,28 +112,39 @@ function resume() {
   void video.play().catch(() => undefined);
   tip(s.aim);
   last.seen = Date.now();
+  zoomBack();
+  peeked = false;
   scanning = true;
 }
 
-// 标签上的码很小：画面要得细一点，再放大一些，不用把手机贴到袋子上（贴太近也对不上焦）
+// 标签上的码很小：画面要得细一点，不用把手机贴到袋子上（贴太近也对不上焦）
 const SIZE = { width: { ideal: 3840 }, height: { ideal: 2160 }, frameRate: { ideal: 30 } };
 const ZOOMS = [1, 2, 3];
 const ZOOM_KEY = 'bagscan.zoom';
-let zoom = 2;
+/** 平时的倍数，点按钮换 */
+let base = 1;
 try {
   const z = Number(localStorage.getItem(ZOOM_KEY));
-  if (ZOOMS.includes(z)) zoom = z;
+  if (ZOOMS.includes(z)) base = z;
 } catch {
-  // 存不了就每次从 2 倍开始
+  // 存不了就每次从 1 倍开始
 }
+/** 现在的倍数：找到了码但读不出来时，会自动放大过去 */
+let zoom = base;
+let zoomedAt = 0;
+/** 这一袋已经试着放大看过了 */
+let peeked = false;
 
 type Caps = { zoom?: { min: number; max: number }; focusMode?: string[] };
 const capsOf = (track: MediaStreamTrack) => (track.getCapabilities?.() ?? {}) as Caps;
 const focus = (track: MediaStreamTrack) => (capsOf(track).focusMode?.includes('continuous') ? { focusMode: 'continuous' } : {});
 
+/** 全靠摄像头变焦：放大时画面中心不动；不然是取景框中心不动 */
+let lens = false;
+
 /** 先用摄像头自己的变焦（细节更多），不支持或倍数不够的部分放大画面 */
 async function applyZoom() {
-  $('zoom').textContent = `${zoom}×`;
+  $('zoom').textContent = `${Math.round(zoom * 10) / 10}×`;
   const track = stream?.getVideoTracks()[0];
   if (!track) return;
   const range = capsOf(track).zoom;
@@ -143,6 +154,12 @@ async function applyZoom() {
     const set = { zoom: want, ...focus(track) } as object;
     const before = track.getSettings().width ?? 0;
     try {
+      // 分几步放大，不会突然跳一下
+      const from = (track.getSettings() as { zoom?: number }).zoom ?? want;
+      for (let i = 1; i < 4 && Math.abs(want - from) > 0.2; i++) {
+        await track.applyConstraints({ advanced: [{ ...set, zoom: from + ((want - from) * i) / 4 } as object] });
+        await new Promise((ok) => setTimeout(ok, 30));
+      }
       await track.applyConstraints({ advanced: [set] });
       real = want;
       // 有的浏览器只设变焦会把画面尺寸丢回默认的
@@ -151,18 +168,59 @@ async function applyZoom() {
       // 设不了：全靠放大画面
     }
   }
+  lens = zoom / real < 1.01;
   video.style.transform = `scale(${Math.max(1, zoom / real)})`;
 }
 
 $('zoom').onclick = () => {
-  zoom = ZOOMS[(ZOOMS.indexOf(zoom) + 1) % ZOOMS.length];
+  zoom = base = ZOOMS[(ZOOMS.indexOf(base) + 1) % ZOOMS.length];
+  zoomedAt = 0;
   try {
-    localStorage.setItem(ZOOM_KEY, String(zoom));
+    localStorage.setItem(ZOOM_KEY, String(base));
   } catch {
     // 同上
   }
   void applyZoom();
 };
+
+/** 回到平时的倍数 */
+function zoomBack() {
+  spot = null;
+  if (zoom === base) return;
+  zoom = base;
+  zoomedAt = 0;
+  void applyZoom();
+}
+
+/** 刚才那块画面在屏幕上的位置：左上角，和画布 1px 是屏幕上几像素；aimed：只看着找到过的那个码 */
+const view = { x: 0, y: 0, px: 1, aimed: false };
+/** 找到了但还没读出来的码，在屏幕上的中心和边长 */
+type Spot = { x: number; y: number; size: number; at: number; seen: number };
+let spot: Spot | null = null;
+
+/** 找到了却读不出来：放大到它占取景框一半左右，又不会跑出画面。连着两次在差不多的位置看到才算，免得认错了乱放大 */
+async function zoomTo(f: Found) {
+  if (!f.size) return;
+  const x = view.x + f.x * view.px;
+  const y = view.y + f.y * view.px;
+  const size = f.size * view.px;
+  const now = Date.now();
+  const again = !!spot && now - spot.at < 1200 && Math.hypot(x - spot.x, y - spot.y) < 40;
+  spot = { x, y, size, at: now, seen: again ? spot!.seen + 1 : 1 };
+  if (!again || zoomedAt) return;
+  const fr = $('frame').getBoundingClientRect();
+  const ox = innerWidth / 2;
+  const oy = lens ? innerHeight / 2 : fr.top + fr.height / 2;
+  const half = size / 2 + 8;
+  const room = (d: number, before: number, after: number) => Math.min(d + half > 0 ? after / (d + half) : 9, half - d > 0 ? before / (half - d) : 9);
+  const by = Math.min((fr.width * 0.5) / size, room(x - ox, ox, innerWidth - ox), room(y - oy, oy, innerHeight - oy), 5 / zoom);
+  if (by < 1.25) return;
+  zoom *= by;
+  zoomedAt = now;
+  spot = { x: ox + (x - ox) * by, y: oy + (y - oy) * by, size: size * by, at: now, seen: 2 };
+  await applyZoom();
+  spot.at = zoomedAt = Date.now();
+}
 
 /** 一定要后置摄像头；电脑等没有后置的，有什么用什么 */
 async function openCamera() {
@@ -187,12 +245,14 @@ async function openCamera() {
 type Still = { takePhoto(o?: object): Promise<Blob>; getPhotoCapabilities(): Promise<{ imageWidth?: { max: number }; imageHeight?: { max: number } }> };
 let still: { cam: Still; opts: object } | null = null;
 
-/** 能拍照的话，视频里读不出来时拍一张：分辨率和原相机一样，比视频画面细得多 */
+/** 视频不够细（1080p 之类）又能拍照的话，读不出来时拍一张：分辨率和原相机一样 */
 async function prepareStill() {
   still = null;
   const IC = (window as unknown as { ImageCapture?: new (t: MediaStreamTrack) => Still }).ImageCapture;
   const track = stream?.getVideoTracks()[0];
   if (!IC || !track) return;
+  // 视频已经够细：拍照不会更清楚，还要停一秒
+  if (Math.min(video.videoWidth, video.videoHeight) > 1500) return;
   try {
     const cam = new IC(track);
     if (!cam.takePhoto) return;
@@ -223,8 +283,8 @@ async function start() {
 
 // ---- 识别 ----
 
-type Detector = (c: HTMLCanvasElement) => Promise<string[]>;
-type NativeDetector = { new (o: { formats: string[] }): { detect(c: HTMLCanvasElement): Promise<{ rawValue: string }[]> }; getSupportedFormats(): Promise<string[]> };
+type Detector = (c: HTMLCanvasElement) => Promise<Found[]>;
+type NativeDetector = { new (o: { formats: string[] }): { detect(c: HTMLCanvasElement): Promise<{ rawValue: string; cornerPoints: { x: number; y: number }[] }[]> }; getSupportedFormats(): Promise<string[]> };
 
 let onWasm: ((b: ArrayBuffer) => void) | null = null;
 /** 手机页面在局域网里有同一份识别程序，让它传过来；它没回应就算了 */
@@ -245,7 +305,7 @@ async function detector(): Promise<Detector> {
     if (BD && (await BD.getSupportedFormats()).includes('qr_code')) {
       const d = new BD({ formats: ['qr_code'] });
       native = true;
-      return async (c) => (await d.detect(c)).map((x) => x.rawValue);
+      return async (c) => (await d.detect(c)).map((x) => ({ text: x.rawValue, ok: !!x.rawValue, ...place(x.cornerPoints) }));
     }
   } catch {
     // 有这个接口但用不了：用 zxing
@@ -253,32 +313,58 @@ async function detector(): Promise<Detector> {
   return zxingDetector(wasmFromPhone);
 }
 
+// 画布要留在显卡上：放在内存里的话，每次都得把整张 4K 画面搬出来，手机上要两三百毫秒
 const canvas = document.createElement('canvas');
-const ctx = canvas.getContext('2d', { willReadFrequently: true })!;
+const ctx = canvas.getContext('2d', { willReadFrequently: false })!;
 
 /**
- * 取景框里的画面（四周多留一点）：旁边那袋的码不会被扫进来。
- * 轮流取三种：整个框、框中间不缩小、框中间放大一倍再锐化，远处的小码靠后两种。photo 是同一时刻拍的照片，没有就用视频画面
+ * 要看的一块画面，轮流取：整个框 → 框中间放大 → 整个框 → 框的一角放大。远处的小码靠放大的，近处的靠整个框。
+ * 找到过还没读出来的码时，隔一次就只看它那一小块。
+ * wide：框里一直没读到，就连框外看得见的地方一起看，不用对得很齐。平时只看框里，旁边那袋的码不会被扫进来
  */
-function grab(max: number, pass: number, photo?: ImageBitmap): boolean {
+function grab(max: number, step: number, wide: boolean, photo?: ImageBitmap): boolean {
   const { videoWidth: vw, videoHeight: vh } = video;
   if (video.readyState < 2 || !vw) return false;
   const box = video.getBoundingClientRect();
   const f = $('frame').getBoundingClientRect();
-  const k = Math.max(box.width / vw, box.height / vh); // object-fit: cover
   // 照片通常比视频画面高一些（4:3 和 16:9），中心是同一点
   const w = photo?.width ?? vw;
   const h = photo?.height ?? vh;
-  const m = Math.min(w / vw, h / vh);
-  const whole = Math.min((f.width * 1.15 * m) / k, w, h);
-  const side = pass === 0 ? whole : Math.min(pass === 1 ? max : max / 2, whole);
-  const cx = w / 2 + ((f.left + f.width / 2 - box.left - box.width / 2) * m) / k;
-  const cy = h / 2 + ((f.top + f.height / 2 - box.top - box.height / 2) * m) / k;
-  const x = Math.max(0, Math.min(w - side, cx - side / 2));
-  const y = Math.max(0, Math.min(h - side, cy - side / 2));
-  canvas.width = canvas.height = Math.round(Math.min(max, pass === 2 ? side * 2 : side));
-  ctx.drawImage(photo ?? video, x, y, side, side, 0, 0, canvas.width, canvas.height);
-  if (pass === 2) {
+  const k = Math.min(w / vw, h / vh) / Math.max(box.width / vw, box.height / vh); // 屏幕上 1px 是画面里几像素；object-fit: cover
+  const whole = Math.min(f.width * 1.15 * k, w, h);
+  const kind = [0, 1, 0, 2][step % 4];
+  let sw = whole;
+  let sh = whole;
+  let dx = 0;
+  let dy = 0;
+  const target = !photo && spot && Date.now() - spot.at < 1500 && step % 2 ? spot : null;
+  const all = !target && wide && step % 4 === 2;
+  if (target) {
+    sw = sh = Math.min(Math.max(target.size * 1.7, 60) * k, w, h);
+    dx = (target.x - f.left - f.width / 2) * k;
+    dy = (target.y - f.top - f.height / 2) * k;
+  } else if (all) {
+    sw = Math.min(innerWidth * k, w);
+    sh = Math.min(innerHeight * k, h);
+    dy = (innerHeight / 2 - f.top - f.height / 2) * k;
+  } else if (kind === 1) sw = sh = Math.min(max / 2, whole);
+  else if (kind === 2) {
+    const corner = Math.floor(step / 4) % 4;
+    sw = sh = whole / 2;
+    dx = corner % 2 ? whole / 4 : -whole / 4;
+    dy = corner > 1 ? whole / 4 : -whole / 4;
+  }
+  const x = Math.max(0, Math.min(w - sw, w / 2 + (f.left + f.width / 2 - box.left - box.width / 2) * k + dx - sw / 2));
+  const y = Math.max(0, Math.min(h - sh, h / 2 + (f.top + f.height / 2 - box.top - box.height / 2) * k + dy - sh / 2));
+  const scale = Math.min(target ? 3 : kind ? 2 : 1, (all ? max * 1.6 : kind ? max : max * 1.3) / Math.max(sw, sh));
+  canvas.width = Math.round(sw * scale);
+  canvas.height = Math.round(sh * scale);
+  view.aimed = !!target;
+  view.px = 1 / (k * scale);
+  view.x = box.left + box.width / 2 + (x - w / 2) / k;
+  view.y = box.top + box.height / 2 + (y - h / 2) / k;
+  ctx.drawImage(photo ?? video, x, y, sw, sh, 0, 0, canvas.width, canvas.height);
+  if (kind) {
     const img = ctx.getImageData(0, 0, canvas.width, canvas.height);
     sharpen(img.data, img.width, img.height);
     ctx.putImageData(img, 0, 0);
@@ -287,7 +373,7 @@ function grab(max: number, pass: number, photo?: ImageBitmap): boolean {
 }
 
 /** 拍一张来识别；拍不成就不再用拍照 */
-async function fromPhoto(detect: Detector, max: number): Promise<string[]> {
+async function fromPhoto(detect: Detector, max: number): Promise<Found[]> {
   let bmp: ImageBitmap;
   try {
     bmp = await createImageBitmap(await still!.cam.takePhoto(still!.opts));
@@ -296,10 +382,11 @@ async function fromPhoto(detect: Detector, max: number): Promise<string[]> {
     return [];
   }
   try {
-    for (let pass = 0; pass < 3; pass++) {
-      if (!scanning || !grab(max, pass, bmp)) break;
-      const texts = await detect(canvas).catch(() => [] as string[]);
-      if (texts.length) return texts;
+    // 整个框、中间、四个角、框外
+    for (const step of [0, 1, 3, 7, 11, 15, 2]) {
+      if (!scanning || !grab(max, step, true, bmp)) break;
+      const found = (await detect(canvas).catch(() => [] as Found[])).filter((x) => x.ok);
+      if (found.length) return found;
     }
     return [];
   } finally {
@@ -315,19 +402,47 @@ async function loop() {
     return show({ tone: 'err', title: s.noReader, text: s.noReaderText, refs: [] }, s.back, leave, s.close);
   }
   const max = native ? 1200 : 800;
+  // 自带的识别读不出来就什么都不说；zxing 能说出“这里有一个，但读不出来”，用来自动放大。没下载下来就不自动放大
+  let find: Detector | null = native ? null : detect;
+  if (native)
+    void zxingDetector(wasmFromPhone).then(
+      (d) => (find = d),
+      () => undefined,
+    );
   let otherUntil = 0;
-  let pass = 0;
+  let step = 0;
   /** 上次读到东西、或者拍完照的时间 */
   let quiet = Date.now();
+  /** 框里从什么时候起一直没读到 */
+  let since = Date.now();
   for (;;) {
-    await new Promise((r) => setTimeout(r, scanning ? 60 : 200));
-    if (!scanning) quiet = Date.now();
-    if (!scanning || document.hidden || !grab(max, (pass = (pass + 1) % 3))) continue;
-    let texts = await detect(canvas).catch(() => [] as string[]);
-    if (texts.length) quiet = Date.now();
-    else if (scanning && still && Date.now() - quiet > 1200) {
-      texts = await fromPhoto(detect, max);
+    await new Promise((r) => setTimeout(r, scanning ? 15 : 200));
+    if (!scanning) since = quiet = Date.now();
+    if (!scanning || document.hidden || !grab(max, (step = (step + 1) % 16), !!zoomedAt || Date.now() - since > 800)) continue;
+    const found = await detect(canvas).catch(() => [] as Found[]);
+    let texts = found.filter((x) => x.ok).map((x) => x.text);
+    if (texts.length) {
+      since = quiet = Date.now();
+    } else if (scanning && still && Date.now() - quiet > 1200) {
+      texts = (await fromPhoto(detect, max)).map((x) => x.text);
       quiet = Date.now();
+    }
+    if (!texts.length && scanning && !document.hidden) {
+      let part = found.find((x) => !x.ok && x.size);
+      if (!part && native && find && (step % 5 === 0 || view.aimed)) part = (await find(canvas).catch(() => [] as Found[])).find((x) => x.size);
+      // zxing 自己读出来了更好
+      if (part?.ok) texts = [part.text];
+      // 刚刚还读得出来的（多半是扫过的那袋）不用放大
+      else if (part && scanning && Date.now() - since > 500) await zoomTo(part);
+      else if (zoomedAt) {
+        if (Date.now() - zoomedAt > 3000) zoomBack();
+      } else if (!peeked && base === 1 && Date.now() - since > 3000) {
+        // 太远太小，连在哪都看不出来：放大看几秒。每袋只试一次，不来回缩放
+        peeked = true;
+        zoom = 2;
+        zoomedAt = Date.now();
+        await applyZoom();
+      }
     }
     if (!scanning || !texts.length) {
       if (scanning && otherUntil && Date.now() > otherUntil) {
@@ -402,6 +517,10 @@ if (params) {
 if ('serviceWorker' in navigator)
   void navigator.serviceWorker
     .register('./sw.js')
-    // 第一次打开时页面是在 sw 接管之前下载的，补进缓存
-    .then(async () => (await caches.open(CACHE)).put(new URL('.', location.href).href, new Response(page, { headers: { 'Content-Type': 'text/html; charset=utf-8' } })))
+    // 第一次打开时页面是在 sw 接管之前下载的，补进缓存。已经有的不能动：那可能是 sw 刚取来的新版
+    .then(async () => {
+      const cache = await caches.open('bagscan-scan-page');
+      const url = new URL('.', location.href).href;
+      if (!(await cache.match(url))) await cache.put(url, new Response(page, { headers: { 'Content-Type': 'text/html; charset=utf-8' } }));
+    })
     .catch(() => undefined);

@@ -1,7 +1,7 @@
 * { box-sizing: border-box; }
 html, body { height: 100%; margin: 0; }
 body { position: fixed; inset: 0; overflow: hidden; background: #101113; color: #fff; font: 16px/1.5 system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif; -webkit-tap-highlight-color: transparent; }
-video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transform-origin: 50% 40%; }
+video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transform-origin: 50% 40%; transition: transform .2s; }
 [hidden] { display: none !important; }
 
 /* 取景框：外面压暗，四个角标出范围 */
