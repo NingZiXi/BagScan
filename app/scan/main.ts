@@ -15,6 +15,7 @@ const ZH = {
   back: '返回',
   retry: '再试一次',
   close: '关闭',
+  zoom: '放大倍数',
   noReader: '识别程序没下载下来',
   noReaderText: '手机连不上 BagScan 官网，返回后改用拍照。',
   noCam: '摄像头打不开',
@@ -37,6 +38,7 @@ const EN: typeof ZH = {
   back: 'Back',
   retry: 'Try again',
   close: 'Close',
+  zoom: 'Zoom',
   noReader: "Couldn't load the QR reader",
   noReaderText: "The phone can't reach the BagScan site. Go back and take a photo instead.",
   noCam: "Can't open the camera",
@@ -62,6 +64,7 @@ const canPost = !!opener && !!params && !params.nav;
 
 document.documentElement.lang = s === EN ? 'en' : 'zh-CN';
 $('close').setAttribute('aria-label', s.close);
+$('zoom').setAttribute('aria-label', s.zoom);
 
 let stream: MediaStream | null = null;
 let scanning = false;
@@ -111,14 +114,71 @@ function resume() {
   scanning = true;
 }
 
+// 标签上的码很小：画面要得细一点，再放大一些，不用把手机贴到袋子上（贴太近也对不上焦）
+const SIZE = { width: { ideal: 3840 }, height: { ideal: 2160 }, frameRate: { ideal: 30 } };
+const ZOOMS = [1, 2, 3];
+const ZOOM_KEY = 'bagscan.zoom';
+let zoom = 2;
+try {
+  const z = Number(localStorage.getItem(ZOOM_KEY));
+  if (ZOOMS.includes(z)) zoom = z;
+} catch {
+  // 存不了就每次从 2 倍开始
+}
+
+/** 先用摄像头自己的变焦（细节更多），不支持或倍数不够的部分放大画面 */
+async function applyZoom() {
+  $('zoom').textContent = `${zoom}×`;
+  const track = stream?.getVideoTracks()[0];
+  if (!track) return;
+  const range = (track.getCapabilities?.() as { zoom?: { min: number; max: number } } | undefined)?.zoom;
+  let real = 1;
+  if (range && range.max > 1) {
+    const want = Math.max(range.min, Math.min(range.max, zoom));
+    const before = track.getSettings().width ?? 0;
+    try {
+      await track.applyConstraints({ advanced: [{ zoom: want } as MediaTrackConstraintSet] });
+      real = want;
+      // 有的浏览器只设变焦会把画面尺寸丢回默认的
+      if ((track.getSettings().width ?? 0) < before) await track.applyConstraints({ ...SIZE, advanced: [{ zoom: want } as MediaTrackConstraintSet] });
+    } catch {
+      // 设不了：全靠放大画面
+    }
+  }
+  video.style.transform = `scale(${Math.max(1, zoom / real)})`;
+}
+
+$('zoom').onclick = () => {
+  zoom = ZOOMS[(ZOOMS.indexOf(zoom) + 1) % ZOOMS.length];
+  try {
+    localStorage.setItem(ZOOM_KEY, String(zoom));
+  } catch {
+    // 同上
+  }
+  void applyZoom();
+};
+
+/** 一定要后置摄像头；电脑等没有后置的，有什么用什么 */
+async function openCamera() {
+  const open = (facingMode: ConstrainDOMString) => navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode, ...SIZE } });
+  try {
+    return await open({ exact: 'environment' });
+  } catch (e) {
+    if ((e as Error).name !== 'OverconstrainedError') throw e;
+    return open({ ideal: 'environment' });
+  }
+}
+
 async function start() {
   card.hidden = true;
   tip(s.start);
   if (!navigator.mediaDevices?.getUserMedia) return show({ tone: 'err', title: s.noCam, text: s.old, refs: [] }, s.back, leave, s.close);
   try {
-    stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } } });
+    stream = await openCamera();
     video.srcObject = stream;
     await video.play();
+    $('zoom').hidden = false;
+    await applyZoom();
     resume();
   } catch (e) {
     const denied = ['NotAllowedError', 'SecurityError'].includes((e as Error).name);
@@ -161,19 +221,20 @@ async function detector(): Promise<Detector> {
 const canvas = document.createElement('canvas');
 const ctx = canvas.getContext('2d', { willReadFrequently: true })!;
 
-/** 取景框里的画面（四周多留一点）：旁边那袋的码不会被扫进来，小码也有足够的像素 */
-function grab(max: number): boolean {
+/** 取景框里的画面（四周多留一点）：旁边那袋的码不会被扫进来。轮流取三种：整个框、框中间不缩小、框中间再放大一倍，远处的小码靠后两种 */
+function grab(max: number, pass: number): boolean {
   const { videoWidth: vw, videoHeight: vh } = video;
   if (video.readyState < 2 || !vw) return false;
   const box = video.getBoundingClientRect();
   const f = $('frame').getBoundingClientRect();
   const k = Math.max(box.width / vw, box.height / vh); // object-fit: cover
-  const side = Math.min((f.width * 1.15) / k, vw, vh);
-  const cx = vw / 2 + (f.left + f.width / 2 - box.width / 2) / k;
-  const cy = vh / 2 + (f.top + f.height / 2 - box.height / 2) / k;
+  const whole = Math.min((f.width * 1.15) / k, vw, vh);
+  const side = pass === 0 ? whole : Math.min(pass === 1 ? max : max / 2, whole);
+  const cx = vw / 2 + (f.left + f.width / 2 - box.left - box.width / 2) / k;
+  const cy = vh / 2 + (f.top + f.height / 2 - box.top - box.height / 2) / k;
   const x = Math.max(0, Math.min(vw - side, cx - side / 2));
   const y = Math.max(0, Math.min(vh - side, cy - side / 2));
-  canvas.width = canvas.height = Math.round(Math.min(max, side));
+  canvas.width = canvas.height = Math.round(Math.min(max, pass === 2 ? side * 2 : side));
   ctx.drawImage(video, x, y, side, side, 0, 0, canvas.width, canvas.height);
   return true;
 }
@@ -187,9 +248,10 @@ async function loop() {
   }
   const max = native ? 1200 : 800;
   let otherUntil = 0;
+  let pass = 0;
   for (;;) {
     await new Promise((r) => setTimeout(r, scanning ? 60 : 200));
-    if (!scanning || document.hidden || !grab(max)) continue;
+    if (!scanning || document.hidden || !grab(max, (pass = (pass + 1) % 3))) continue;
     const texts = await detect(canvas).catch(() => [] as string[]);
     if (!scanning || !texts.length) {
       if (scanning && otherUntil && Date.now() > otherUntil) {

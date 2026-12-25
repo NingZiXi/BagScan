@@ -1,7 +1,7 @@
 * { box-sizing: border-box; }
 html, body { height: 100%; margin: 0; }
 body { position: fixed; inset: 0; overflow: hidden; background: #101113; color: #fff; font: 16px/1.5 system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif; -webkit-tap-highlight-color: transparent; }
-video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transform-origin: 50% 40%; }
 [hidden] { display: none !important; }
 
 /* 取景框：外面压暗，四个角标出范围 */
@@ -15,6 +15,8 @@ body.is-hit #frame i { border-color: #ff8a3d; }
 
 #close { position: absolute; left: max(12px, env(safe-area-inset-left)); top: max(12px, env(safe-area-inset-top)); width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: rgba(0, 0, 0, .5); color: #fff; font-size: 26px; line-height: 1; }
 #tip { position: absolute; left: 24px; right: 24px; top: calc(40% + min(36vw, 23vh) + 20px); margin: 0; text-align: center; font-size: 15px; text-wrap: balance; }
+
+#zoom { position: absolute; left: 50%; bottom: max(32px, env(safe-area-inset-bottom)); width: 56px; height: 56px; margin-left: -28px; padding: 0; border: 1.5px solid rgba(255, 255, 255, .7); border-radius: 50%; background: rgba(0, 0, 0, .5); color: #fff; font: inherit; font-weight: 600; }
 
 #card { position: absolute; left: 0; right: 0; bottom: 0; max-height: 62vh; overflow: auto; padding: 20px 20px max(20px, env(safe-area-inset-bottom)); border-radius: 20px 20px 0 0; background: #fff; color: #1d1d1f; }
 #title { display: block; font-size: 14px; font-weight: 500; color: #5f6368; overflow-wrap: anywhere; }
