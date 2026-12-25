@@ -5,13 +5,18 @@ import { phoneState, phoneUpload, QR_TYPE, SOLDER_TASK, type SolderRef, type Sol
 import { readerWasm } from './photoQr';
 import { readBackScan, scanPageUrl, type PhoneToScan, type ScanResult, type ScanToPhone } from './scanLink';
 
-export const SCAN_PAGE: string = import.meta.env.VITE_SCAN_PAGE || 'https://ningzixi.github.io/BagScan/scan/';
-const SCAN_ORIGIN = new URL(SCAN_PAGE).origin;
+/**
+ * 扫码页放了几份，哪份先连上用哪份（GitHub 在国内很慢）。
+ * 这里只能写自己管着的地址：打开时会把手机页面的口令带过去。
+ */
+const PAGES: string[] = (import.meta.env.VITE_SCAN_PAGE || 'https://ningzixi.github.io/BagScan/scan/').split(',');
 
 const PREF = 'bagscan.scanBy';
 const NAV = 'bagscan.scanNav';
-/** 扫码页回过消息：说明这台手机打得开它（它会缓存自己，以后没外网也能开） */
+/** 上次打得开的那份扫码页：它会缓存自己，以后没外网也能开，所以一直用它 */
 const SEEN = 'bagscan.scanSeen';
+/** 正在打开的那份，跳回来时用 */
+const TRY = 'bagscan.scanTry';
 const read = (s: 'localStorage' | 'sessionStorage', k: string) => {
   try {
     return window[s].getItem(k);
@@ -27,29 +32,40 @@ const write = (s: 'localStorage' | 'sessionStorage', k: string, v: string) => {
   }
 };
 
-/** 手机打得开扫码页吗：先试着连一下，太慢或连不上就只给拍照（官网在国外，国内常常很慢） */
-let available = !!read('localStorage', SEEN);
-/** 扫码页打开了却一直没加载出来 */
-let failed = false;
+/** 现在用哪份扫码页；空的是还没试出来，只给拍照 */
+let page = PAGES.find((p) => p === read('localStorage', SEEN)) ?? '';
+/** 试着能连上、打开却一直没加载出来的 */
+const bad = new Set<string>();
 let probing = false;
 const subs = new Set<() => void>();
 const changed = () => subs.forEach((f) => f());
 
+/** 几份同时试，6 秒内最先连上的那份 */
 function probe() {
-  if (available || probing) return;
+  if (page || probing) return;
   probing = true;
   const ctl = new AbortController();
   const timer = setTimeout(() => ctl.abort(), 6000);
-  fetch(SCAN_PAGE, { method: 'HEAD', cache: 'no-store', referrerPolicy: 'no-referrer', signal: ctl.signal })
-    .then((r) => {
-      available = r.ok;
-      changed();
-    })
-    .catch(() => undefined)
-    .finally(() => {
-      clearTimeout(timer);
-      probing = false;
-    });
+  const one = async (p: string) => {
+    const r = await fetch(p, { method: 'HEAD', cache: 'no-store', referrerPolicy: 'no-referrer', signal: ctl.signal });
+    if (!r.ok) throw new Error(String(r.status));
+    return p;
+  };
+  // 不用 Promise.any：iPhone 要 iOS 14 以上才有
+  const tries = PAGES.filter((p) => !bad.has(p)).map((p) =>
+    one(p).then(
+      (ok) => {
+        if (page) return;
+        page = ok;
+        changed();
+      },
+      () => undefined,
+    ),
+  );
+  void Promise.all(tries).then(() => {
+    clearTimeout(timer);
+    probing = false;
+  });
 }
 
 /** live：点“扫一袋”用实时扫码；available：能用实时扫码（可以切换）；failed：刚才没打开，改成拍照了 */
@@ -58,14 +74,14 @@ export function useLiveScan() {
   useEffect(() => {
     const f = () => tick((n) => n + 1);
     subs.add(f);
-    if (!failed) probe();
+    probe();
     return () => void subs.delete(f);
   }, []);
   const prefer = (by: 'photo' | 'live') => {
     write('localStorage', PREF, by);
     changed();
   };
-  return { available, live: available && read('localStorage', PREF) !== 'photo', failed, prefer };
+  return { available: !!page, live: !!page && read('localStorage', PREF) !== 'photo', failed: !page && bad.size > 0, prefer };
 }
 
 /** 扫码页跳回来时带的内容；取一次就从地址里去掉（刷新页面不会再发一遍） */
@@ -74,12 +90,14 @@ export function takeBackScan(): string | null {
   if (text === null) return null;
   history.replaceState(null, '', location.pathname + location.search);
   write('sessionStorage', NAV, '1');
-  write('localStorage', SEEN, '1');
+  page = PAGES.find((p) => p === read('sessionStorage', TRY)) ?? page;
+  write('localStorage', SEEN, page);
   return text;
 }
 
 const OPEN_MS = 20000;
 let win: Window | null = null;
+let winPage = '';
 let openTimer = 0;
 let listening = false;
 
@@ -87,13 +105,16 @@ let listening = false;
 export function openLiveScan(k: string): void {
   // 微信里没有新窗口；上次是跳回来的，说明后台页面收不到消息：直接跳过去
   const nav = /MicroMessenger/i.test(navigator.userAgent) || !!read('sessionStorage', NAV);
-  const url = (n: boolean) => scanPageUrl(SCAN_PAGE, { back: location.href, lang: getLang(), nav: n });
+  const p = page;
+  write('sessionStorage', TRY, p);
+  const url = (n: boolean) => scanPageUrl(p, { back: location.href, lang: getLang(), nav: n });
   if (!nav) {
     if (!listening) {
       listening = true;
       addEventListener('message', (e) => void onMessage(e, k));
     }
     win = window.open(url(false), 'bagscan-scan');
+    winPage = p;
     if (win) {
       const opened = Date.now();
       clearTimeout(openTimer);
@@ -101,10 +122,11 @@ export function openLiveScan(k: string): void {
         // 这个页面在后台被停住过，计时不准
         if (Date.now() - opened > OPEN_MS + 3000) return;
         win?.close();
-        available = false;
-        failed = true;
+        bad.add(p);
+        page = '';
         write('localStorage', SEEN, '');
         changed();
+        probe(); // 看看别的那份行不行
       }, OPEN_MS);
       return win.focus();
     }
@@ -114,11 +136,12 @@ export function openLiveScan(k: string): void {
 
 async function onMessage(e: MessageEvent, k: string) {
   const m = e.data as ScanToPhone | null;
-  if (e.origin !== SCAN_ORIGIN || !win || e.source !== win || !m) return;
-  const reply = (r: PhoneToScan) => win?.postMessage(r, SCAN_ORIGIN);
+  const origin = winPage && new URL(winPage).origin;
+  if (e.origin !== origin || !win || e.source !== win || !m) return;
+  const reply = (r: PhoneToScan) => win?.postMessage(r, origin);
   if (m.bagscan === 'ready') {
     clearTimeout(openTimer);
-    return write('localStorage', SEEN, '1');
+    return write('localStorage', SEEN, winPage);
   }
   if (m.bagscan === 'need') return reply({ bagscan: 'wasm', bytes: await readerWasm() });
   if (m.bagscan !== 'code' || typeof m.text !== 'string') return;

@@ -1,0 +1,3 @@
+# Netlify 用：手机页面先试哪份扫码页连得上，要允许跨域（GitHub Pages 自带）
+/*
+  Access-Control-Allow-Origin: *
